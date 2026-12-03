@@ -1,0 +1,40 @@
+services:
+  init-volumes:
+    image: apache/rocketmq:5.5.0
+    user: "0:0"
+    entrypoint: ["sh", "-c", "chown 3000:3000 /data/store /data/logs"]
+    volumes:
+      - rocketmq-store:/data/store
+      - rocketmq-logs:/data/logs
+  namesrv:
+    image: apache/rocketmq:5.5.0
+    container_name: xiaohongshu-rocketmq-namesrv
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:9876:9876"
+    environment:
+      HEAP_OPTS: "-Xms256m -Xmx256m -Xmn128m"
+    command: sh mqnamesrv
+  broker:
+    image: apache/rocketmq:5.5.0
+    container_name: xiaohongshu-rocketmq-broker
+    restart: unless-stopped
+    depends_on:
+      namesrv:
+        condition: service_started
+      init-volumes:
+        condition: service_completed_successfully
+    ports:
+      - "127.0.0.1:10911:10911"
+      - "127.0.0.1:10909:10909"
+    environment:
+      NAMESRV_ADDR: namesrv:9876
+      HEAP_OPTS: "-Xms512m -Xmx512m -Xmn256m -XX:MaxDirectMemorySize=256m"
+    volumes:
+      - ./broker.conf:/home/rocketmq/broker.conf:ro
+      - rocketmq-store:/home/rocketmq/store
+      - rocketmq-logs:/home/rocketmq/logs
+    command: sh mqbroker -c /home/rocketmq/broker.conf
+volumes:
+  rocketmq-store:
+  rocketmq-logs:

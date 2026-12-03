@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.xiaohongshu.user.registration.UserRegistrationMapper">
+    <select id="findByPhone" resultType="com.xiaohongshu.user.registration.UserRegistrationMapper$Account">
+        SELECT id, CASE WHEN status = 0 AND is_deleted = 0 THEN 1 ELSE 0 END AS active
+        FROM t_user
+        WHERE phone = #{phone}
+    </select>
+
+    <insert id="insert">
+        INSERT INTO t_user (xiaohongshu_id, nickname, phone, password)
+        VALUES (#{number}, #{nickname}, #{phone}, #{passwordHash,jdbcType=VARCHAR})
+    </insert>
+
+    <insert id="assignRole">
+        INSERT INTO t_user_role_rel (user_id, role_id, create_time, update_time, is_deleted)
+        SELECT #{userId}, id, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP, b'0'
+        FROM t_role
+        WHERE role_key = #{roleKey} AND status = 0 AND is_deleted = 0
+    </insert>
+</mapper>

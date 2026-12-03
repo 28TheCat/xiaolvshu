@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project version="4">
+  <component name="CompilerConfiguration">
+    <annotationProcessing>
+      <profile name="Annotation profile for xiaohongshu" enabled="true">
+        <sourceOutputDir name="target/generated-sources/annotations" />
+        <sourceTestOutputDir name="target/generated-test-sources/test-annotations" />
+        <outputRelativeToContentRoot value="true" />
+        <processorPath useClasspath="false">
+          <entry name="D:/maven/maven_repository/org/projectlombok/lombok/1.18.46/lombok-1.18.46.jar" />
+        </processorPath>
+        <module name="nacos-config-compat" />
+        <module name="comment-api" />
+        <module name="user-api" />
+        <module name="common" />
+        <module name="auth" />
+        <module name="oss-api" />
+        <module name="spring-boot-starter-jackson" />
+        <module name="comment-biz" />
+        <module name="user-biz" />
+        <module name="spring-boot-starter-biz-operationlog" />
+        <module name="gateway" />
+        <module name="oss-biz" />
+      </profile>
+    </annotationProcessing>
+    <bytecodeTargetLevel>
+      <module name="untitled" target="17" />
+      <module name="xiaoha-common" target="17" />
+    </bytecodeTargetLevel>
+  </component>
+  <component name="JavacSettings">
+    <option name="ADDITIONAL_OPTIONS_OVERRIDE">
+      <module name="auth" options="-parameters" />
+      <module name="comment" options="" />
+      <module name="comment-api" options="-parameters" />
+      <module name="comment-biz" options="-parameters" />
+      <module name="common" options="-parameters" />
+      <module name="framework" options="" />
+      <module name="gateway" options="-parameters" />
+      <module name="nacos-config-compat" options="-parameters" />
+      <module name="oss-api" options="-parameters" />
+      <module name="oss-biz" options="-parameters" />
+      <module name="spring-boot-starter-biz-operationlog" options="-parameters" />
+      <module name="spring-boot-starter-jackson" options="-parameters" />
+      <module name="untitled" options="-parameters" />
+      <module name="user-api" options="-parameters" />
+      <module name="user-biz" options="-parameters" />
+      <module name="xiaoha-common" options="-parameters" />
+    </option>
+  </component>
+</project>

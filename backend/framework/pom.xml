@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <parent>
+        <groupId>com.xiaohongshu</groupId>
+        <artifactId>xiaohongshu</artifactId>
+        <version>0.0.1-SNAPSHOT</version>
+        <relativePath>../pom.xml</relativePath>
+    </parent>
+
+    <artifactId>framework</artifactId>
+    <packaging>pom</packaging>
+    <name>framework</name>
+    <description>平台基础设施层：封装一些常用功能，供各个业务线拿来即用</description>
+
+    <modules>
+        <module>common</module>
+        <module>nacos-config-compat</module>
+        <module>spring-boot-starter-biz-operationlog</module>
+        <module>spring-boot-starter-jackson</module>
+    </modules>
+</project>

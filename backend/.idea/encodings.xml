@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project version="4">
+  <component name="Encoding">
+    <file url="file://$PROJECT_DIR$/auth/src/main/java" charset="UTF-8" />
+    <file url="file://$PROJECT_DIR$/comment/comment-api/src/main/java" charset="UTF-8" />
+    <file url="file://$PROJECT_DIR$/comment/comment-biz/src/main/java" charset="UTF-8" />
+    <file url="file://$PROJECT_DIR$/comment/src/main/java" charset="UTF-8" />
+    <file url="file://$PROJECT_DIR$/comment/src/main/resources" charset="UTF-8" />
+    <file url="file://$PROJECT_DIR$/common/src/main/java" charset="UTF-8" />
+    <file url="file://$PROJECT_DIR$/framework/common/src/main/java" charset="UTF-8" />
+    <file url="file://$PROJECT_DIR$/framework/nacos-config-compat/src/main/java" charset="UTF-8" />
+    <file url="file://$PROJECT_DIR$/framework/spring-boot-starter-biz-operationlog/src/main/java" charset="UTF-8" />
+    <file url="file://$PROJECT_DIR$/framework/spring-boot-starter-jackson/src/main/java" charset="UTF-8" />
+    <file url="file://$PROJECT_DIR$/framework/src/main/java" charset="UTF-8" />
+    <file url="file://$PROJECT_DIR$/framework/src/main/resources" charset="UTF-8" />
+    <file url="file://$PROJECT_DIR$/gateway/src/main/java" charset="UTF-8" />
+    <file url="file://$PROJECT_DIR$/oss/oss-api/src/main/java" charset="UTF-8" />
+    <file url="file://$PROJECT_DIR$/oss/oss-biz/src/main/java" charset="UTF-8" />
+    <file url="file://$PROJECT_DIR$/oss/src/main/java" charset="UTF-8" />
+    <file url="file://$PROJECT_DIR$/oss/src/main/resources" charset="UTF-8" />
+    <file url="file://$PROJECT_DIR$/src/main/java" charset="UTF-8" />
+    <file url="file://$PROJECT_DIR$/src/main/resources" charset="UTF-8" />
+    <file url="file://$PROJECT_DIR$/untitled/src/main/java" charset="UTF-8" />
+    <file url="file://$PROJECT_DIR$/user/src/main/java" charset="UTF-8" />
+    <file url="file://$PROJECT_DIR$/user/src/main/resources" charset="UTF-8" />
+    <file url="file://$PROJECT_DIR$/user/user-api/src/main/java" charset="UTF-8" />
+    <file url="file://$PROJECT_DIR$/user/user-biz/src/main/java" charset="UTF-8" />
+    <file url="file://$PROJECT_DIR$/xiaoha-common/src/main/java" charset="UTF-8" />
+    <file url="file://$APPLICATION_HOME_DIR$/src/main/java" charset="UTF-8" />
+    <file url="file://$APPLICATION_HOME_DIR$/src/main/resources" charset="UTF-8" />
+  </component>
+</project>

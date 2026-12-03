@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE generatorConfiguration
+  PUBLIC "-//mybatis.org//DTD MyBatis Generator Configuration 1.0//EN"
+  "https://mybatis.org/dtd/mybatis-generator-config_1_0.dtd">
+<generatorConfiguration>
+  <!-- Reuse the same profile-specific datasource properties loaded by Spring Boot. -->
+  <properties url="file:src/main/resources/application-local.properties"/>
+  <context id="AuthDatabaseTables" targetRuntime="MyBatis3" defaultModelType="flat">
+    <property name="autoDelimitKeywords" value="true"/>
+    <property name="beginningDelimiter" value="`"/>
+    <property name="endingDelimiter" value="`"/>
+    <property name="javaFileEncoding" value="UTF-8"/>
+
+    <commentGenerator>
+      <property name="suppressAllComments" value="true"/>
+    </commentGenerator>
+
+    <jdbcConnection
+      driverClass="com.mysql.cj.jdbc.Driver"
+      connectionURL="${database.local.url}"
+      userId="${database.local.username}"
+      password="${database.local.password}">
+      <property name="nullDatabaseMeansCurrent" value="true"/>
+    </jdbcConnection>
+
+    <javaTypeResolver>
+      <property name="forceBigDecimals" value="false"/>
+    </javaTypeResolver>
+
+    <modelGenerator
+      targetPackage="com.xiaohongshu.auth.model.dataobject"
+      targetProject="src/main/java">
+      <property name="trimStrings" value="true"/>
+    </modelGenerator>
+
+    <sqlMapGenerator targetPackage="mapper" targetProject="src/main/resources"/>
+
+    <clientGenerator
+      type="XMLMAPPER"
+      targetPackage="com.xiaohongshu.auth.mapper.generated"
+      targetProject="src/main/java"/>
+
+
+    <table tableName="%"/>
+  </context>
+</generatorConfiguration>

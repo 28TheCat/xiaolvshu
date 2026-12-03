@@ -1,0 +1,11 @@
+<component name="ProjectRunConfigurationManager">
+  <configuration default="false" name="AuthServiceApplication" type="SpringBootApplicationConfigurationType" factoryName="Spring Boot">
+    <module name="auth" />
+    <option name="SPRING_BOOT_MAIN_CLASS" value="com.xiaohongshu.auth.AuthServiceApplication" />
+    <option name="WORKING_DIRECTORY" value="$PROJECT_DIR$" />
+    <method v="2">
+      <option name="Make" enabled="true" />
+      <option name="SpringBootApplicationBeforeRun" enabled="true" />
+    </method>
+  </configuration>
+</component>

@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.xiaohongshu.auth.MyBatisIntegrationTest$SampleMapper">
+    <select id="findName" resultType="string">
+        SELECT display_name FROM mybatis_test WHERE id = #{id}
+    </select>
+    <select id="find" resultType="com.xiaohongshu.auth.MyBatisIntegrationTest$Sample">
+        SELECT display_name FROM mybatis_test WHERE id = #{id}
+    </select>
+</mapper>

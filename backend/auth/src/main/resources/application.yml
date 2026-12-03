@@ -1,0 +1,122 @@
+server:
+  # 服务监听地址；通过环境变量 AUTH_BIND_ADDRESS 覆盖，默认仅监听本机。
+  address: ${AUTH_BIND_ADDRESS:127.0.0.1}
+spring:
+  config:
+    # 从 Nacos 导入远程配置；默认使用可选导入，本地没有 Nacos 时服务仍可启动。
+    import: "${NACOS_CONFIG_IMPORT:optional:nacos:xiaohongshu-auth?refreshEnabled=true&preference=remote}"
+  cloud:
+    openfeign:
+      client:
+        config:
+          # 用户注册 RPC 的连接与读取超时（毫秒）。
+          userRegistration:
+            connect-timeout: 3000
+            read-timeout: 5000
+          # 登录查询 RPC 的连接与读取超时（毫秒）。
+          userLoginClient:
+            connect-timeout: 2000
+            read-timeout: 3000
+          # 密码相关 RPC 的连接与读取超时（毫秒）。
+          userPasswordClient:
+            connect-timeout: 2000
+            read-timeout: 3000
+    refresh:
+      # 连接池不参与配置重绑定；数据库连接配置变更后需重启服务。Nacos 配置中若定义此项，也必须保留这些值。
+      never-refreshable: dataSource,com.zaxxer.hikari.HikariDataSource,com.alibaba.druid.pool.DruidDataSource,com.alibaba.druid.spring.boot3.autoconfigure.DruidDataSourceWrapper,com.alibaba.druid.spring.boot.autoconfigure.DruidDataSourceWrapper
+    nacos:
+      discovery:
+        # 是否注册到 Nacos 服务发现。
+        enabled: ${NACOS_DISCOVERY_ENABLED:true}
+        # Nacos 地址、命名空间、分组和认证信息。
+        server-addr: ${NACOS_SERVER_ADDR:127.0.0.1:8848}
+        namespace: ${NACOS_NAMESPACE:xiaohongshu}
+        group: ${NACOS_GROUP:DEFAULT_GROUP}
+        username: ${NACOS_USERNAME:}
+        password: ${NACOS_PASSWORD:}
+        # 注册到 Nacos 的服务 IP；容器部署时按网络环境设置。
+        ip: ${NACOS_DISCOVERY_IP:127.0.0.1}
+      config:
+        # Nacos 配置中心连接信息；配置文件格式为 YAML。
+        server-addr: ${NACOS_SERVER_ADDR:127.0.0.1:8848}
+        file-extension: yaml
+        # 使用云厂商访问密钥时填写；普通用户名密码认证可留空。
+        access-key: ${NACOS_ACCESS_KEY:}
+        secret-key: ${NACOS_SECRET_KEY:}
+        namespace: ${NACOS_NAMESPACE:xiaohongshu}
+        group: ${NACOS_GROUP:DEFAULT_GROUP}
+        username: ${NACOS_USERNAME:}
+        password: ${NACOS_PASSWORD:}
+  application:
+    # 注册到 Spring 和 Nacos 的服务名称。
+    name: auth
+  profiles:
+    # 未指定 SPRING_PROFILES_ACTIVE 时默认加载 application-local.yml。
+    default: local
+  data:
+    redis:
+      # Redis 地址、端口、密码和逻辑库；可通过环境变量覆盖。
+      host: ${REDIS_HOST:localhost}
+      port: ${REDIS_PORT:6379}
+      password: ${REDIS_PASSWORD:}
+      database: ${REDIS_DATABASE:0}
+
+mybatis:
+  # MyBatis Mapper XML 文件位置。
+  mapper-locations: classpath*:mapper/**/*.xml
+  configuration:
+    # 将数据库下划线字段名映射为 Java 驼峰属性名。
+    map-underscore-to-camel-case: true
+
+auth:
+  # 用户服务基础地址，以及登录查询、密码 RPC 使用的内部认证凭据。
+  user-url: ${AUTH_USER_URL:}
+  user-login-lookup-token: ${USER_LOGIN_LOOKUP_TOKEN:}
+  user-password-rpc-secret: ${USER_PASSWORD_RPC_SECRET:}
+  # 认证接口限流：max 为窗口内最大请求数，seconds 为窗口时长。
+  rate-limit:
+    prefix: auth:rate-limit
+    send:
+      phone-max: 1
+      ip-max: 30
+      phone-seconds: 10
+      ip-seconds: 3600
+    code:
+      phone-max: 5
+      ip-max: 30
+      phone-seconds: 900
+      ip-seconds: 900
+    password:
+      phone-max: 5
+      ip-max: 30
+      phone-seconds: 900
+      ip-seconds: 900
+
+sa-token:
+  # 认证请求使用标准 Authorization: Bearer <token> 请求头。
+  token-name: Authorization
+  token-style: random-128
+  # 不从请求体读取 Token。
+  is-read-body: false
+  # Token 有效期 30 天（秒）；-1 表示永不过期。
+  timeout: 2592000
+  # 活跃超时时间；-1 表示不启用活跃超时。
+  active-timeout: -1
+  # 允许同一账号多端同时登录；不共享同一 Token 值。
+  is-concurrent: true
+  is-share: false
+  # 关闭 Sa-Token 调试日志。
+  is-log: false
+
+# 开启后创建 RocketMQ 生产者；NameServer 和 Broker 必须可达。
+rocketmq:
+  enabled: ${ROCKETMQ_ENABLED:false}
+  name-server: ${ROCKETMQ_NAME_SERVER:127.0.0.1:9876}
+  producer-group: ${ROCKETMQ_PRODUCER_GROUP:xiaohongshu-auth-producer}
+
+alarm:
+  # 告警通知方式，默认使用邮件。
+  type: ${ALARM_TYPE:mail}
+
+USER_REGISTRATION_SECRET: a15525659795487e7ab41dd07048d8a9b9b3fe8133744b59dd7fce7ff7869196
+

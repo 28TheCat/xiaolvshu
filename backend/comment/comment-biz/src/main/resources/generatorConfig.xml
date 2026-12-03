@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE generatorConfiguration
+  PUBLIC "-//mybatis.org//DTD MyBatis Generator Configuration 1.0//EN"
+  "https://mybatis.org/dtd/mybatis-generator-config_1_0.dtd">
+<generatorConfiguration>
+  <!-- Supply these values as Java system properties when running the generator. -->
+  <context id="CommentDatabaseTables" targetRuntime="MyBatis3" defaultModelType="flat">
+    <property name="autoDelimitKeywords" value="true"/>
+    <property name="beginningDelimiter" value="`"/>
+    <property name="endingDelimiter" value="`"/>
+    <property name="javaFileEncoding" value="UTF-8"/>
+    <commentGenerator>
+      <property name="suppressAllComments" value="true"/>
+    </commentGenerator>
+    <jdbcConnection driverClass="com.mysql.cj.jdbc.Driver"
+      connectionURL="${comment.db.url}"
+      userId="${comment.db.username}"
+      password="${comment.db.password}">
+      <property name="nullCatalogMeansCurrent" value="true"/>
+    </jdbcConnection>
+    <javaTypeResolver>
+      <property name="forceBigDecimals" value="false"/>
+    </javaTypeResolver>
+    <javaModelGenerator targetPackage="com.xiaohongshu.comment.model.dataobject" targetProject="target/generated-sources/mybatis-generator/java">
+      <property name="trimStrings" value="true"/>
+    </javaModelGenerator>
+    <sqlMapGenerator targetPackage="mapper" targetProject="target/generated-sources/mybatis-generator/resources"/>
+    <javaClientGenerator type="XMLMAPPER" targetPackage="com.xiaohongshu.comment.mapper" targetProject="target/generated-sources/mybatis-generator/java"/>
+    <table tableName="t_comment"/>
+  </context>
+</generatorConfiguration>

@@ -1,0 +1,64 @@
+server:
+  port: 8084
+  address: ${USER_BIND_ADDRESS:127.0.0.1}
+
+spring:
+  application:
+    name: user
+  servlet:
+    multipart:
+      max-file-size: 10MB
+      max-request-size: 21MB
+  config:
+    import: "${USER_NACOS_CONFIG_IMPORT:optional:nacos:user.properties?refreshEnabled=true&preference=remote}"
+  cloud:
+    openfeign:
+      client:
+        config:
+          object-storage:
+            connect-timeout: 3000
+            read-timeout: 15000
+    refresh:
+      never-refreshable: dataSource,com.zaxxer.hikari.HikariDataSource
+    nacos:
+      config:
+        server-addr: 127.0.0.1:8848
+        namespace: xiaohongshu
+        group: DEFAULT_GROUP
+        username: ${NACOS_USERNAME:}
+        password: ${NACOS_PASSWORD:}
+      discovery:
+        enabled: ${NACOS_DISCOVERY_ENABLED:true}
+        server-addr: 127.0.0.1:8848
+        namespace: xiaohongshu
+        group: DEFAULT_GROUP
+        username: ${NACOS_USERNAME:}
+        password: ${NACOS_PASSWORD:}
+        ip: ${NACOS_DISCOVERY_IP:127.0.0.1}
+  datasource:
+    url: ${USER_DB_URL:${DB_URL:jdbc:mysql://127.0.0.1:13306/xiaohongshu_auth?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai}}
+    username: 'root'
+    password: '74W2UAMkih5rDCKcmwNA4g9s'
+  data:
+    redis:
+      host: ${REDIS_HOST:127.0.0.1}
+      port: ${REDIS_PORT:6379}
+      password: 'qwe123!@#'
+      database: ${REDIS_DATABASE:0}
+
+mybatis:
+  mapper-locations: classpath*:mapper/**/*.xml
+  configuration:
+    map-underscore-to-camel-case: true
+
+user:
+  storage-url: ${USER_STORAGE_URL:}
+  login-lookup-token: ${USER_LOGIN_LOOKUP_TOKEN:}
+  password-rpc-secret: ${USER_PASSWORD_RPC_SECRET:}
+
+USER_REGISTRATION_SECRET: a15525659795487e7ab41dd07048d8a9b9b3fe8133744b59dd7fce7ff7869196
+
+sa-token:
+  token-name: satoken
+  is-read-body: false
+  is-log: false

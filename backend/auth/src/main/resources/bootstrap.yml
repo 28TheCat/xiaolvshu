@@ -1,0 +1,13 @@
+spring:
+  application:
+    name: auth
+  cloud:
+    nacos:
+      config:
+        server-addr: ${NACOS_SERVER_ADDR:127.0.0.1:8848}
+        # Compose profile-specific Data IDs such as auth-dev.yaml.
+        file-extension: yaml
+        prefix: ${spring.application.name} # 配置 Data Id 前缀，这里使用应用名称作为前缀
+        group: DEFAULT_GROUP # 所属组
+        namespace: xiaohongshu # 命名空间
+        refresh-enabled: true # 是否开启动态刷新

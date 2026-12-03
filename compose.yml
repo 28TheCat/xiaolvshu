@@ -1,0 +1,181 @@
+name: xiaohongshu
+
+services:
+  elasticsearch:
+    build:
+      context: ./docker/elasticsearch
+    image: xiaohongshu-elasticsearch:9.1.4-ik
+    container_name: xiaohongshu-elasticsearch
+    restart: unless-stopped
+    environment:
+      discovery.type: single-node
+      xpack.security.enabled: "false"
+      ES_JAVA_OPTS: "-Xms1g -Xmx1g"
+      http.cors.enabled: "true"
+      http.cors.allow-origin: "http://127.0.0.1:9100"
+      http.cors.allow-headers: "Authorization,Content-Type"
+    ports:
+      - "127.0.0.1:9200:9200"
+    volumes:
+      - elasticsearch-data:/usr/share/elasticsearch/data
+
+  mysql:
+    image: mysql:8.0
+    container_name: xiaohongshu-mysql8
+    restart: unless-stopped
+    env_file:
+      - docker/credentials/mysql.env
+    ports:
+      - "127.0.0.1:13306:3306"
+    volumes:
+      - mysql-data:/var/lib/mysql
+
+  redis:
+    image: redis:7.2.3
+    container_name: xiaohongshu-redis
+    restart: unless-stopped
+    env_file:
+      - docker/credentials/redis.env
+    command: ["sh", "-c", "exec redis-server --appendonly yes --requirepass \"$$REDIS_PASSWORD\""]
+    ports:
+      - "127.0.0.1:6379:6379"
+    volumes:
+      - redis-data:/data
+
+  minio:
+    image: minio/minio:RELEASE.2023-09-30T07-02-29Z
+    container_name: xiaohongshu-minio
+    restart: unless-stopped
+    network_mode: bridge
+    env_file:
+      - docker/credentials/minio.env
+    ports:
+      - "127.0.0.1:19000:9000"
+      - "127.0.0.1:19001:9001"
+    volumes:
+      - minio-data:/data
+    command: server /data --console-address ":9001"
+
+  nacos:
+    image: nacos/nacos-server:v3.0.3
+    container_name: xiaohongshu-nacos
+    restart: unless-stopped
+    env_file:
+      - docker/credentials/nacos.env
+    environment:
+      MODE: standalone
+      NACOS_AUTH_ENABLE: "false"
+      JVM_XMS: 512m
+      JVM_XMX: 512m
+      JVM_XMN: 256m
+    ports:
+      - "127.0.0.1:18080:8080"
+      - "127.0.0.1:8848:8848"
+      - "127.0.0.1:9848:9848"
+    volumes:
+      - nacos-data:/home/nacos/data
+      - nacos-logs:/home/nacos/logs
+
+  init-volumes:
+    image: apache/rocketmq:5.5.0
+    user: "0:0"
+    entrypoint: ["sh", "-c", "chown 3000:3000 /data/store /data/logs"]
+    volumes:
+      - rocketmq-store:/data/store
+      - rocketmq-logs:/data/logs
+
+  namesrv:
+    image: apache/rocketmq:5.5.0
+    container_name: xiaohongshu-rocketmq-namesrv
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:9876:9876"
+    environment:
+      HEAP_OPTS: "-Xms256m -Xmx256m -Xmn128m"
+    command: sh mqnamesrv
+
+  broker:
+    image: apache/rocketmq:5.5.0
+    container_name: xiaohongshu-rocketmq-broker
+    restart: unless-stopped
+    depends_on:
+      namesrv:
+        condition: service_started
+      init-volumes:
+        condition: service_completed_successfully
+    ports:
+      - "127.0.0.1:10911:10911"
+      - "127.0.0.1:10909:10909"
+    environment:
+      NAMESRV_ADDR: namesrv:9876
+      HEAP_OPTS: "-Xms512m -Xmx512m -Xmn256m -XX:MaxDirectMemorySize=256m"
+    volumes:
+      - ./docker/rocketmq/broker.conf:/home/rocketmq/broker.conf:ro
+      - rocketmq-store:/home/rocketmq/store
+      - rocketmq-logs:/home/rocketmq/logs
+    command: sh mqbroker -c /home/rocketmq/broker.conf
+
+  kibana:
+    image: docker.elastic.co/kibana/kibana:9.1.4
+    container_name: xiaohongshu-kibana
+    restart: unless-stopped
+    environment:
+      SERVER_HOST: 0.0.0.0
+      ELASTICSEARCH_HOSTS: '["http://elasticsearch:9200"]'
+    depends_on:
+      elasticsearch:
+        condition: service_started
+    ports:
+      - "127.0.0.1:5601:5601"
+
+  elasticsearch-head:
+    image: mobz/elasticsearch-head:5-alpine
+    container_name: xiaohongshu-elasticsearch-head
+    restart: unless-stopped
+    depends_on:
+      elasticsearch:
+        condition: service_started
+    ports:
+      - "127.0.0.1:9100:9100"
+
+  postgres:
+    image: postgres:17
+    container_name: xiaohongshu-legacy-postgres
+    profiles: ["legacy"]
+    restart: unless-stopped
+    env_file:
+      - docker/credentials/legacy-postgres.env
+    volumes:
+      - legacy-postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "postgres"]
+      interval: 2s
+      timeout: 3s
+      retries: 20
+
+volumes:
+  mysql-data:
+    external: true
+    name: xiaohongshu-mysql8-data
+  redis-data:
+    external: true
+    name: xiaohongshu-redis-data
+  minio-data:
+    external: true
+    name: minio_minio-data
+  nacos-data:
+    external: true
+    name: nacos_nacos-data
+  nacos-logs:
+    external: true
+    name: nacos_nacos-logs
+  rocketmq-store:
+    external: true
+    name: rocketmq_rocketmq-store
+  rocketmq-logs:
+    external: true
+    name: rocketmq_rocketmq-logs
+  legacy-postgres-data:
+    external: true
+    name: backend_postgres_data
+  elasticsearch-data:

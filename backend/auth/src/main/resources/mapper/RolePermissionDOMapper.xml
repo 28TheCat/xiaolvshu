@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.xiaohongshu.auth.mapper.generated.RolePermissionDOMapper">
+  <resultMap id="BaseResultMap" type="com.xiaohongshu.auth.model.dataobject.RolePermissionDO">
+    <id column="role_id" property="roleId" jdbcType="BIGINT" />
+    <id column="permission_id" property="permissionId" jdbcType="BIGINT" />
+  </resultMap>
+  <insert id="insert">
+    INSERT INTO t_role_permission_rel (role_id, permission_id)
+    VALUES (#{roleId}, #{permissionId})
+  </insert>
+  <select id="selectByPrimaryKey" resultMap="BaseResultMap">
+    SELECT role_id, permission_id FROM t_role_permission_rel WHERE role_id = #{roleId} AND permission_id = #{permissionId} AND is_deleted = 0
+  </select>
+  <select id="selectAll" resultMap="BaseResultMap">
+    SELECT role_id, permission_id FROM t_role_permission_rel WHERE is_deleted = 0
+  </select>
+  <delete id="deleteByPrimaryKey">
+    DELETE FROM t_role_permission_rel WHERE role_id = #{roleId} AND permission_id = #{permissionId}
+  </delete>
+</mapper>

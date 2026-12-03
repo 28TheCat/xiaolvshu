@@ -1,0 +1,41 @@
+server:
+  port: ${COMMENT_PORT:8082}
+  address: ${COMMENT_BIND_ADDRESS:127.0.0.1}
+
+spring:
+  application:
+    name: comment
+  config:
+    import: "${COMMENT_NACOS_CONFIG_IMPORT:${NACOS_CONFIG_IMPORT:optional:nacos:comment.properties?refreshEnabled=true&preference=remote}}"
+  cloud:
+    refresh:
+      # Rebinding destroys the existing pool; database settings take effect on restart.
+      never-refreshable: dataSource,com.zaxxer.hikari.HikariDataSource,com.alibaba.druid.pool.DruidDataSource,com.alibaba.druid.spring.boot.autoconfigure.DruidDataSourceWrapper
+    nacos:
+      discovery:
+        enabled: ${NACOS_DISCOVERY_ENABLED:true}
+        server-addr: ${NACOS_SERVER_ADDR:127.0.0.1:8848}
+        namespace: ${NACOS_NAMESPACE:}
+        group: ${NACOS_GROUP:DEFAULT_GROUP}
+        username: ${NACOS_USERNAME:}
+        password: ${NACOS_PASSWORD:}
+        ip: ${NACOS_DISCOVERY_IP:127.0.0.1}
+      config:
+        server-addr: ${NACOS_SERVER_ADDR:127.0.0.1:8848}
+        namespace: ${NACOS_NAMESPACE:}
+        group: ${NACOS_GROUP:DEFAULT_GROUP}
+        username: ${NACOS_USERNAME:}
+        password: ${NACOS_PASSWORD:}
+  profiles:
+    default: dev
+  data:
+    redis:
+      host: ${REDIS_HOST:localhost}
+      port: ${REDIS_PORT:6379}
+      password: ${REDIS_PASSWORD:}
+      database: ${REDIS_DATABASE:0}
+
+mybatis:
+  mapper-locations: classpath*:mapper/**/*.xml
+  configuration:
+    map-underscore-to-camel-case: true

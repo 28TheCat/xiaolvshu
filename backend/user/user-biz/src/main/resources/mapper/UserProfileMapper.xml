@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.xiaohongshu.user.mapper.UserProfileMapper">
+    <select id="findById" resultType="com.xiaohongshu.user.api.UserProfile">
+        SELECT xiaohongshu_id, nickname, avatar, background_img, introduction
+        FROM t_user
+        WHERE status = 0 AND is_deleted = 0 AND id = #{id}
+    </select>
+
+    <select id="findByUserId" resultType="com.xiaohongshu.user.api.UserProfile">
+        SELECT xiaohongshu_id, nickname, avatar, background_img, introduction
+        FROM t_user
+        WHERE status = 0 AND is_deleted = 0 AND xiaohongshu_id = #{userId}
+    </select>
+
+    <update id="update">
+        UPDATE t_user
+        <set>
+            <if test="profile.nickname != null">nickname = #{profile.nickname},</if>
+            <if test="profile.avatar != null">avatar = NULLIF(#{profile.avatar}, ''),</if>
+            <if test="profile.backgroundImg != null">background_img = NULLIF(#{profile.backgroundImg}, ''),</if>
+            <if test="profile.introduction != null">introduction = NULLIF(#{profile.introduction}, ''),</if>
+            <if test="sex != null">sex = #{sex},</if>
+            <if test="birthday != null">birthday = #{birthday},</if>
+            update_time = CURRENT_TIMESTAMP
+        </set>
+        WHERE id = #{id} AND status = 0 AND is_deleted = 0
+    </update>
+</mapper>

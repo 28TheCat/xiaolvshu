@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.xiaohongshu.auth.mapper.generated.UserRoleDOMapper">
+  <resultMap id="BaseResultMap" type="com.xiaohongshu.auth.model.dataobject.UserRoleDO">
+    <id column="user_id" property="userId" jdbcType="BIGINT" />
+    <id column="role_id" property="roleId" jdbcType="BIGINT" />
+  </resultMap>
+  <insert id="insert">
+    INSERT INTO t_user_role_rel (user_id, role_id)
+    VALUES (#{userId}, #{roleId})
+  </insert>
+  <select id="selectByPrimaryKey" resultMap="BaseResultMap">
+    SELECT user_id, role_id FROM t_user_role_rel WHERE user_id = #{userId} AND role_id = #{roleId} AND is_deleted = 0
+  </select>
+  <select id="selectAll" resultMap="BaseResultMap">
+    SELECT user_id, role_id FROM t_user_role_rel WHERE is_deleted = 0
+  </select>
+  <delete id="deleteByPrimaryKey">
+    DELETE FROM t_user_role_rel WHERE user_id = #{userId} AND role_id = #{roleId}
+  </delete>
+</mapper>

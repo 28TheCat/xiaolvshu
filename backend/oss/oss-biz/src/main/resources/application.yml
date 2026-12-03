@@ -1,0 +1,44 @@
+server:
+  address: ${STORAGE_BIND_ADDRESS:127.0.0.1}
+  port: ${STORAGE_PORT:8083}
+spring:
+  application:
+    name: object-storage
+  config:
+    # Local credentials stay in the ignored docker/minio/.env file.
+    import:
+      - "${STORAGE_NACOS_CONFIG_IMPORT:optional:nacos:object-storage.properties?refreshEnabled=true&preference=remote}"
+      - "optional:file:docker/minio/.env[.properties]"
+      - "optional:file:../docker/minio/.env[.properties]"
+      - "optional:file:../../../docker/minio/.env[.properties]"
+  cloud:
+    nacos:
+      discovery:
+        enabled: ${NACOS_DISCOVERY_ENABLED:true}
+        server-addr: ${NACOS_SERVER_ADDR:127.0.0.1:8848}
+        namespace: ${NACOS_NAMESPACE:xiaohongshu}
+        group: ${NACOS_GROUP:DEFAULT_GROUP}
+        username: ${NACOS_USERNAME:}
+        password: ${NACOS_PASSWORD:}
+        ip: ${NACOS_DISCOVERY_IP:127.0.0.1}
+      config:
+        server-addr: ${NACOS_SERVER_ADDR:127.0.0.1:8848}
+        namespace: ${NACOS_NAMESPACE:xiaohongshu}
+        group: ${NACOS_GROUP:DEFAULT_GROUP}
+        username: ${NACOS_USERNAME:}
+        password: ${NACOS_PASSWORD:}
+  servlet:
+    multipart:
+      max-file-size: 100MB
+      max-request-size: 111MB
+storage:
+  provider: ${STORAGE_PROVIDER:minio}
+  aliyun:
+    endpoint: ${OSS_ENDPOINT:}
+    region: ${OSS_REGION:}
+    bucket: ${OSS_BUCKET:}
+minio:
+  endpoint: ${MINIO_ENDPOINT:http://127.0.0.1:19000}
+  access-key: 'xiaohongshu'
+  secret-key: '8974db576e0ff51db21a2c7f5a52a6144c794b72ce01d822'
+  bucket: ${MINIO_BUCKET:xiaohongshu}

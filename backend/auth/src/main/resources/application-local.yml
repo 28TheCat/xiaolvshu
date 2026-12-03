@@ -1,0 +1,25 @@
+spring:
+  datasource:
+    # The database defaults are shared with the MyBatis Generator in application-local.properties.
+    url: ${DB_URL:${database.local.url}}
+    username: 'root'
+    password: '74W2UAMkih5rDCKcmwNA4g9s'
+    driver-class-name: com.mysql.cj.jdbc.Driver
+  data:
+    redis:
+      # 本地 Redis 连接设置；环境变量可覆盖默认值。
+      host: ${REDIS_HOST:127.0.0.1}
+      port: ${REDIS_PORT:6379}
+      password: 'qwe123!@#'
+      database: ${REDIS_DATABASE:0}
+      # Redis 连接超时设置。
+      timeout: 5s
+      connect-timeout: 5s
+      lettuce:
+        pool:
+          # Lettuce 连接池容量和空闲连接范围。
+          max-active: 200
+          max-wait: -1ms
+          min-idle: 0
+          max-idle: 10
+

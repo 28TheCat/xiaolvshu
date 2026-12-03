@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="zh-CN">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>用户登录</title></head>
+<body>
+  <h1>用户登录</h1>
+  <form id="login-form">
+    <p><label>手机号 <input name="phone" inputmode="numeric" autocomplete="username" required pattern="[0-9]{11}"></label></p>
+    <p><label>密码 <input name="password" type="password" autocomplete="current-password" required></label></p>
+    <button type="submit">登录</button>
+  </form>
+  <p id="result" role="status"></p>
+  <p><button type="button" id="check-session">查询登录状态</button></p>
+  <script>
+    const loginForm = document.getElementById('login-form');
+    const submitButton = loginForm.querySelector('button[type="submit"]');
+    const result = document.getElementById('result');
+    let token = sessionStorage.getItem('satoken');
+
+    loginForm.addEventListener('submit', async function (event) {
+      event.preventDefault();
+      if (submitButton.disabled) return;
+      const form = new FormData(loginForm);
+      const password = form.get('password');
+      if (!password.trim() || new TextEncoder().encode(password).length > 72) {
+        result.textContent = '请输入有效密码，最多 72 字节';
+        return;
+      }
+      submitButton.disabled = true;
+      try {
+        const response = await fetch('./doLogin', {
+          method: 'POST',
+          headers: {'Content-Type': 'application/x-www-form-urlencoded'},
+          body: new URLSearchParams({phone: form.get('phone'), password})
+        });
+        const data = await response.json();
+        if (!response.ok || !data.success || typeof data.data !== 'string' || !data.data) {
+          result.textContent = data.message || '登录失败';
+          return;
+        }
+        sessionStorage.setItem('satoken', data.data);
+        token = data.data;
+        loginForm.elements.password.value = '';
+        result.textContent = '登录成功';
+      } catch (_) {
+        result.textContent = '请求失败，请稍后重试';
+      } finally {
+        submitButton.disabled = false;
+      }
+    });
+
+    document.getElementById('check-session').addEventListener('click', async function () {
+      const currentToken = token;
+      try {
+        const response = await fetch('./isLogin', {
+          headers: currentToken ? {Authorization: `Bearer ${currentToken}`} : {}
+        });
+        const data = await response.json();
+        if (token !== currentToken) return;
+        if (!response.ok || !data.success) throw new Error();
+        if (data.data === false) {
+          token = null;
+          sessionStorage.removeItem('satoken');
+        }
+        result.textContent = data.data === true ? '当前已登录' : '当前未登录';
+      } catch (_) {
+        result.textContent = '查询失败，请稍后重试';
+      }
+    });
+  </script>
+</body>
+</html>
