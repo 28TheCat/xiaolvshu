@@ -1,13 +1,12 @@
 package com.xiaohongshu.storage;
 
-import com.xiaohongshu.storage.api.FileFeignApi;
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
-import org.springframework.cloud.openfeign.EnableFeignClients;
 
+/** 对象存储微服务的 Spring Boot 启动入口。 */
 @SpringBootApplication
-@EnableFeignClients(basePackageClasses = FileFeignApi.class)
 public class ObjectStorageApplication {
+    /** 启动对象存储服务。 */
     public static void main(String[] args) {
         SpringApplication.run(ObjectStorageApplication.class, args);
     }

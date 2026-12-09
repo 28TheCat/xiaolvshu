@@ -1,0 +1,668 @@
+package com.xiaohongshu.note.service.impl;
+
+import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.xiaohongshu.note.rpc.DistributedIdGeneratorRpcService;
+import com.xiaohongshu.note.rpc.NoteContentRpcService;
+import com.xiaohongshu.note.constant.MQConstants;
+import com.xiaohongshu.note.mapper.TopicDOMapper;
+import com.xiaohongshu.note.enums.NoteStatusEnum;
+import com.xiaohongshu.note.enums.NoteTypeEnum;
+import com.xiaohongshu.note.enums.NoteVisibilityEnum;
+import com.xiaohongshu.note.enums.ResponseCodeEnum;
+import com.xiaohongshu.common.BizException;
+import com.xiaohongshu.note.mapper.NoteDOMapper;
+import com.xiaohongshu.note.model.dataobject.NoteDO;
+import com.xiaohongshu.note.api.PublishNoteRequest;
+import com.xiaohongshu.note.model.vo.FindNoteDetailRspVO;
+import com.xiaohongshu.note.model.vo.UpdateNoteReqVO;
+import com.xiaohongshu.note.model.vo.TopNoteReqVO;
+import com.xiaohongshu.note.model.vo.UpdateNoteVisibleOnlyMeReqVO;
+import com.xiaohongshu.note.service.NoteDetailCache;
+import com.xiaohongshu.user.api.UserFeignApi;
+import com.xiaohongshu.user.model.dto.req.FindUserByIdReqDTO;
+import com.xiaohongshu.user.model.dto.rsp.FindUserByIdRspDTO;
+import com.xiaohongshu.common.Response;
+import java.time.format.DateTimeFormatter;
+import com.xiaohongshu.note.service.NoteService;
+import com.xiaohongshu.note.service.NoteService.Note;
+import com.xiaohongshu.note.service.NoteService.PublishPayload;
+import com.xiaohongshu.note.service.NoteService.PublishedNote;
+import java.util.List;
+import java.util.Map;
+import java.time.LocalDateTime;
+import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CompletionException;
+import java.util.concurrent.Executor;
+import java.util.concurrent.RejectedExecutionException;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
+import org.apache.rocketmq.spring.core.RocketMQTemplate;
+import org.apache.rocketmq.client.producer.SendCallback;
+import org.springframework.messaging.support.MessageBuilder;
+import org.springframework.http.HttpStatus;
+import org.springframework.stereotype.Service;
+import org.springframework.web.server.ResponseStatusException;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.beans.factory.annotation.Value;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
+
+/** 实现笔记业务流程，并通过正文 UUID 关联 MySQL 元数据与 KV 正文存储。 */
+@Service
+public class NoteServiceImpl implements NoteService {
+    private static final Logger log = LoggerFactory.getLogger(NoteServiceImpl.class);
+    private static final long DEFAULT_DETAIL_TIMEOUT_MS = 3000;
+
+    private final NoteContentRpcService kv;
+    private final NoteDOMapper notes;
+    private final DistributedIdGeneratorRpcService ids;
+    private final ObjectMapper objectMapper;
+    private final TopicDOMapper topics;
+    private final UserFeignApi users;
+    private final Executor noteDetailExecutor;
+    private final long detailTimeoutNanos;
+    @Autowired(required = false)
+    private NoteDetailCache detailCache;
+    @Autowired(required = false)
+    private RocketMQTemplate rocketMQTemplate;
+
+    /** 创建不依赖话题查询的兼容构造器。 */
+    public NoteServiceImpl(NoteContentRpcService kv, NoteDOMapper notes,
+            DistributedIdGeneratorRpcService ids,
+            ObjectMapper objectMapper) {
+        this(kv, notes, ids, objectMapper, null, null, Runnable::run);
+    }
+
+    /** 创建不带用户 RPC 客户端的兼容构造器。 */
+    public NoteServiceImpl(NoteContentRpcService kv, NoteDOMapper notes,
+            DistributedIdGeneratorRpcService ids, ObjectMapper objectMapper, TopicDOMapper topics) {
+        this(kv, notes, ids, objectMapper, topics, null, Runnable::run);
+    }
+
+    /** 注入笔记正文、元数据、话题、ID 生成和用户资料 RPC 依赖。 */
+    public NoteServiceImpl(NoteContentRpcService kv, NoteDOMapper notes,
+            DistributedIdGeneratorRpcService ids, ObjectMapper objectMapper, TopicDOMapper topics,
+            UserFeignApi users) {
+        this(kv, notes, ids, objectMapper, topics, users, Runnable::run);
+    }
+
+    public NoteServiceImpl(NoteContentRpcService kv, NoteDOMapper notes,
+            DistributedIdGeneratorRpcService ids, ObjectMapper objectMapper, TopicDOMapper topics,
+            UserFeignApi users, Executor noteDetailExecutor) {
+        this(kv, notes, ids, objectMapper, topics, users, noteDetailExecutor, DEFAULT_DETAIL_TIMEOUT_MS);
+    }
+
+    /** 注入详情查询专用执行器和下游汇总等待上限。 */
+    @Autowired
+    public NoteServiceImpl(NoteContentRpcService kv, NoteDOMapper notes,
+            DistributedIdGeneratorRpcService ids, ObjectMapper objectMapper, TopicDOMapper topics,
+            UserFeignApi users, @Qualifier("noteDetailExecutor") Executor noteDetailExecutor,
+            @Value("${note.detail.timeout-ms:3000}") long detailTimeoutMs) {
+        if (detailTimeoutMs <= 0) {
+            throw new IllegalArgumentException("note.detail.timeout-ms must be positive");
+        }
+        this.kv = kv;
+        this.notes = notes;
+        this.ids = ids;
+        this.objectMapper = objectMapper;
+        this.topics = topics;
+        this.users = users;
+        this.noteDetailExecutor = noteDetailExecutor;
+        this.detailTimeoutNanos = TimeUnit.MILLISECONDS.toNanos(detailTimeoutMs);
+    }
+
+    /** 创建正文并写入笔记元数据；元数据写入失败时尝试删除已保存正文。 */
+    @Override
+    public Note create(long ownerId, String content) {
+        long noteId = ids.nextNoteId();
+        UUID contentUuid = UUID.randomUUID();
+        kv.addNoteContent(contentUuid, content);
+
+        try {
+            NoteDO metadata = new NoteDO();
+            metadata.setId(noteId);
+            metadata.setContentUuid(contentUuid.toString());
+            metadata.setTitle("");
+            metadata.setIsContentEmpty(false);
+            metadata.setCreatorId(ownerId);
+            metadata.setIsTop(false);
+            metadata.setType(0);
+            metadata.setImgUris("");
+            metadata.setVisible(0);
+            metadata.setCreateTime(LocalDateTime.now());
+            metadata.setUpdateTime(metadata.getCreateTime());
+            metadata.setStatus(NoteStatusEnum.BE_EXAMINE.getCode());
+            if (notes.insertSelective(metadata) != 1) {
+                throw new IllegalStateException("MySQL did not save note metadata");
+            }
+        } catch (RuntimeException exception) {
+            rollbackContent(contentUuid, exception);
+            throw exception;
+        }
+        return new Note(contentUuid, content);
+    }
+
+    /** 校验发布内容，保存正文及元数据，并返回可供接口层组装的发布结果。 */
+    @Override
+    public PublishedNote publish(long ownerId, PublishNoteRequest request) {
+        // 发布接口类型编码从 1 开始，持久化枚举编码从 0 开始。
+        // The publish API uses 1/2 while persisted note types use enum codes 0/1.
+        NoteTypeEnum noteType = request == null || request.type() == null
+                ? null : NoteTypeEnum.getByCode(request.type() - 1);
+        if (noteType == null) {
+            throw new BizException(ResponseCodeEnum.NOTE_TYPE_INVALID);
+        }
+        if (request.categoryId() == null || request.categoryId() <= 0) {
+            throw new BizException(ResponseCodeEnum.TOPIC_INVALID);
+        }
+        if (noteType == NoteTypeEnum.IMAGE_TEXT && (request.images() == null || request.images().isEmpty()
+                || request.images().stream().anyMatch(image -> image == null || image.isNull()
+                        || imageUri(image) == null || imageUri(image).isBlank()))) {
+            throw new BizException(ResponseCodeEnum.NOTE_IMAGE_REQUIRED);
+        }
+        if (noteType == NoteTypeEnum.VIDEO && (videoUrl(request.video()) == null || videoUrl(request.video()).isBlank())) {
+            throw new BizException(ResponseCodeEnum.NOTE_VIDEO_URL_REQUIRED);
+        }
+
+        long noteId = ids.nextNoteId();
+        boolean hasContent = request.content() != null && !request.content().isBlank();
+        UUID contentUuid = hasContent ? UUID.randomUUID() : null;
+        String storedContent = encodeContent(request);
+
+        NoteDO metadata = new NoteDO();
+        metadata.setId(noteId);
+        metadata.setContentUuid(contentUuid == null ? null : contentUuid.toString());
+        metadata.setTitle(request.title());
+        metadata.setIsContentEmpty(request.content() == null || request.content().isBlank());
+        metadata.setCreatorId(ownerId);
+        metadata.setTopicId(request.categoryId());
+        metadata.setTopicName(topics == null ? null : topics.selectNameByPrimaryKey(request.categoryId()));
+        metadata.setIsTop(false);
+        metadata.setType(request.type() == 1 ? 0 : 1);
+        metadata.setImgUris(noteType == NoteTypeEnum.IMAGE_TEXT
+                ? request.images().stream().map(NoteServiceImpl::imageUri).collect(java.util.stream.Collectors.joining(",")) : null);
+        metadata.setVideoUri(videoUrl(request.video()));
+        metadata.setVisible(0);
+        LocalDateTime now = LocalDateTime.now();
+        metadata.setCreateTime(now);
+        metadata.setUpdateTime(now);
+        metadata.setStatus(NoteStatusEnum.BE_EXAMINE.getCode());
+        if (hasContent) {
+            kv.addNoteContent(contentUuid, storedContent);
+        }
+        try {
+            if (notes.insert(metadata) != 1) {
+                throw new IllegalStateException("MySQL did not save note metadata");
+            }
+        } catch (RuntimeException exception) {
+            if (hasContent) rollbackContent(contentUuid, exception);
+            throw exception;
+        }
+        return new PublishedNote(contentUuid, new PublishPayload(request.title(), request.content(),
+                request.images(), request.video(), request.imageDescriptions(), request.tags(),
+                request.categoryId(), request.type(), 2));
+    }
+
+    /** 更新笔记正文和元数据，并校验请求用户为笔记作者。 */
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public void updateNote(long ownerId, UpdateNoteReqVO request) {
+        NoteDO metadata = notes.selectByPrimaryKey(request.getId());
+        if (metadata == null || !Long.valueOf(ownerId).equals(metadata.getCreatorId())) throw notFound();
+        NoteTypeEnum noteType = NoteTypeEnum.getByCode(request.getType());
+        if (noteType == null) throw new BizException(ResponseCodeEnum.NOTE_TYPE_INVALID);
+        if (noteType == NoteTypeEnum.IMAGE_TEXT
+                && (request.getImgUris() == null || request.getImgUris().isEmpty())) {
+            throw new BizException(ResponseCodeEnum.NOTE_IMAGE_REQUIRED);
+        }
+        if (noteType == NoteTypeEnum.VIDEO
+                && (request.getVideoUri() == null || request.getVideoUri().isBlank())) {
+            throw new BizException(ResponseCodeEnum.NOTE_VIDEO_URL_REQUIRED);
+        }
+        String topicName = metadata.getTopicName();
+        if (request.getTopicId() != null) {
+            topicName = request.getTopicId() > 0 && topics != null
+                    ? topics.selectNameByPrimaryKey(request.getTopicId()) : null;
+            if (topicName == null || topicName.isBlank()) throw new BizException(ResponseCodeEnum.TOPIC_INVALID);
+        }
+        UUID contentUuid = metadata.getContentUuid() == null || metadata.getContentUuid().isBlank()
+                ? UUID.randomUUID() : UUID.fromString(metadata.getContentUuid());
+        boolean addContent = metadata.getContentUuid() == null || metadata.getContentUuid().isBlank();
+        List<JsonNode> images = request.getImgUris() == null ? List.<JsonNode>of()
+                : request.getImgUris().stream().map(uri -> objectMapper.<JsonNode>valueToTree(uri)).toList();
+        JsonNode video = request.getVideoUri() == null ? null : objectMapper.valueToTree(request.getVideoUri());
+        ContentEnvelope envelope = new ContentEnvelope(request.getContent(), List.of(), Map.of(), images, video);
+        String encoded = writeJson(envelope);
+        metadata.setTitle(request.getTitle());
+        metadata.setIsContentEmpty(request.getContent() == null || request.getContent().isBlank());
+        if (request.getTopicId() != null) {
+            metadata.setTopicId(request.getTopicId());
+            metadata.setTopicName(topicName);
+        }
+        metadata.setType(noteType.getCode());
+        metadata.setImgUris(noteType == NoteTypeEnum.IMAGE_TEXT ? String.join(",", request.getImgUris()) : "");
+        metadata.setVideoUri(noteType == NoteTypeEnum.VIDEO ? request.getVideoUri() : "");
+        if (addContent) metadata.setContentUuid(contentUuid.toString());
+        metadata.setUpdateTime(LocalDateTime.now());
+        if (notes.updateByPrimaryKeySelective(metadata) != 1) throw notFound();
+        // First cache eviction follows the metadata update; a delayed MQ eviction
+        // after commit closes the race with concurrent cache repopulation.
+        if (detailCache != null) detailCache.evict(request.getId());
+        try {
+            if (addContent) {
+                kv.addNoteContent(contentUuid, encoded);
+            } else {
+                kv.updateNoteContent(contentUuid, encoded);
+            }
+        } catch (RuntimeException exception) {
+            throw new BizException(ResponseCodeEnum.NOTE_UPDATE_FAILED);
+        }
+        sendCacheInvalidationAfterCommit(request.getId());
+    }
+
+    /** 更新当前用户笔记的置顶状态，并同步失效详情缓存。 */
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public void topNote(long ownerId, TopNoteReqVO request) {
+        NoteDO note = new NoteDO();
+        note.setId(request.getId());
+        note.setCreatorId(ownerId);
+        note.setIsTop(request.getIsTop());
+        note.setUpdateTime(LocalDateTime.now());
+        if (notes.updateTopStatus(note) == 0) {
+            throw new BizException(ResponseCodeEnum.NOTE_OPERATION_FORBIDDEN);
+        }
+
+        if (detailCache != null) detailCache.evictRedis(request.getId());
+        if (rocketMQTemplate == null) {
+            log.warn("RocketMQ 未启用，无法广播清除笔记本地缓存, noteId: {}", request.getId());
+            return;
+        }
+        rocketMQTemplate.syncSend(MQConstants.TOPIC_DELETE_NOTE_LOCAL_CACHE, Long.toString(request.getId()));
+    }
+
+    /** 将笔记设置为仅自己可见，并同步清除 Redis 与所有实例的本地缓存。 */
+    @Override
+    public void visibleOnlyMe(long ownerId, UpdateNoteVisibleOnlyMeReqVO request) {
+        NoteDO note = new NoteDO();
+        note.setId(request.getId());
+        note.setCreatorId(ownerId);
+        note.setVisible(NoteVisibilityEnum.INVISIBLE.getCode());
+        if (notes.updateVisibleOnlyMe(note) == 0) {
+            throw new BizException(ResponseCodeEnum.NOTE_VISIBLE_ONLY_ME_FAILED);
+        }
+
+        if (detailCache != null) {
+            detailCache.evictRedis(request.getId());
+        }
+        if (rocketMQTemplate == null) {
+            log.warn("RocketMQ 未启用，无法广播清除笔记本地缓存, noteId: {}", request.getId());
+            return;
+        }
+        rocketMQTemplate.syncSend(MQConstants.TOPIC_DELETE_NOTE_LOCAL_CACHE, Long.toString(request.getId()));
+    }
+
+    /** 删除当前用户拥有的笔记元数据及独立存储正文。 */
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public void deleteNote(long ownerId, long noteId) {
+        NoteDO metadata = notes.selectByPrimaryKey(noteId);
+        if (metadata == null || !Long.valueOf(ownerId).equals(metadata.getCreatorId())) throw notFound();
+        if (metadata.getContentUuid() != null && !metadata.getContentUuid().isBlank()) {
+            try {
+                kv.deleteNoteContent(UUID.fromString(metadata.getContentUuid()));
+            } catch (RuntimeException exception) {
+                throw new BizException(ResponseCodeEnum.NOTE_DELETE_FAILED);
+            }
+        }
+        if (notes.deleteByPrimaryKey(noteId) != 1) throw notFound();
+        sendCacheInvalidationBroadcastAfterCommit(noteId);
+    }
+
+    /** 删除指定笔记当前实例的本地详情缓存。 */
+    @Override
+    public void deleteNoteLocalCache(long noteId) {
+        if (detailCache != null) {
+            detailCache.evictLocal(noteId);
+        }
+    }
+
+    /** Delete the shared Redis entry and synchronously broadcast local cache eviction. */
+    private void invalidateCacheAndBroadcast(long noteId) {
+        if (detailCache != null) {
+            detailCache.evictRedis(noteId);
+        }
+        if (rocketMQTemplate == null) {
+            log.warn("RocketMQ 未启用，无法广播清除笔记本地缓存, noteId: {}", noteId);
+            return;
+        }
+        rocketMQTemplate.syncSend(MQConstants.TOPIC_DELETE_NOTE_LOCAL_CACHE, Long.toString(noteId));
+    }
+
+    /** Delete Redis and broadcast local cache eviction after a transaction commits. */
+    private void sendCacheInvalidationBroadcastAfterCommit(long noteId) {
+        Runnable invalidate = () -> {
+            try {
+                invalidateCacheAndBroadcast(noteId);
+            } catch (RuntimeException exception) {
+                log.error("笔记详情缓存失效广播失败, noteId: {}", noteId, exception);
+            }
+        };
+        if (TransactionSynchronizationManager.isSynchronizationActive()) {
+            TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+                @Override
+                public void afterCommit() {
+                    invalidate.run();
+                }
+            });
+        } else {
+            invalidate.run();
+        }
+    }
+
+    /** Publish cache invalidation only after the metadata transaction commits. */
+    private void sendCacheInvalidationAfterCommit(long noteId) {
+        if (rocketMQTemplate == null) {
+            log.warn("RocketMQ 未启用，无法广播笔记详情缓存失效, noteId: {}", noteId);
+            return;
+        }
+        Runnable sendMessage = () -> {
+            try {
+                var message = MessageBuilder.withPayload(Long.toString(noteId)).build();
+                rocketMQTemplate.asyncSend(MQConstants.TOPIC_DELAY_DELETE_NOTE_REDIS_CACHE, message,
+                        new SendCallback() {
+                            @Override
+                            public void onSuccess(org.apache.rocketmq.client.producer.SendResult sendResult) {
+                                log.info("已提交笔记详情延时缓存失效广播, noteId: {}, delayLevel: {}",
+                                        noteId, MQConstants.NOTE_CACHE_INVALIDATION_DELAY_LEVEL);
+                            }
+
+                            @Override
+                            public void onException(Throwable exception) {
+                                log.error("发送笔记详情延时缓存失效广播失败, noteId: {}", noteId, exception);
+                            }
+                        }, MQConstants.NOTE_CACHE_INVALIDATION_SEND_TIMEOUT_MS,
+                        MQConstants.NOTE_CACHE_INVALIDATION_DELAY_LEVEL);
+            } catch (RuntimeException exception) {
+                log.error("提交笔记详情延时缓存失效广播失败, noteId: {}", noteId, exception);
+            }
+        };
+        if (TransactionSynchronizationManager.isSynchronizationActive()) {
+            TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+                @Override
+                public void afterCommit() {
+                    sendMessage.run();
+                }
+            });
+        } else {
+            sendMessage.run();
+        }
+    }
+
+    /** 查询笔记元数据和正文，并通过用户服务补充发布者昵称及头像。 */
+    @Override
+    public FindNoteDetailRspVO findDetail(long noteId, Long currentUserId, String authorization) {
+        NoteDO metadata = notes.selectByPrimaryKey(noteId);
+        requireReadableNote(metadata, currentUserId);
+        if (detailCache != null) {
+            FindNoteDetailRspVO cached = detailCache.get(noteId);
+            if (cached != null) return cached;
+        }
+
+        FindUserByIdReqDTO userRequest = new FindUserByIdReqDTO();
+        userRequest.setId(metadata.getCreatorId());
+        long started = System.nanoTime();
+        CompletableFuture<String> contentFuture = submitDetailTask("kv", () -> {
+            if (metadata.getContentUuid() == null || metadata.getContentUuid().isBlank()) return "";
+            String stored = measureDownstreamCall("kv", () ->
+                    kv.findNoteContent(UUID.fromString(metadata.getContentUuid())));
+            ContentEnvelope envelope = decodeContent(stored);
+            return envelope == null ? stored : envelope.content();
+        });
+        CompletableFuture<Response<FindUserByIdRspDTO>> userFuture = submitDetailTask("user", () ->
+                measureDownstreamCall("user", () -> users.findById(authorization, userRequest)));
+
+        long remainingNanos = Math.max(0, detailTimeoutNanos - (System.nanoTime() - started));
+        CompletableFuture<Void> detailsReady = failFastAllOf(contentFuture, userFuture)
+                .orTimeout(remainingNanos, TimeUnit.NANOSECONDS);
+        try {
+            await(detailsReady);
+        } catch (CompletionException exception) {
+            if (!(exception.getCause() instanceof TimeoutException)) {
+                contentFuture.cancel(false);
+                userFuture.cancel(false);
+                throw exception;
+            }
+            contentFuture.cancel(false);
+            userFuture.cancel(false);
+            throw new ResponseStatusException(HttpStatus.GATEWAY_TIMEOUT, "等待笔记详情下游响应超时", exception);
+        }
+        String content = await(contentFuture);
+        Response<FindUserByIdRspDTO> userResponse = await(userFuture);
+        FindUserByIdRspDTO creator = userResponse == null ? null : userResponse.getData();
+        if (userResponse == null || !userResponse.isSuccess() || creator == null
+                || !metadata.getCreatorId().equals(creator.id())) {
+            throw new ResponseStatusException(HttpStatus.BAD_GATEWAY, "用户服务未返回有效的发布者资料");
+        }
+
+        FindNoteDetailRspVO result = new FindNoteDetailRspVO();
+        result.setId(metadata.getId());
+        result.setType(metadata.getType());
+        result.setTitle(metadata.getTitle());
+        result.setContent(content);
+        result.setImgUris(metadata.getType() != null && metadata.getType() == 0
+                && metadata.getImgUris() != null && !metadata.getImgUris().isBlank()
+                ? java.util.Arrays.stream(metadata.getImgUris().split(","))
+                        .filter(uri -> !uri.isBlank()).toList() : List.of());
+        result.setTopicId(metadata.getTopicId());
+        result.setTopicName(metadata.getTopicName());
+        result.setCreatorId(creator.id());
+        result.setCreatorName(creator.nickName());
+        result.setAvatar(creator.avatar());
+        result.setVideoUri(metadata.getVideoUri());
+        result.setUpdateTime(metadata.getUpdateTime() == null ? null
+                : metadata.getUpdateTime().format(DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss")));
+        result.setVisible(metadata.getVisible());
+        if (detailCache != null) detailCache.put(noteId, result);
+        return result;
+    }
+
+    /** 两个结果都成功才完成，任一任务异常时立即失败。 */
+    private static CompletableFuture<Void> failFastAllOf(CompletableFuture<?>... futures) {
+        CompletableFuture<Void> result = new CompletableFuture<>();
+        CompletableFuture.allOf(futures).whenComplete((ignored, exception) -> {
+            if (exception == null) {
+                result.complete(null);
+            } else {
+                result.completeExceptionally(exception);
+            }
+        });
+        for (CompletableFuture<?> future : futures) {
+            future.whenComplete((ignored, exception) -> {
+                if (exception != null) {
+                    result.completeExceptionally(exception);
+                }
+            });
+        }
+        return result;
+    }
+
+    private <T> CompletableFuture<T> submitDetailTask(String downstream, java.util.function.Supplier<T> task) {
+        long submittedAt = System.nanoTime();
+        return CompletableFuture.supplyAsync(() -> {
+            log.info("note_detail_queue_wait downstream={} duration_ms={}", downstream,
+                    TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - submittedAt));
+            return task.get();
+        }, noteDetailExecutor);
+    }
+
+    private static <T> T measureDownstreamCall(String downstream, java.util.function.Supplier<T> call) {
+        long startedAt = System.nanoTime();
+        try {
+            return call.get();
+        } finally {
+            log.info("note_detail_feign_call downstream={} duration_ms={}", downstream,
+                    TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - startedAt));
+        }
+    }
+
+    /** 还原原始运行时异常，保持同步调用时的错误语义。 */
+    private static <T> T await(CompletableFuture<T> future) {
+        try {
+            return future.join();
+        } catch (CompletionException exception) {
+            Throwable cause = exception.getCause();
+            if (cause instanceof RuntimeException runtimeException) throw runtimeException;
+            if (cause instanceof Error error) throw error;
+            throw exception;
+        }
+    }
+
+    /** 查询笔记正文及元数据，并在正文采用结构化格式时还原发布信息。 */
+    @Override
+    public Note find(long ownerId, UUID contentUuid) {
+        NoteDO metadata = requireOwnedMetadata(ownerId, contentUuid);
+        requireReadableNote(metadata, ownerId);
+        String content = kv.findNoteContent(contentUuid);
+        ContentEnvelope envelope = decodeContent(content);
+        if (envelope != null) {
+            return new Note(contentUuid, envelope.content(), toPayload(metadata, envelope));
+        }
+        return new Note(contentUuid, content);
+    }
+
+    /** 更新正文并同步元数据更新时间；结构化正文中的媒体信息保持不变。 */
+    @Override
+    public Note update(long ownerId, UUID contentUuid, String value) {
+        NoteDO metadata = requireOwnedMetadata(ownerId, contentUuid);
+        ContentEnvelope previous = decodeContent(kv.findNoteContent(contentUuid));
+        String updatedContent = previous == null ? value : writeJson(new ContentEnvelope(value, previous.tags(),
+                previous.imageDescriptions(), previous.images(), previous.video()));
+        kv.updateNoteContent(contentUuid, updatedContent);
+        metadata.setUpdateTime(LocalDateTime.now());
+        if (notes.updateByPrimaryKeySelective(metadata) != 1) {
+            throw notFound();
+        }
+        invalidateCacheAndBroadcast(metadata.getId());
+        return previous == null ? new Note(contentUuid, value)
+                : new Note(contentUuid, value, toPayload(metadata, new ContentEnvelope(value, previous.tags(),
+                        previous.imageDescriptions(), previous.images(), previous.video())));
+    }
+
+    /** 删除正文和对应的笔记元数据。 */
+    @Override
+    public void delete(long ownerId, UUID contentUuid) {
+        NoteDO metadata = requireOwnedMetadata(ownerId, contentUuid);
+        kv.deleteNoteContent(contentUuid);
+        if (notes.deleteByPrimaryKey(metadata.getId()) != 1) {
+            throw notFound();
+        }
+        invalidateCacheAndBroadcast(metadata.getId());
+    }
+
+    /** 正常笔记按可见性读取，待审核笔记仅允许作者读取。 */
+    private static void requireReadableNote(NoteDO metadata, Long viewerId) {
+        if (metadata == null) {
+            throw notFound();
+        }
+        boolean isCreator = viewerId != null && viewerId.equals(metadata.getCreatorId());
+        Integer status = metadata.getStatus();
+        if (isCreator && NoteStatusEnum.BE_EXAMINE.matches(status)) {
+            return;
+        }
+        if (!NoteStatusEnum.NORMAL.matches(status)) {
+            throw notFound();
+        }
+        Integer visibility = metadata.getVisible();
+        if (!isCreator && (visibility == null || visibility.intValue() != NoteVisibilityEnum.VISIBLE.getCode())) {
+            throw new BizException(ResponseCodeEnum.NOTE_PRIVATE);
+        }
+    }
+
+    /** 查询正文 UUID 对应的元数据，并校验其所有权。 */
+    private NoteDO requireOwnedMetadata(long ownerId, UUID contentUuid) {
+        NoteDO metadata = notes.selectByContentUuid(contentUuid.toString());
+        if (metadata == null || !Long.valueOf(ownerId).equals(metadata.getCreatorId())) {
+            throw notFound();
+        }
+        return metadata;
+    }
+
+    /** 元数据保存失败后回滚正文；回滚错误作为原始异常的抑制异常保留。 */
+    private void rollbackContent(UUID contentUuid, RuntimeException original) {
+        try {
+            kv.deleteNoteContent(contentUuid);
+        } catch (RuntimeException rollbackFailure) {
+            original.addSuppressed(rollbackFailure);
+        }
+    }
+
+    /** 将发布请求序列化为正文存储使用的结构化载荷。 */
+    private String encodeContent(PublishNoteRequest request) {
+        return writeJson(new ContentEnvelope(request.content(), request.tags(), request.imageDescriptions(),
+                request.images(), request.video()));
+    }
+
+    /** 解析结构化正文；旧版纯文本或无效 JSON 不视为发布载荷。 */
+    private ContentEnvelope decodeContent(String content) {
+        try {
+            ContentEnvelope envelope = objectMapper.readValue(content, ContentEnvelope.class);
+            return envelope.content() == null ? null : envelope;
+        } catch (JsonProcessingException exception) {
+            return null;
+        }
+    }
+
+    /** 使用服务配置的 JSON 映射器序列化载荷。 */
+    private String writeJson(Object value) {
+        try {
+            return objectMapper.writeValueAsString(value);
+        } catch (JsonProcessingException exception) {
+            throw new IllegalArgumentException("笔记内容格式无效", exception);
+        }
+    }
+
+    /** 从字符串或对象形式的媒体节点中提取视频地址。 */
+    private static String videoUrl(JsonNode video) {
+        if (video == null || video.isNull()) {
+            return null;
+        }
+        if (video.isTextual()) {
+            return video.asText();
+        }
+        JsonNode url = video.get("url");
+        return url == null || url.isNull() ? null : url.asText();
+    }
+
+    /** 从字符串或对象形式的媒体节点中提取图片地址。 */
+    private static String imageUri(JsonNode image) {
+        if (image == null || image.isNull()) return null;
+        if (image.isTextual()) return image.asText();
+        JsonNode uri = image.hasNonNull("url") ? image.get("url") : image.get("uri");
+        return uri == null || uri.isNull() ? null : uri.asText();
+    }
+
+    /** 将内部元数据和正文载荷转换为接口使用的发布信息。 */
+    private PublishPayload toPayload(NoteDO metadata, ContentEnvelope envelope) {
+        return new PublishPayload(metadata.getTitle(), envelope.content(), envelope.images(), envelope.video(),
+                envelope.imageDescriptions(), envelope.tags(), metadata.getTopicId(),
+                metadata.getType() != null && metadata.getType() == 1 ? 2 : 1,
+                NoteStatusEnum.BE_EXAMINE.matches(metadata.getStatus()) ? 2 : metadata.getStatus().intValue());
+    }
+
+    /** 创建统一的资源未找到异常，避免泄露记录是否存在或归属。 */
+    private static BizException notFound() {
+        return new BizException(ResponseCodeEnum.NOTE_NOT_FOUND);
+    }
+
+    /** 存储在正文服务中的结构化内容封装。 */
+    private record ContentEnvelope(String content, List<String> tags, Map<String, String> imageDescriptions,
+            List<JsonNode> images, JsonNode video) {}
+}

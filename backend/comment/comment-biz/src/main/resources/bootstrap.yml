@@ -1,4 +1,10 @@
 spring:
+  config:
+    import:
+      - "optional:file:./config/credentials.local.yml"
+      - "optional:file:../config/credentials.local.yml"
+      - "optional:file:../../config/credentials.local.yml"
+      - "optional:file:../../../config/credentials.local.yml"
   application:
     name: comment
   cloud:
@@ -7,7 +13,7 @@ spring:
         server-addr: ${NACOS_SERVER_ADDR:127.0.0.1:8848}
         file-extension: yaml
         prefix: ${spring.application.name}
-        namespace: ${NACOS_NAMESPACE:}
+        namespace: ${NACOS_NAMESPACE:xiaohongshu}
         group: ${NACOS_GROUP:DEFAULT_GROUP}
         username: ${NACOS_USERNAME:}
         password: ${NACOS_PASSWORD:}
@@ -15,7 +21,7 @@ spring:
       discovery:
         enabled: ${NACOS_DISCOVERY_ENABLED:true}
         server-addr: ${NACOS_SERVER_ADDR:127.0.0.1:8848}
-        namespace: ${NACOS_NAMESPACE:}
+        namespace: ${NACOS_NAMESPACE:xiaohongshu}
         group: ${NACOS_GROUP:DEFAULT_GROUP}
         username: ${NACOS_USERNAME:}
         password: ${NACOS_PASSWORD:}

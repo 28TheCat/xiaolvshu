@@ -1,0 +1,11 @@
+server:
+  address: ${DATA_ALIGN_BIND_ADDRESS:127.0.0.1}
+  port: ${DATA_ALIGN_PORT:8090}
+
+logging:
+  file:
+    name: ${LOG_DIR:./backend/logs}/${spring.application.name}.log
+
+spring:
+  application:
+    name: data-align

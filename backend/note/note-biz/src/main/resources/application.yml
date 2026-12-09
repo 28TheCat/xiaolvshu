@@ -1,0 +1,60 @@
+server:
+  address: ${NOTE_BIND_ADDRESS:127.0.0.1}
+  port: ${NOTE_PORT:8087}
+
+spring:
+  config:
+    import:
+      - "optional:file:./config/credentials.local.yml"
+      - "optional:file:../config/credentials.local.yml"
+      - "optional:file:../../config/credentials.local.yml"
+      - "optional:file:../../../config/credentials.local.yml"
+      - "${NOTE_NACOS_CONFIG_IMPORT:${NACOS_CONFIG_IMPORT:optional:nacos:note.properties?refreshEnabled=true&preference=remote}}"
+  application:
+    name: note
+  profiles:
+    default: dev
+  cloud:
+    openfeign:
+      client:
+        config:
+          keyValueFeignApi:
+            connect-timeout: ${NOTE_KV_CONNECT_TIMEOUT:3000}
+            read-timeout: ${NOTE_KV_READ_TIMEOUT:5000}
+          userFeignApi:
+            connect-timeout: ${NOTE_USER_CONNECT_TIMEOUT:1000}
+            read-timeout: ${NOTE_USER_READ_TIMEOUT:2000}
+    nacos:
+      config:
+        server-addr: ${NACOS_SERVER_ADDR:127.0.0.1:8848}
+        namespace: ${NACOS_NAMESPACE:xiaohongshu}
+        group: ${NACOS_GROUP:DEFAULT_GROUP}
+        username: ${NACOS_USERNAME:}
+        password: ${NACOS_PASSWORD:}
+      discovery:
+        enabled: ${NACOS_DISCOVERY_ENABLED:true}
+        server-addr: ${NACOS_SERVER_ADDR:127.0.0.1:8848}
+        namespace: ${NACOS_NAMESPACE:xiaohongshu}
+        group: ${NACOS_GROUP:DEFAULT_GROUP}
+        username: ${NACOS_USERNAME:}
+        password: ${NACOS_PASSWORD:}
+        ip: ${NACOS_DISCOVERY_IP:127.0.0.1}
+
+  data:
+    redis:
+      host: ${REDIS_HOST:127.0.0.1}
+      port: ${REDIS_PORT:6379}
+      password: "${REDIS_PASSWORD:}"
+      database: ${REDIS_DATABASE:0}
+
+mybatis:
+  mapper-locations: classpath*:mapper/**/*.xml
+  configuration:
+    map-underscore-to-camel-case: true
+
+id-generator:
+  url: ${ID_GENERATOR_URL:}
+
+note:
+  detail:
+    timeout-ms: ${NOTE_DETAIL_TIMEOUT_MS:3000}

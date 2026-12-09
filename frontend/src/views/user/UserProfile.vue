@@ -14,7 +14,7 @@ import ContentRenderer from '@/components/ContentRenderer.vue'
 import BackToTopButton from '@/components/BackToTopButton.vue'
 import ImageViewer from '@/components/ImageViewer.vue'
 import VerifiedBadge from '@/components/VerifiedBadge.vue'
-import { getDefaultAvatar } from '@/utils/imageUtils'
+import { DEFAULT_BACKGROUND, getDefaultAvatar } from '@/utils/imageUtils'
 
 const route = useRoute()
 const router = useRouter()
@@ -23,8 +23,10 @@ const userStore = useUserStore()
 const followStore = useFollowStore()
 
 const defaultAvatar = new URL('@/assets/imgs/avatar.png', import.meta.url).href
+const defaultBackground = new URL('@/assets/imgs/default-background.png', import.meta.url).href
 const userId = ref(route.params.userId)
 const loading = ref(true)
+const profileError = ref('')
 
 // 获取滚动信息和窗口尺寸
 const { y: scrollY } = useScroll(window)
@@ -144,6 +146,7 @@ function goTop() {
 // 获取用户信息
 const getUserInfo = async () => {
   loading.value = true
+  profileError.value = ''
   try {
     const response = await userApi.getUserInfo(userId.value)
 
@@ -152,13 +155,18 @@ const getUserInfo = async () => {
       // 获取用户信息成功后，再获取关注状态
       await getFollowStatus()
     } else {
-      // 用户不存在或其他错误，清空用户信息
       userInfo.value = {}
+      profileError.value = response.errorCode === 'USER-20003' || response.code === 'USER-20003'
+        ? '用户不存在'
+        : (response.message || '暂时无法加载用户资料，请重试')
     }
   } catch (error) {
     console.error('获取用户信息失败:', error)
-    // 网络错误或其他错误，也清空用户信息
     userInfo.value = {}
+    profileError.value = error?.response?.data?.errorCode === 'USER-20003'
+      || error?.response?.data?.code === 'USER-20003'
+      ? '用户不存在'
+      : (error?.response?.data?.message || '暂时无法加载用户资料，请重试')
   } finally {
     loading.value = false
   }
@@ -205,6 +213,10 @@ const getFollowStatus = async () => {
 // 处理头像加载失败
 function handleAvatarError(event) {
   event.target.src = defaultAvatar
+}
+
+function handleBackgroundError(event) {
+  event.target.src = defaultBackground
 }
 
 // 点击头像预览
@@ -256,6 +268,8 @@ onMounted(async () => {
   <div class="content-container">
 
     <div class="user-info" v-if="userInfo.nickname">
+      <img class="profile-background" :src="userInfo.background_img || userInfo.backgroundImg || DEFAULT_BACKGROUND"
+        alt="主页背景" @error="handleBackgroundError">
       <div class="basic-info">
         <img :src="userInfo.avatar || getDefaultAvatar(userId)" :alt="userInfo.nickname || '用户头像'" class="avatar"
           @click="previewAvatar" @error="handleAvatarError">
@@ -308,7 +322,7 @@ onMounted(async () => {
     <div class="error-state" v-else>
       <div class="error-content">
         <SvgIcon name="user" width="48" height="48" class="error-icon" />
-        <h3>用户不存在</h3>
+        <h3>{{ profileError || '用户不存在' }}</h3>
         <p>该用户可能已被删除或不存在</p>
       </div>
     </div>
@@ -396,6 +410,15 @@ onMounted(async () => {
   overflow-x: hidden;
   background: var(--bg-color-primary);
   transition: background-color 0.2s ease;
+}
+
+.profile-background {
+  display: block;
+  width: calc(100% - 32px);
+  height: 160px;
+  margin: 0 16px 16px;
+  object-fit: cover;
+  border-radius: 12px;
 }
 
 .basic-info {

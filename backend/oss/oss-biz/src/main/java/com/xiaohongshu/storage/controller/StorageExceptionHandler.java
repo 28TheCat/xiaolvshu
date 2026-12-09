@@ -15,10 +15,12 @@ import org.springframework.web.context.request.WebRequest;
 import org.springframework.web.server.ResponseStatusException;
 import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExceptionHandler;
 
+/** 将对象存储异常转换为统一 HTTP 响应。 */
 @RestControllerAdvice
 class StorageExceptionHandler extends ResponseEntityExceptionHandler {
     private static final Logger log = LoggerFactory.getLogger(StorageExceptionHandler.class);
 
+    /** 映射云存储异常，并将对象不存在与供应商故障区分处理。 */
     @ExceptionHandler(Exception.class)
     ResponseEntity<Response<Void>> storageFailure(Exception exception) {
         String providerCode = null;
@@ -34,6 +36,7 @@ class StorageExceptionHandler extends ResponseEntityExceptionHandler {
         return ResponseEntity.status(HttpStatus.BAD_GATEWAY).body(Response.fail("对象存储暂不可用，请稍后重试"));
     }
 
+    /** 统一处理请求校验及 HTTP 状态异常。 */
     @Override
     protected ResponseEntity<Object> handleExceptionInternal(Exception exception, Object body, HttpHeaders headers,
             HttpStatusCode status, WebRequest request) {

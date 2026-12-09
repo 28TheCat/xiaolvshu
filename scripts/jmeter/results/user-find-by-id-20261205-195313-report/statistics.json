@@ -1,0 +1,34 @@
+{
+  "POST /user/findById" : {
+    "transaction" : "POST /user/findById",
+    "sampleCount" : 60000,
+    "errorCount" : 0,
+    "errorPct" : 0.0,
+    "meanResTime" : 211.67531666666858,
+    "medianResTime" : 121.0,
+    "minResTime" : 9.0,
+    "maxResTime" : 7815.0,
+    "pct1ResTime" : 454.0,
+    "pct2ResTime" : 616.0,
+    "pct3ResTime" : 925.0,
+    "throughput" : 909.0633617163116,
+    "receivedKBytesPerSec" : 260.7431640329081,
+    "sentKBytesPerSec" : 221.9392972940214
+  },
+  "Total" : {
+    "transaction" : "Total",
+    "sampleCount" : 60000,
+    "errorCount" : 0,
+    "errorPct" : 0.0,
+    "meanResTime" : 211.67531666666858,
+    "medianResTime" : 121.0,
+    "minResTime" : 9.0,
+    "maxResTime" : 7815.0,
+    "pct1ResTime" : 454.0,
+    "pct2ResTime" : 616.0,
+    "pct3ResTime" : 925.0,
+    "throughput" : 909.0633617163116,
+    "receivedKBytesPerSec" : 260.7431640329081,
+    "sentKBytesPerSec" : 221.9392972940214
+  }
+}

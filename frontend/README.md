@@ -8,4 +8,6 @@ npm run dev
 npm run build
 ```
 
-接口保留上游实现：开发服务器默认将 `/api` 代理到 `http://localhost:3001`，接口与当前 Java 后端不兼容，登录及笔记等功能需要后续适配。配置见 `vite.config.js` 和 `src/config/api.js`。
+前端使用同源 `/api`。Vite 默认转发到 `http://127.0.0.1:8081`，可通过启动进程的 `GATEWAY_SERVER` 指定其他网关地址。容器中的 Nginx 默认转发到同一网络的 `http://gateway:8081`，部署时可通过容器环境变量 `GATEWAY_SERVER` 指定实际地址。上游地址只填协议、主机和端口。
+
+注册、登录、退出、资料和上传使用 Java 网关入口。页面中的笔记和评论等功能仍取决于相应服务是否已提供接口。

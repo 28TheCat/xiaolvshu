@@ -1,6 +1,8 @@
 package com.xiaohongshu.common;
 
+import cn.dev33.satoken.session.SaSession;
 import cn.dev33.satoken.stp.StpUtil;
+import java.util.function.LongFunction;
 import org.springframework.dao.DataAccessException;
 import org.springframework.jdbc.core.JdbcOperations;
 
@@ -18,8 +20,7 @@ public class SessionVersionGuard {
             SELECT session_version FROM t_user
             WHERE id = ?
             """;
-    /** JDBC 操作模板，用于读取数据库中的最新会话版本号 */
-    private final JdbcOperations jdbc;
+    private final LongFunction<Long> lookupVersion;
 
     /**
      * 构造会话版本号守卫实例。
@@ -27,7 +28,18 @@ public class SessionVersionGuard {
      * @param jdbc Spring JDBC 操作模板
      */
     public SessionVersionGuard(JdbcOperations jdbc) {
-        this.jdbc = jdbc;
+        this(id -> {
+            try {
+                var versions = jdbc.query(READ_VERSION, (row, index) -> row.getLong(1), id);
+                return versions.isEmpty() ? null : versions.get(0);
+            } catch (DataAccessException ex) {
+                throw new VersionLookupException(ex);
+            }
+        });
+    }
+
+    public SessionVersionGuard(LongFunction<Long> lookupVersion) {
+        this.lookupVersion = lookupVersion;
     }
 
     /**
@@ -58,7 +70,15 @@ public class SessionVersionGuard {
      */
     public static String currentTokenVersion() {
         // 传入 false 避免在无有效会话时被动创建空 TokenSession
-        var session = StpUtil.getStpLogic().getTokenSession(false);
+        return readVersion(StpUtil.getStpLogic().getTokenSession(false));
+    }
+
+    /** 读取指定令牌的会话版本，不依赖当前请求上下文，也不创建会话。 */
+    public static String tokenVersion(String token) {
+        return readVersion(StpUtil.getStpLogic().getTokenSessionByToken(token, false));
+    }
+
+    private static String readVersion(SaSession session) {
         Object version = session == null ? null : session.get(VERSION_KEY);
         return version == null ? null : version.toString();
     }
@@ -102,14 +122,9 @@ public class SessionVersionGuard {
             // 非法格式的 loginId 视为无效会话，直接拒绝放行
             return false;
         }
-        try {
-            // 查询数据库最新 session_version 并与当前 TokenSession 中的版本比对
-            var versions = jdbc.query(READ_VERSION, (row, index) -> row.getLong(1), id);
-            return !versions.isEmpty() && Long.toString(versions.get(0)).equals(tokenVersion);
-        } catch (DataAccessException ex) {
-            // 将底层数据库异常显式转换为 VersionLookupException，便于鉴权层区分“版本失效”与“存储不可用”
-            throw new VersionLookupException(ex);
-        }
+        if (tokenVersion == null) return false;
+        Long version = lookupVersion.apply(id);
+        return version != null && version.toString().equals(tokenVersion);
     }
 
     /**

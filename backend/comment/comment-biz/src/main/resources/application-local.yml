@@ -1,14 +1,14 @@
 spring:
   datasource:
-    url: ${DB_URL:jdbc:mysql://localhost:13306/xiaohongshu_comment?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai}
-    username: 'root'
-    password: '74W2UAMkih5rDCKcmwNA4g9s'
+    url: "${COMMENT_DB_URL:${DB_URL:${AUTH_DB_URL:jdbc:mysql://127.0.0.1:13306/xiaohongshu_auth?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai}}}"
+    username: "${COMMENT_DB_USERNAME:${DB_USERNAME:root}}"
+    password: "${COMMENT_DB_PASSWORD:${DB_PASSWORD:${MYSQL_ROOT_PASSWORD:}}}"
     driver-class-name: com.mysql.cj.jdbc.Driver
   data:
     redis:
       host: ${REDIS_HOST:127.0.0.1}
       port: ${REDIS_PORT:6379}
-      password: 'qwe123!@#'
+      password: "${REDIS_PASSWORD:}"
       database: ${REDIS_DATABASE:0}
       timeout: 5s
       connect-timeout: 5s

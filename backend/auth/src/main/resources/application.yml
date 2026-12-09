@@ -4,7 +4,12 @@ server:
 spring:
   config:
     # 从 Nacos 导入远程配置；默认使用可选导入，本地没有 Nacos 时服务仍可启动。
-    import: "${NACOS_CONFIG_IMPORT:optional:nacos:xiaohongshu-auth?refreshEnabled=true&preference=remote}"
+    import:
+      - "optional:file:./config/credentials.local.yml"
+      - "optional:file:../config/credentials.local.yml"
+      - "optional:file:../../config/credentials.local.yml"
+      - "optional:file:../../../config/credentials.local.yml"
+      - "${NACOS_CONFIG_IMPORT:optional:nacos:xiaohongshu-auth?refreshEnabled=true&preference=remote}"
   cloud:
     openfeign:
       client:
@@ -87,8 +92,8 @@ auth:
       phone-seconds: 900
       ip-seconds: 900
     password:
-      phone-max: 5
-      ip-max: 30
+      phone-max: 50
+      ip-max: 50
       phone-seconds: 900
       ip-seconds: 900
 
@@ -117,6 +122,3 @@ rocketmq:
 alarm:
   # 告警通知方式，默认使用邮件。
   type: ${ALARM_TYPE:mail}
-
-USER_REGISTRATION_SECRET: a15525659795487e7ab41dd07048d8a9b9b3fe8133744b59dd7fce7ff7869196
-

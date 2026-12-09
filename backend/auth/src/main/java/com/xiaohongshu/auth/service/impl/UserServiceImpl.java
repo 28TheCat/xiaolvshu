@@ -3,7 +3,8 @@ package com.xiaohongshu.auth.service.impl;
 import com.google.common.base.Preconditions;
 import com.xiaohongshu.auth.enums.LoginTypeEnum;
 import com.xiaohongshu.auth.enums.ResponseCodeEnum;
-import com.xiaohongshu.auth.mapper.UserMapper;
+import com.xiaohongshu.auth.service.UserDataClient;
+import com.xiaohongshu.auth.service.UserDataClient.UserDataUnavailableException;
 import com.xiaohongshu.auth.model.vo.user.UserLoginReqVO;
 import com.xiaohongshu.auth.service.AuthRateLimiter;
 import com.xiaohongshu.auth.service.UserService;
@@ -14,11 +15,8 @@ import com.xiaohongshu.auth.service.UserSessionService;
 import com.xiaohongshu.common.BizException;
 import com.xiaohongshu.common.CommonErrorCode;
 import com.xiaohongshu.common.Response;
-import com.xiaohongshu.user.api.client.UserLoginClient;
 import com.xiaohongshu.user.api.UserLoginInfo;
-import feign.FeignException;
 import java.nio.charset.StandardCharsets;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -33,8 +31,7 @@ import org.springframework.stereotype.Service;
  */
 @Service
 public class UserServiceImpl implements UserService {
-    /** 用户数据访问接口 */
-    private final UserMapper userMapper;
+    private final UserDataClient users;
     /** 短信验证码服务 */
     private final VerificationCodeService verificationCodes;
     /** 认证请求限流器 */
@@ -44,33 +41,26 @@ public class UserServiceImpl implements UserService {
     /** 用户会话管理服务 */
     private final UserSessionService sessions;
     private final PasswordEncoder encoder;
-    private final UserLoginClient userLoginClient;
-    private final String userLookupToken;
 
     /**
      * 构造用户认证服务实例。
      *
-     * @param userMapper          用户数据访问接口
+     * @param users               用户服务客户端
      * @param verificationCodes   短信验证码服务
      * @param rateLimiter         认证请求限流器
      * @param registrationService 新用户注册服务
      * @param sessions            用户会话管理服务
      * @param encoder             密码哈希与校验器
-     * @param userLoginClient     用户服务登录信息查询客户端
-     * @param userLookupToken     服务间查询凭证
      */
-    public UserServiceImpl(UserMapper userMapper, VerificationCodeService verificationCodes,
+    public UserServiceImpl(UserDataClient users, VerificationCodeService verificationCodes,
                            AuthRateLimiter rateLimiter, RegistrationService registrationService,
-                           UserSessionService sessions, PasswordEncoder encoder, UserLoginClient userLoginClient,
-                           @Value("${auth.user-login-lookup-token:}") String userLookupToken) {
-        this.userMapper = userMapper;
+                           UserSessionService sessions, PasswordEncoder encoder) {
+        this.users = users;
         this.verificationCodes = verificationCodes;
         this.rateLimiter = rateLimiter;
         this.registrationService = registrationService;
         this.sessions = sessions;
         this.encoder = encoder;
-        this.userLoginClient = userLoginClient;
-        this.userLookupToken = userLookupToken;
     }
 
     /**
@@ -84,35 +74,31 @@ public class UserServiceImpl implements UserService {
     public ResponseEntity<Response<String>> passwordLogin(String phone, String password) {
         // 先进行密码登录限流预占，防止暴力撞库
         rateLimiter.checkPassword(phone);
-        if (userLookupToken.isBlank()) {
-            return userLookupUnavailable();
-        }
-        Response<UserLoginInfo> lookup;
+        UserLoginInfo user;
         try {
-            lookup = userLoginClient.findByPhone(userLookupToken, new UserLoginClient.PhoneLookup(phone));
-        } catch (FeignException ex) {
+            user = users.findByPhone(phone);
+        } catch (UserDataUnavailableException ex) {
             return userLookupUnavailable();
         }
-        if (lookup == null || !lookup.isSuccess()) {
-            return userLookupUnavailable();
-        }
-        var user = lookup.getData();
         if (user == null) {
             throw new BizException(ResponseCodeEnum.USER_NOT_FOUND);
         }
         String hash = user.passwordHash();
+        if (hash == null) {
+            throw new BizException(ResponseCodeEnum.PASSWORD_NOT_SET);
+        }
         // BCrypt 算法存在 72 字节输入上限，同时校验数据库哈希格式合法性与密码匹配结果
         if (password.getBytes(StandardCharsets.UTF_8).length > 72
-                || hash == null || !hash.matches("^\\$2[aby]\\$[0-9]{2}\\$[./A-Za-z0-9]{53}$")
+                || !hash.matches("^\\$2[aby]\\$[0-9]{2}\\$[./A-Za-z0-9]{53}$")
                 || !encoder.matches(password, hash)) {
             throw new BizException(ResponseCodeEnum.PHONE_OR_PASSWORD_ERROR);
         }
-        // 在数据库行锁下二次确认密码哈希未发生并发变更，并创建会话
-        String token = sessions.login(user.id(), hash, true);
-        if (token == null) {
+        Long currentVersion = users.findSessionVersion(user.id());
+        if (currentVersion == null || currentVersion != user.sessionVersion()) {
             throw new BizException(ResponseCodeEnum.PHONE_OR_PASSWORD_ERROR);
         }
-        return ResponseEntity.ok(Response.success(token));
+        // Bind the token to the version read with the verified hash, even if a reset races with issuance.
+        return ResponseEntity.ok(Response.success(sessions.login(user.id(), user.sessionVersion())));
     }
 
     private ResponseEntity<Response<String>> userLookupUnavailable() {
@@ -160,11 +146,11 @@ public class UserServiceImpl implements UserService {
         if (userId == null) {
             return ResponseEntity.status(401).body(Response.fail(CommonErrorCode.UNAUTHORIZED.getErrorCode(), "账号不存在或不可用"));
         }
-        String token = sessions.login(userId, null, false);
-        if (token == null) {
+        Long sessionVersion = users.findSessionVersion(userId);
+        if (sessionVersion == null) {
             return ResponseEntity.status(401).body(Response.fail(CommonErrorCode.UNAUTHORIZED));
         }
-        return ResponseEntity.ok(Response.success(token));
+        return ResponseEntity.ok(Response.success(sessions.login(userId, sessionVersion)));
     }
 
 }

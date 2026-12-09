@@ -22,8 +22,10 @@ FROM nginx:alpine AS production-stage
 # 复制构建产物到nginx目录
 COPY --from=build-stage /app/dist /usr/share/nginx/html
 
-# 复制nginx配置文件
-COPY nginx.conf /etc/nginx/conf.d/default.conf
+# Nginx 启动时将网关地址写入配置。
+ENV GATEWAY_SERVER=http://gateway:8081
+ENV NGINX_ENVSUBST_FILTER=^GATEWAY_SERVER$
+COPY nginx.conf /etc/nginx/templates/default.conf.template
 
 # 暴露端口
 EXPOSE 80

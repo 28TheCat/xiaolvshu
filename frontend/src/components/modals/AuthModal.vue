@@ -3,12 +3,16 @@
     <div class="auth-modal scale-in" @click.stop>
       <button class="close-btn" aria-label="关闭" @click="closeModal"><SvgIcon name="close" /></button>
       <div class="auth-content">
-        <div class="auth-header"><h2 class="auth-title">{{ loginMode ? '登录小红书' : '注册小红书' }}</h2><p class="auth-subtitle">使用手机号和密码</p></div>
+        <div class="auth-header"><h2 class="auth-title">{{ loginMode ? '登录小红书' : '注册小红书' }}</h2><p class="auth-subtitle">{{ loginMode ? (loginType === 'password' ? '使用手机号和密码' : '使用手机号验证码') : '使用手机号注册' }}</p></div>
+        <div v-if="loginMode" class="login-type-switch" role="tablist" aria-label="登录方式">
+          <button type="button" role="tab" :aria-selected="loginType === 'password'" :class="{ active: loginType === 'password' }" @click="loginType = 'password'; message = ''">密码登录</button>
+          <button type="button" role="tab" :aria-selected="loginType === 'code'" :class="{ active: loginType === 'code' }" @click="loginType = 'code'; message = ''">验证码登录</button>
+        </div>
         <form class="auth-form" @submit.prevent="submit">
           <div class="form-group"><label class="form-label" for="auth-phone">手机号</label><input id="auth-phone" v-model.trim="phone" class="form-input" inputmode="numeric" maxlength="11" autocomplete="username" placeholder="请输入手机号" /></div>
-          <div class="form-group"><label class="form-label" for="auth-password">密码</label><input id="auth-password" v-model="password" class="form-input" type="password" :autocomplete="loginMode ? 'current-password' : 'new-password'" placeholder="请输入密码" /></div>
+          <div v-if="!loginMode || loginType === 'password'" class="form-group"><label class="form-label" for="auth-password">密码</label><input id="auth-password" v-model="password" class="form-input" type="password" :autocomplete="loginMode ? 'current-password' : 'new-password'" placeholder="请输入密码" /></div>
           <div v-if="!loginMode" class="form-group"><label class="form-label" for="auth-confirm">确认密码</label><input id="auth-confirm" v-model="confirm" class="form-input" type="password" autocomplete="new-password" placeholder="请再次输入密码" /></div>
-          <div v-if="!loginMode" class="form-group"><label class="form-label" for="auth-code">手机验证码</label><div class="form-input-with-button"><input id="auth-code" v-model.trim="code" class="form-input" inputmode="numeric" maxlength="6" autocomplete="one-time-code" placeholder="请输入验证码" /><button class="email-code-btn" type="button" :disabled="sending || countdown > 0" @click="sendCode">{{ countdown ? `${countdown}秒后重发` : (sending ? '发送中...' : '获取验证码') }}</button></div></div>
+          <div v-if="!loginMode || loginType === 'code'" class="form-group"><label class="form-label" for="auth-code">手机验证码</label><div class="form-input-with-button"><input id="auth-code" v-model.trim="code" class="form-input" inputmode="numeric" maxlength="6" autocomplete="one-time-code" placeholder="请输入验证码" /><button class="email-code-btn" type="button" :disabled="sending || countdown > 0" @click="sendCode">{{ countdown ? `${countdown}秒后重发` : (sending ? '发送中...' : '获取验证码') }}</button></div></div>
           <div v-if="message" class="unified-message" role="alert">{{ message }}</div>
           <button class="submit-btn" type="submit" :disabled="busy">{{ busy ? '处理中...' : (loginMode ? '登录' : '注册') }}</button>
         </form>
@@ -28,6 +32,7 @@ const emit = defineEmits(['close', 'success', 'open-reset-password'])
 const store = useUserStore()
 const { lock, unlock } = useScrollLock()
 const loginMode = ref(props.initialMode !== 'register')
+const loginType = ref('password')
 const phone = ref(''), password = ref(''), confirm = ref(''), code = ref(''), message = ref('')
 const busy = ref(false), sending = ref(false), countdown = ref(0)
 let timer
@@ -51,8 +56,11 @@ async function submit() {
   if (busy.value) return
   message.value = ''
   if (!/^1[0-9]{10}$/.test(phone.value)) { message.value = '请输入有效的手机号'; return }
-  if (!password.value.trim()) { message.value = '请输入密码'; return }
-  if (loginMode.value && new TextEncoder().encode(password.value).length > 72) { message.value = '密码不能超过 72 字节'; return }
+  const passwordLogin = loginMode.value && loginType.value === 'password'
+  const codeLogin = loginMode.value && loginType.value === 'code'
+  if (passwordLogin && !password.value.trim()) { message.value = '请输入密码'; return }
+  if (passwordLogin && new TextEncoder().encode(password.value).length > 72) { message.value = '密码不能超过 72 字节'; return }
+  if (codeLogin && !/^[0-9]{6}$/.test(code.value)) { message.value = '请输入 6 位验证码'; return }
   if (!loginMode.value) {
     if (password.value.length < 8 || password.value.length > 72 || new TextEncoder().encode(password.value).length > 72) { message.value = '密码需为 8–72 个字符，且不超过 72 字节'; return }
     if (password.value !== confirm.value) { message.value = '两次输入的密码不一致'; return }
@@ -60,8 +68,19 @@ async function submit() {
   }
   busy.value = true
   try {
-    const result = loginMode.value ? await store.login({ phone: phone.value, password: password.value }) : await store.register({ phone: phone.value, password: password.value, code: code.value })
-    if (!result.success) { message.value = result.message || '操作失败'; return }
+    const result = loginMode.value
+      ? await store.login(passwordLogin ? { phone: phone.value, password: password.value } : { phone: phone.value, code: code.value })
+      : await store.register({ phone: phone.value, password: password.value, code: code.value })
+    if (!result.success) {
+      if (result.errorCode === 'AUTH-20004' || result.errorCode === 'USER-20004') {
+        message.value = '该手机号已注册，请切换到登录'
+        loginMode.value = true
+        loginType.value = 'password'
+      } else {
+        message.value = result.message || '操作失败'
+      }
+      return
+    }
     if (!loginMode.value) { loginMode.value = true; code.value = ''; message.value = '注册成功，请登录'; return }
     emit('success'); closeModal()
   } catch { message.value = '网络错误，请稍后重试' } finally { busy.value = false }
@@ -158,6 +177,31 @@ async function submit() {
   display: flex;
   flex-direction: column;
   gap: 20px;
+}
+
+.login-type-switch {
+  display: flex;
+  gap: 8px;
+  margin: -12px 0 20px;
+  padding: 4px;
+  border-radius: 10px;
+  background: var(--bg-color-secondary);
+}
+
+.login-type-switch button {
+  flex: 1;
+  border: 0;
+  border-radius: 7px;
+  padding: 9px 12px;
+  color: var(--text-color-secondary);
+  background: transparent;
+  cursor: pointer;
+}
+
+.login-type-switch button.active {
+  color: var(--text-color-primary);
+  background: var(--bg-color-primary);
+  box-shadow: 0 1px 4px var(--shadow-color);
 }
 
 .form-group {

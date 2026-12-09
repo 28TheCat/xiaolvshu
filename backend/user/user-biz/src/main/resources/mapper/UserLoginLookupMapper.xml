@@ -2,8 +2,21 @@
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="com.xiaohongshu.user.mapper.UserLoginLookupMapper">
     <select id="findByPhone" resultType="com.xiaohongshu.user.api.UserLoginInfo">
-        SELECT id, password AS passwordHash
+        SELECT id, phone, password AS passwordHash, session_version AS sessionVersion
         FROM t_user
         WHERE phone = #{phone} AND status = 0 AND is_deleted = 0
+    </select>
+
+    <select id="findById" resultType="com.xiaohongshu.user.api.UserLoginInfo">
+        SELECT id, phone, password AS passwordHash, session_version AS sessionVersion
+        FROM t_user
+        WHERE id = #{id} AND status = 0 AND is_deleted = 0
+    </select>
+    <select id="findSessionVersion" resultType="java.lang.Long">
+        SELECT session_version FROM t_user
+        WHERE id = #{id}
+        <if test="!includeInactive">
+            AND status = 0 AND is_deleted = 0
+        </if>
     </select>
 </mapper>

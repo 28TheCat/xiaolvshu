@@ -3,9 +3,10 @@ services:
     image: nacos/nacos-server:v3.0.3
     container_name: xiaohongshu-nacos
     restart: unless-stopped
-    env_file:
-      - ../credentials/nacos.env
     environment:
+      NACOS_AUTH_TOKEN: "${NACOS_AUTH_TOKEN:-}"
+      NACOS_AUTH_IDENTITY_KEY: "${NACOS_AUTH_IDENTITY_KEY:-}"
+      NACOS_AUTH_IDENTITY_VALUE: "${NACOS_AUTH_IDENTITY_VALUE:-}"
       MODE: standalone
       NACOS_AUTH_ENABLE: "false"
       JVM_XMS: 512m

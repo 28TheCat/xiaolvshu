@@ -39,7 +39,14 @@ public final class BearerToken {
             return fallback.get();
         }
         // 提取 Bearer 后的令牌主体；若请求头格式不合法则返回空串以触发未认证拦截
+        String token = parseAuthorization(authorization);
+        return token == null ? "" : token;
+    }
+
+    /** 从 Authorization 头提取令牌，缺少请求头或格式无效时返回 null。 */
+    public static String parseAuthorization(String authorization) {
+        if (authorization == null) return null;
         var matcher = HEADER.matcher(authorization);
-        return matcher.matches() ? matcher.group(1) : "";
+        return matcher.matches() ? matcher.group(1) : null;
     }
 }

@@ -7,6 +7,12 @@
         WHERE status = 0 AND is_deleted = 0 AND id = #{id}
     </select>
 
+    <select id="findSummaryById" resultType="com.xiaohongshu.user.api.UserSummary">
+        SELECT id, nickname, avatar
+        FROM t_user
+        WHERE status = 0 AND is_deleted = 0 AND id = #{id}
+    </select>
+
     <select id="findByUserId" resultType="com.xiaohongshu.user.api.UserProfile">
         SELECT xiaohongshu_id, nickname, avatar, background_img, introduction
         FROM t_user

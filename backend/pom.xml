@@ -22,9 +22,16 @@
         <module>framework</module>
         <module>auth</module>
         <module>user</module>
+        <module>user-relation</module>
         <module>gateway</module>
         <module>comment</module>
+        <module>note</module>
+        <module>search</module>
+        <module>data-align</module>
         <module>oss</module>
+        <module>kv</module>
+        <module>distributed-id-generator</module>
+        <module>../third_party/Leaf/leaf-core</module>
     </modules>
 
     <properties>
@@ -41,14 +48,26 @@
         <transmittable-thread-local.version>2.14.5</transmittable-thread-local.version>
         <mybatis-spring-boot.version>3.0.5</mybatis-spring-boot.version>
         <guava.version>33.4.8-jre</guava.version>
+        <caffeine.version>3.3.1</caffeine.version>
         <hutool.version>5.8.40</hutool.version>
         <commons-lang3.version>3.18.0</commons-lang3.version>
         <aliyun-dysmsapi.version>4.6.0</aliyun-dysmsapi.version>
         <flatten-maven-plugin.version>1.7.3</flatten-maven-plugin.version>
+        <canal.version>1.1.8</canal.version>
     </properties>
 
     <dependencyManagement>
         <dependencies>
+            <dependency>
+                <groupId>com.alibaba.otter</groupId>
+                <artifactId>canal.client</artifactId>
+                <version>${canal.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>com.alibaba.otter</groupId>
+                <artifactId>canal.protocol</artifactId>
+                <version>${canal.version}</version>
+            </dependency>
             <dependency>
                 <groupId>com.alibaba.boot</groupId>
                 <artifactId>nacos-config-spring-boot-starter</artifactId>
@@ -63,6 +82,11 @@
                 <groupId>com.google.guava</groupId>
                 <artifactId>guava</artifactId>
                 <version>${guava.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>com.github.ben-manes.caffeine</groupId>
+                <artifactId>caffeine</artifactId>
+                <version>${caffeine.version}</version>
             </dependency>
             <dependency>
                 <groupId>cn.hutool</groupId>
@@ -141,6 +165,21 @@
             </dependency>
             <dependency>
                 <groupId>com.xiaohongshu</groupId>
+                <artifactId>user-relation</artifactId>
+                <version>${revision}</version>
+            </dependency>
+            <dependency>
+                <groupId>com.xiaohongshu</groupId>
+                <artifactId>user-relation-api</artifactId>
+                <version>${revision}</version>
+            </dependency>
+            <dependency>
+                <groupId>com.xiaohongshu</groupId>
+                <artifactId>user-relation-biz</artifactId>
+                <version>${revision}</version>
+            </dependency>
+            <dependency>
+                <groupId>com.xiaohongshu</groupId>
                 <artifactId>oss-biz</artifactId>
                 <version>${revision}</version>
             </dependency>
@@ -157,6 +196,76 @@
             <dependency>
                 <groupId>com.xiaohongshu</groupId>
                 <artifactId>comment</artifactId>
+                <version>${revision}</version>
+            </dependency>
+            <dependency>
+                <groupId>com.xiaohongshu</groupId>
+                <artifactId>note</artifactId>
+                <version>${revision}</version>
+            </dependency>
+            <dependency>
+                <groupId>com.xiaohongshu</groupId>
+                <artifactId>note-api</artifactId>
+                <version>${revision}</version>
+            </dependency>
+            <dependency>
+                <groupId>com.xiaohongshu</groupId>
+                <artifactId>note-biz</artifactId>
+                <version>${revision}</version>
+            </dependency>
+            <dependency>
+                <groupId>com.xiaohongshu</groupId>
+                <artifactId>search</artifactId>
+                <version>${revision}</version>
+            </dependency>
+            <dependency>
+                <groupId>com.xiaohongshu</groupId>
+                <artifactId>search-api</artifactId>
+                <version>${revision}</version>
+            </dependency>
+            <dependency>
+                <groupId>com.xiaohongshu</groupId>
+                <artifactId>search-biz</artifactId>
+                <version>${revision}</version>
+            </dependency>
+            <dependency>
+                <groupId>com.xiaohongshu</groupId>
+                <artifactId>data-align</artifactId>
+                <version>${revision}</version>
+            </dependency>
+            <dependency>
+                <groupId>com.xiaohongshu</groupId>
+                <artifactId>data-align-api</artifactId>
+                <version>${revision}</version>
+            </dependency>
+            <dependency>
+                <groupId>com.xiaohongshu</groupId>
+                <artifactId>data-align-biz</artifactId>
+                <version>${revision}</version>
+            </dependency>
+            <dependency>
+                <groupId>com.xiaohongshu</groupId>
+                <artifactId>kv</artifactId>
+                <version>${revision}</version>
+            </dependency>
+            <dependency>
+                <groupId>com.xiaohongshu</groupId>
+                <artifactId>kv-api</artifactId>
+                <version>${revision}</version>
+            </dependency>
+            <dependency>
+                <groupId>com.xiaohongshu</groupId>
+                <artifactId>kv-biz</artifactId>
+                <version>${revision}</version>
+            </dependency>
+            <dependency>
+                <groupId>com.xiaohongshu</groupId>
+                <artifactId>distributed-id-generator-api</artifactId>
+                <version>${revision}</version>
+            </dependency>
+            <dependency>
+                <groupId>com.xiaohongshu</groupId>
+                <artifactId>distributed-id-generator-biz</artifactId>
                 <version>${revision}</version>
             </dependency>
             <dependency>

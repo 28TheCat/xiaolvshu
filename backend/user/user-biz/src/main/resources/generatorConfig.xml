@@ -1,0 +1,60 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE generatorConfiguration
+  PUBLIC "-//mybatis.org//DTD MyBatis Generator Configuration 1.0//EN"
+  "https://mybatis.org/dtd/mybatis-generator-config_1_0.dtd">
+<generatorConfiguration>
+  <properties url="${xhs.generator.properties}"/>
+  <context id="UserDatabaseTables" targetRuntime="MyBatis3" defaultModelType="flat">
+    <property name="autoDelimitKeywords" value="true"/>
+    <property name="beginningDelimiter" value="`"/>
+    <property name="endingDelimiter" value="`"/>
+    <property name="javaFileEncoding" value="UTF-8"/>
+
+    <commentGenerator>
+      <property name="suppressAllComments" value="true"/>
+    </commentGenerator>
+
+    <jdbcConnection
+      driverClass="com.mysql.cj.jdbc.Driver"
+      connectionURL="${generator.db.url}"
+      userId="${generator.db.username}"
+      password="${generator.db.password}">
+      <property name="nullCatalogMeansCurrent" value="true"/>
+    </jdbcConnection>
+
+    <javaTypeResolver>
+      <property name="forceBigDecimals" value="false"/>
+    </javaTypeResolver>
+
+    <javaModelGenerator
+      targetPackage="com.xiaohongshu.user.model.dataobject"
+      targetProject="src/main/java">
+      <property name="trimStrings" value="true"/>
+    </javaModelGenerator>
+
+    <sqlMapGenerator
+      targetPackage="mapper.generated"
+      targetProject="src/main/resources"/>
+
+    <javaClientGenerator
+      type="XMLMAPPER"
+      targetPackage="com.xiaohongshu.user.mapper.generated"
+      targetProject="src/main/java"/>
+
+    <table tableName="t_user"
+      enableCountByExample="false"
+      enableUpdateByExample="false"
+      enableDeleteByExample="false"
+      enableSelectByExample="false"/>
+    <table tableName="t_following"
+      enableCountByExample="false"
+      enableUpdateByExample="false"
+      enableDeleteByExample="false"
+      enableSelectByExample="false"/>
+    <table tableName="t_fans"
+      enableCountByExample="false"
+      enableUpdateByExample="false"
+      enableDeleteByExample="false"
+      enableSelectByExample="false"/>
+  </context>
+</generatorConfiguration>

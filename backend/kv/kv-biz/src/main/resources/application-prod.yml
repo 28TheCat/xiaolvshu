@@ -1,0 +1,7 @@
+spring:
+  cassandra:
+    contact-points: ${KV_CASSANDRA_CONTACT_POINTS}
+    port: ${KV_CASSANDRA_PORT:9042}
+    local-datacenter: ${KV_CASSANDRA_DATACENTER:datacenter1}
+    keyspace-name: ${KV_CASSANDRA_KEYSPACE:xiaohongshu_kv}
+    schema-action: ${KV_CASSANDRA_SCHEMA_ACTION:none}

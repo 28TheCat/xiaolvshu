@@ -1,0 +1,9 @@
+spring:
+  elasticsearch:
+    uris: ${SEARCH_ELASTICSEARCH_URIS}
+
+logging:
+  level:
+    root: INFO
+    com.xiaohongshu.search: INFO
+

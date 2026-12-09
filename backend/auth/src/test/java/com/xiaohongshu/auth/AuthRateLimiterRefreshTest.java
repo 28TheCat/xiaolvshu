@@ -25,7 +25,7 @@ class AuthRateLimiterRefreshTest {
             context.getEnvironment().getPropertySources().addFirst(new MapPropertySource("test", values));
             context.registerBean(RefreshScope.class);
             context.registerBean(StringRedisTemplate.class, () -> redis);
-            context.register(AuthRateLimiter.class);
+            context.register(com.xiaohongshu.auth.service.impl.AuthRateLimiterImpl.class);
             context.refresh();
             var request = new MockHttpServletRequest();
             request.setRemoteAddr("127.0.0.1");

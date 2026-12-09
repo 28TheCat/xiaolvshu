@@ -3,7 +3,7 @@ package com.xiaohongshu.auth;
 import jakarta.annotation.Resource;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.data.redis.core.RedisTemplate;
+import org.springframework.data.redis.core.StringRedisTemplate;
 
 import java.time.Duration;
 import java.util.UUID;
@@ -18,16 +18,16 @@ import static org.assertj.core.api.Assertions.assertThat;
 })
 class RedisTests {
     @Resource
-    private RedisTemplate<String, Object> redisTemplate;
+    private StringRedisTemplate stringRedisTemplate;
 
     @Test
     void testSetKeyValue() {
         String key = "auth:test:" + UUID.randomUUID();
         try {
-            redisTemplate.opsForValue().set(key, "test", Duration.ofMinutes(1));
-            assertThat(redisTemplate.opsForValue().get(key)).isEqualTo("test");
+            stringRedisTemplate.opsForValue().set(key, "test", Duration.ofMinutes(1));
+            assertThat(stringRedisTemplate.opsForValue().get(key)).isEqualTo("test");
         } finally {
-            redisTemplate.delete(key);
+            stringRedisTemplate.delete(key);
         }
     }
 }

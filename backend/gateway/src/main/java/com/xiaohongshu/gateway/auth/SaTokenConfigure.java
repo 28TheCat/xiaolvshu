@@ -1,8 +1,7 @@
 package com.xiaohongshu.gateway.auth;
 
-import cn.dev33.satoken.exception.NotLoginException;
-import cn.dev33.satoken.reactor.context.SaReactorSyncHolder;
 import cn.dev33.satoken.stp.StpUtil;
+import com.xiaohongshu.common.BearerToken;
 import com.xiaohongshu.common.PublicAuthRoutes;
 import com.xiaohongshu.common.SessionVersionGuard;
 import com.xiaohongshu.gateway.filter.AddUserId2HeaderFilter;
@@ -11,6 +10,7 @@ import org.springframework.cloud.gateway.filter.GlobalFilter;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.core.Ordered;
+import org.springframework.http.HttpHeaders;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.cloud.gateway.filter.GatewayFilterChain;
 import org.springframework.web.server.ServerWebExchange;
@@ -64,36 +64,46 @@ public class SaTokenConfigure {
         @Override
         public Mono<Void> filter(ServerWebExchange exchange, GatewayFilterChain chain) {
             String path = exchange.getRequest().getURI().getPath();
-            System.err.println("AUTH FILTER PATH=" + path + " METHOD=" + exchange.getRequest().getMethod());
             // 只拦截网关 API 路由，其他路径交由后续路由处理。
             if (!path.equals("/api") && !path.startsWith("/api/")) {
                 return chain.filter(exchange);
             }
+
+            String token = BearerToken.parseAuthorization(
+                    exchange.getRequest().getHeaders().getFirst(HttpHeaders.AUTHORIZATION));
 
             // 去掉网关统一前缀后，按实际下游路径匹配公开接口。
             String upstreamPath = path.startsWith("/api/") ? path.substring(4) : path;
             String method = exchange.getRequest().getMethod().name();
             boolean publicMedia = ("GET".equals(method) || "HEAD".equals(method))
                     && PUBLIC_MEDIA_PATH.matcher(upstreamPath).matches();
-            // 登录、注册等公开接口以及指定媒体读取请求无需登录。
-            if (PublicAuthRoutes.contains(method, upstreamPath) || publicMedia) {
+            boolean publicRoute = PublicAuthRoutes.contains(method, upstreamPath) || publicMedia;
+            if (publicRoute) {
                 return chain.filter(exchange);
             }
+            if (token == null) {
+                return Mono.error(cn.dev33.satoken.exception.NotLoginException.newInstance(
+                        StpUtil.TYPE, cn.dev33.satoken.exception.NotLoginException.NOT_TOKEN,
+                        cn.dev33.satoken.exception.NotLoginException.NOT_TOKEN_MESSAGE, null));
+            }
 
-            // Sa-Token 的同步 API 需要在执行校验的线程上绑定当前请求。
+            // Redis 和 JDBC 都是阻塞调用，在工作线程上查询并校验会话。
             return Mono.fromCallable(() -> {
-                LoginSession session = SaReactorSyncHolder.setContext(exchange,
-                        () -> new LoginSession(StpUtil.getLoginId(), SessionVersionGuard.currentTokenVersion()));
-                if (!sessions.isCurrent(session.loginId(), session.version())) {
-                    throw NotLoginException.newInstance(StpUtil.TYPE, NotLoginException.INVALID_TOKEN,
-                            NotLoginException.INVALID_TOKEN_MESSAGE, null);
+                // Sa-Token 使用生效的 token-name 和 loginType 拼接 Redis 键。
+                Object loginId = StpUtil.getLoginIdByToken(token);
+                if (loginId == null) {
+                    throw cn.dev33.satoken.exception.NotLoginException.newInstance(
+                            StpUtil.TYPE, cn.dev33.satoken.exception.NotLoginException.INVALID_TOKEN,
+                            cn.dev33.satoken.exception.NotLoginException.INVALID_TOKEN_MESSAGE, null);
+                }
+                if (!sessions.isCurrent(loginId, SessionVersionGuard.tokenVersion(token))) {
+                    throw new SessionRevokedException();
                 }
                 exchange.getAttributes().put(AddUserId2HeaderFilter.VERIFIED_USER_ID_ATTRIBUTE,
-                        session.loginId().toString());
+                        loginId.toString());
                 return exchange;
             }).subscribeOn(Schedulers.boundedElastic()).flatMap(chain::filter);
         }
 
-        private record LoginSession(Object loginId, String version) {}
     }
 }

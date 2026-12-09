@@ -22,7 +22,7 @@ public class UpdatePasswordReqVO {
 
     @JsonAlias("password")
     @NotBlank(message = "新密码不能为空")
-    @Size(min = 8, max = 72)
+    @Size(min = 8, max = 72, message = "密码长度须为 8～72 个字符。")
     @ToString.Exclude
     private String newPassword;
 }

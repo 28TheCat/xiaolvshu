@@ -55,7 +55,7 @@ class AuthRateLimitIntegrationTest {
         assertThat(redis.hasKey("verification_code:" + PHONE)).isFalse();
         mvc.perform(request("/verification/code/send", "10.1.1.2", send)).andExpect(status().isTooManyRequests());
         String login = body(Map.of("phone", PHONE, "type", 1, "code", "123456"));
-        mvc.perform(request("/user/login", "10.1.1.2", login)).andExpect(status().isTooManyRequests());
+        mvc.perform(request("/login", "10.1.1.2", login)).andExpect(status().isTooManyRequests());
     }
     @Test void passwordLimitIsSharedAcrossEndpointsAndIps() throws Exception {
         var lookup = new UserLoginClient.PhoneLookup(PHONE);
@@ -66,7 +66,7 @@ class AuthRateLimitIntegrationTest {
                     .andExpect(status().isUnauthorized()).andExpect(jsonPath("$.errorCode").value("AUTH-20003"));
         }
         String login = body(Map.of("phone", PHONE, "password", "wrong", "type", 2));
-        mvc.perform(request("/user/login", "10.1.2.9", login))
+        mvc.perform(request("/login", "10.1.2.9", login))
                 .andExpect(status().isTooManyRequests()).andExpect(jsonPath("$.errorCode").value("AUTH-20007"));
         verify(userLoginClient, times(5)).findByPhone(anyString(), eq(lookup));
     }

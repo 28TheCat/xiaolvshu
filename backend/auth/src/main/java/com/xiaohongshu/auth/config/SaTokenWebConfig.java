@@ -7,7 +7,7 @@ import com.xiaohongshu.common.BizException;
 import com.xiaohongshu.common.CommonErrorCode;
 import com.xiaohongshu.common.SessionVersionGuard;
 import org.springframework.context.annotation.Bean;
-import org.springframework.jdbc.core.JdbcTemplate;
+import com.xiaohongshu.auth.service.UserDataClient;
 import com.xiaohongshu.common.PublicAuthRoutes;
 import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.context.annotation.Configuration;
@@ -35,14 +35,14 @@ public class SaTokenWebConfig implements WebMvcConfigurer {
     }
 
     /**
-     * 注册 {@link SessionVersionGuard} Bean，通过 {@link JdbcTemplate} 查询用户当前有效的会话版本。
+     * 注册 {@link SessionVersionGuard} Bean，通过 {@link UserDataClient} 查询用户当前有效的会话版本。
      *
-     * @param jdbc Spring JDBC 模板
+     * @param users 用户服务客户端
      * @return 会话版本守卫实例
      */
     @Bean
-    static SessionVersionGuard sessionVersionGuard(JdbcTemplate jdbc) {
-        return new SessionVersionGuard(jdbc);
+    static SessionVersionGuard sessionVersionGuard(UserDataClient users) {
+        return new SessionVersionGuard(users::findStoredSessionVersion);
     }
 
     /**

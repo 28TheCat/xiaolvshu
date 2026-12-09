@@ -7,6 +7,14 @@
     <file url="file://$PROJECT_DIR$/comment/src/main/java" charset="UTF-8" />
     <file url="file://$PROJECT_DIR$/comment/src/main/resources" charset="UTF-8" />
     <file url="file://$PROJECT_DIR$/common/src/main/java" charset="UTF-8" />
+    <file url="file://$PROJECT_DIR$/data-align/data-align-api/src/main/java" charset="UTF-8" />
+    <file url="file://$PROJECT_DIR$/data-align/data-align-biz/src/main/java" charset="UTF-8" />
+    <file url="file://$PROJECT_DIR$/data-align/src/main/java" charset="UTF-8" />
+    <file url="file://$PROJECT_DIR$/data-align/src/main/resources" charset="UTF-8" />
+    <file url="file://$PROJECT_DIR$/distributed-id-generator/distributed-id-generator-api/src/main/java" charset="UTF-8" />
+    <file url="file://$PROJECT_DIR$/distributed-id-generator/distributed-id-generator-biz/src/main/java" charset="UTF-8" />
+    <file url="file://$PROJECT_DIR$/distributed-id-generator/src/main/java" charset="UTF-8" />
+    <file url="file://$PROJECT_DIR$/distributed-id-generator/src/main/resources" charset="UTF-8" />
     <file url="file://$PROJECT_DIR$/framework/common/src/main/java" charset="UTF-8" />
     <file url="file://$PROJECT_DIR$/framework/nacos-config-compat/src/main/java" charset="UTF-8" />
     <file url="file://$PROJECT_DIR$/framework/spring-boot-starter-biz-operationlog/src/main/java" charset="UTF-8" />
@@ -14,18 +22,36 @@
     <file url="file://$PROJECT_DIR$/framework/src/main/java" charset="UTF-8" />
     <file url="file://$PROJECT_DIR$/framework/src/main/resources" charset="UTF-8" />
     <file url="file://$PROJECT_DIR$/gateway/src/main/java" charset="UTF-8" />
+    <file url="file://$PROJECT_DIR$/kv/kv-api/src/main/java" charset="UTF-8" />
+    <file url="file://$PROJECT_DIR$/kv/kv-biz/src/main/java" charset="UTF-8" />
+    <file url="file://$PROJECT_DIR$/kv/src/main/java" charset="UTF-8" />
+    <file url="file://$PROJECT_DIR$/kv/src/main/resources" charset="UTF-8" />
+    <file url="file://$PROJECT_DIR$/note/note-api/src/main/java" charset="UTF-8" />
+    <file url="file://$PROJECT_DIR$/note/note-biz/src/main/java" charset="UTF-8" />
+    <file url="file://$PROJECT_DIR$/note/src/main/java" charset="UTF-8" />
+    <file url="file://$PROJECT_DIR$/note/src/main/resources" charset="UTF-8" />
     <file url="file://$PROJECT_DIR$/oss/oss-api/src/main/java" charset="UTF-8" />
     <file url="file://$PROJECT_DIR$/oss/oss-biz/src/main/java" charset="UTF-8" />
     <file url="file://$PROJECT_DIR$/oss/src/main/java" charset="UTF-8" />
     <file url="file://$PROJECT_DIR$/oss/src/main/resources" charset="UTF-8" />
+    <file url="file://$PROJECT_DIR$/search/search-api/src/main/java" charset="UTF-8" />
+    <file url="file://$PROJECT_DIR$/search/search-biz/src/main/java" charset="UTF-8" />
+    <file url="file://$PROJECT_DIR$/search/src/main/java" charset="UTF-8" />
+    <file url="file://$PROJECT_DIR$/search/src/main/resources" charset="UTF-8" />
     <file url="file://$PROJECT_DIR$/src/main/java" charset="UTF-8" />
     <file url="file://$PROJECT_DIR$/src/main/resources" charset="UTF-8" />
     <file url="file://$PROJECT_DIR$/untitled/src/main/java" charset="UTF-8" />
+    <file url="file://$PROJECT_DIR$/user-relation/src/main/java" charset="UTF-8" />
+    <file url="file://$PROJECT_DIR$/user-relation/src/main/resources" charset="UTF-8" />
+    <file url="file://$PROJECT_DIR$/user-relation/user-relation-api/src/main/java" charset="UTF-8" />
+    <file url="file://$PROJECT_DIR$/user-relation/user-relation-biz/src/main/java" charset="UTF-8" />
     <file url="file://$PROJECT_DIR$/user/src/main/java" charset="UTF-8" />
     <file url="file://$PROJECT_DIR$/user/src/main/resources" charset="UTF-8" />
     <file url="file://$PROJECT_DIR$/user/user-api/src/main/java" charset="UTF-8" />
     <file url="file://$PROJECT_DIR$/user/user-biz/src/main/java" charset="UTF-8" />
     <file url="file://$PROJECT_DIR$/xiaoha-common/src/main/java" charset="UTF-8" />
+    <file url="file://$PROJECT_DIR$/../third_party/Leaf/leaf-core/src/main/java" charset="UTF-8" />
+    <file url="file://$PROJECT_DIR$/../third_party/Leaf/leaf-core/src/main/resources" charset="UTF-8" />
     <file url="file://$APPLICATION_HOME_DIR$/src/main/java" charset="UTF-8" />
     <file url="file://$APPLICATION_HOME_DIR$/src/main/resources" charset="UTF-8" />
   </component>

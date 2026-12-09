@@ -10,7 +10,7 @@ import java.util.Set;
 public final class PublicAuthRoutes {
     /** 允许未登录访问的精确“方法 + 路径”集合 */
     private static final Set<String> ROUTES = Set.of(
-            "GET /", "GET /user/doLogin", "POST /user/doLogin", "POST /user/login",
+            "GET /", "GET /user/doLogin", "POST /user/doLogin", "POST /login",
             "POST /user/register", "POST /user/password/reset", "POST /verification/code/send",
             "GET /user/isLogin");
 

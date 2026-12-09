@@ -1,2 +1,4 @@
 /backend/**/target/
 /logs/
+/config/credentials.local.yml
+/docker/logstash/logstash.env

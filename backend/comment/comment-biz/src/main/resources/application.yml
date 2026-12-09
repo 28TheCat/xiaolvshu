@@ -2,11 +2,21 @@ server:
   port: ${COMMENT_PORT:8082}
   address: ${COMMENT_BIND_ADDRESS:127.0.0.1}
 
+retry:
+  max-attempts: 3 # 最大重试次数
+  init-interval: 1000 # 初始延迟时间，单位 ms
+  multiplier: 2 # 每次重试间隔加倍（每次乘以 2）
+
 spring:
   application:
     name: comment
   config:
-    import: "${COMMENT_NACOS_CONFIG_IMPORT:${NACOS_CONFIG_IMPORT:optional:nacos:comment.properties?refreshEnabled=true&preference=remote}}"
+    import:
+      - "optional:file:./config/credentials.local.yml"
+      - "optional:file:../config/credentials.local.yml"
+      - "optional:file:../../config/credentials.local.yml"
+      - "optional:file:../../../config/credentials.local.yml"
+      - "${COMMENT_NACOS_CONFIG_IMPORT:${NACOS_CONFIG_IMPORT:optional:nacos:comment.properties?refreshEnabled=true&preference=remote}}"
   cloud:
     refresh:
       # Rebinding destroys the existing pool; database settings take effect on restart.
@@ -15,14 +25,14 @@ spring:
       discovery:
         enabled: ${NACOS_DISCOVERY_ENABLED:true}
         server-addr: ${NACOS_SERVER_ADDR:127.0.0.1:8848}
-        namespace: ${NACOS_NAMESPACE:}
+        namespace: ${NACOS_NAMESPACE:xiaohongshu}
         group: ${NACOS_GROUP:DEFAULT_GROUP}
         username: ${NACOS_USERNAME:}
         password: ${NACOS_PASSWORD:}
         ip: ${NACOS_DISCOVERY_IP:127.0.0.1}
       config:
         server-addr: ${NACOS_SERVER_ADDR:127.0.0.1:8848}
-        namespace: ${NACOS_NAMESPACE:}
+        namespace: ${NACOS_NAMESPACE:xiaohongshu}
         group: ${NACOS_GROUP:DEFAULT_GROUP}
         username: ${NACOS_USERNAME:}
         password: ${NACOS_PASSWORD:}

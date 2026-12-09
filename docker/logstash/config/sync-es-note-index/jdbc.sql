@@ -1,0 +1,8 @@
+-- TODO: Replace this template with a SELECT from the actual note source table.
+-- The current application stores note bodies in Cassandra (stored_note), which
+-- the Logstash JDBC input cannot query. No MySQL note table/schema is present
+-- in this repository, so a working SELECT cannot be inferred safely.
+--
+-- Return columns matching docker/elasticsearch/note-index.json:
+-- id, title, topic, like_total, collect_total, comment_total
+-- Keep `id` stable; jdbc.conf uses it as the Elasticsearch document ID.

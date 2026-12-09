@@ -1,9 +1,9 @@
-package com.xiaohongshu.storage;
+package com.xiaohongshu.storage.controller;
 
+import com.xiaohongshu.common.Response;
+import com.xiaohongshu.storage.service.ObjectStorageService;
 import java.util.Map;
 import java.util.UUID;
-import com.xiaohongshu.storage.factory.FileProcessingStrategyFactory;
-import com.xiaohongshu.storage.strategy.FileProcessingStrategy;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
@@ -16,30 +16,27 @@ import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
 import org.springframework.web.servlet.mvc.method.annotation.StreamingResponseBody;
 
+/** 提供通用对象的上传及下载接口。 */
 @RestController
 @RequestMapping("/objects")
 class ObjectStorageController {
-    private final ObjectStorage storage;
-    private final FileProcessingStrategy binaryProcessing;
+    private final ObjectStorageService objectStorageService;
 
-    ObjectStorageController(ObjectStorage storage, FileProcessingStrategyFactory factory) {
-        this.storage = storage;
-        this.binaryProcessing = factory.getStrategy(FileProcessingTypes.BINARY);
+    /** 注入对象存储业务服务。 */
+    ObjectStorageController(ObjectStorageService objectStorageService) {
+        this.objectStorageService = objectStorageService;
     }
 
+    /** 上传通用文件并返回对象键。 */
     @PostMapping(consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
-    Map<String, String> upload(@RequestParam("file") MultipartFile file) throws Exception {
-        String contentType = binaryProcessing.validate(file);
-        String key = UUID.randomUUID().toString();
-        try (var stream = file.getInputStream()) {
-            storage.put(key, stream, file.getSize(), contentType);
-        }
-        return Map.of("key", key);
+    Response<Map<String, String>> upload(@RequestParam("file") MultipartFile file) throws Exception {
+        return Response.success(Map.of("key", objectStorageService.upload(file)));
     }
 
+    /** 下载指定对象并以流式响应返回。 */
     @GetMapping("/{key}")
     ResponseEntity<StreamingResponseBody> download(@PathVariable UUID key) throws Exception {
-        var stream = storage.open(key.toString(), null);
+        var stream = objectStorageService.download(key);
         StreamingResponseBody body = output -> {
             try (stream) {
                 stream.transferTo(output);

@@ -11,6 +11,9 @@ public final class RedisKeyConstants {
     /** 角色权限集合键前缀。 */
     public static final String ROLE_PERMISSIONS_KEY_PREFIX = "role:permissions:";
 
+    /** 用户信息数据键前缀。 */
+    private static final String USER_INFO_KEY_PREFIX = "user:info:";
+
     private RedisKeyConstants() {
     }
 
@@ -20,5 +23,14 @@ public final class RedisKeyConstants {
 
     public static String buildRolePermissionsKey(String roleKey) {
         return ROLE_PERMISSIONS_KEY_PREFIX + roleKey;
+    }
+
+    /**
+     * 构建用户信息缓存键。
+     * @param userId 用户 ID
+     * @return 用户信息缓存键
+     */
+    public static String buildUserInfoKey(Long userId) {
+        return USER_INFO_KEY_PREFIX + userId;
     }
 }

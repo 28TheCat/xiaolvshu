@@ -2,15 +2,18 @@ package com.xiaohongshu.user;
 
 import cn.dev33.satoken.stp.StpUtil;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.xiaohongshu.common.UserContext;
 import com.xiaohongshu.user.api.UpdateUserProfile;
 import com.xiaohongshu.user.api.UserProfile;
 import com.xiaohongshu.user.controller.UserProfileController;
+import com.xiaohongshu.user.controller.UserController;
 import com.xiaohongshu.user.mapper.UserProfileMapper;
-import com.xiaohongshu.user.service.OssRpcService;
+import com.xiaohongshu.user.rpc.OssRpcService;
 import java.util.Map;
 import java.util.stream.Stream;
 
-import com.xiaohongshu.user.service.UserProfileService;
+import com.xiaohongshu.user.service.impl.UserProfileServiceImpl;
+import com.xiaohongshu.user.service.impl.UserServiceImpl;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -20,9 +23,11 @@ import org.junit.jupiter.params.provider.MethodSource;
 import org.mockito.MockedStatic;
 import org.springframework.http.MediaType;
 import org.springframework.mock.web.MockMultipartFile;
+import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
+import org.springframework.test.util.ReflectionTestUtils;
 
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.mockStatic;
@@ -43,6 +48,7 @@ class UserProfileValidationTest {
     private final ObjectMapper json = new ObjectMapper();
     private final UserProfileMapper mapper = mock(UserProfileMapper.class);
     private final OssRpcService storage = mock(OssRpcService.class);
+    private final StringRedisTemplate redis = mock(StringRedisTemplate.class);
     private MockedStatic<StpUtil> login;
     private MockMvc mvc;
 
@@ -50,14 +56,21 @@ class UserProfileValidationTest {
     void setUp() {
         login = mockStatic(StpUtil.class);
         login.when(StpUtil::getLoginIdAsLong).thenReturn(USER_ID);
-        mvc = MockMvcBuilders.standaloneSetup(new UserProfileController(new UserProfileService(mapper, storage)))
-                .setControllerAdvice(new UserProfileExceptionHandler())
+        UserContext.setUserId(USER_ID);
+        var profiles = new UserProfileServiceImpl(mapper, storage, redis, json,
+                new com.xiaohongshu.user.service.impl.UserInfoCacheWriter(redis));
+        var multipartController = new UserController();
+        ReflectionTestUtils.setField(multipartController, "userService", new UserServiceImpl(profiles));
+        mvc = MockMvcBuilders.standaloneSetup(
+                        new UserProfileController(profiles), multipartController)
+                .setControllerAdvice(new GlobalExceptionHandler())
                 .build();
     }
 
     @AfterEach
     void releaseLoginMock() {
         login.close();
+        UserContext.clear();
     }
 
     static Stream<Arguments> invalidNicknames() {
@@ -74,8 +87,8 @@ class UserProfileValidationTest {
     @ParameterizedTest
     @MethodSource("invalidNicknames")
     void rejectsInvalidNicknameBeforeWritingOrUploading(String nickname, String message) throws Exception {
-        expectBadRequest(jsonPatch(Map.of("nickname", nickname)), message);
-        expectBadRequest(multipart("/user/update")
+        expectInvalidProfile(jsonPatch(Map.of("nickname", nickname)), message);
+        expectInvalidProfile(multipart("/user/update")
                 .file(new MockMultipartFile("avatar", "avatar.png", "image/png", new byte[]{1}))
                 .param("nickname", nickname), message);
         verifyNoInteractions(mapper, storage);
@@ -121,11 +134,11 @@ class UserProfileValidationTest {
     void rejectsEmptyUpdatesAndInvalidProfileFields() throws Exception {
         expectBadRequest(jsonPatch(Map.of()), "至少提供一项要修改的资料");
         expectBadRequest(multipart("/user/update"), "至少提供一项要修改的资料");
-        expectBadRequest(jsonPatch(Map.of("background_img", "//example.com/background.png")), "背景图地址格式不正确");
-        expectBadRequest(jsonPatch(Map.of("avatar", "/api/media/" + "a".repeat(120))), "头像地址不能超过120个字符");
+        expectInvalidProfile(jsonPatch(Map.of("background_img", "//example.com/background.png")), "背景图地址格式不正确");
+        expectInvalidProfile(jsonPatch(Map.of("avatar", "/api/media/" + "a".repeat(120))), "头像地址不能超过120个字符");
         String longIntroduction = "简".repeat(101);
-        expectBadRequest(jsonPatch(Map.of("introduction", longIntroduction)), "个人简介不能超过100个字符");
-        expectBadRequest(multipart("/user/update").param("introduction", longIntroduction), "个人简介不能超过100个字符");
+        expectInvalidProfile(jsonPatch(Map.of("introduction", longIntroduction)), "个人简介不能超过100个字符");
+        expectInvalidProfile(multipart("/user/update").param("introduction", longIntroduction), "个人简介不能超过100个字符");
         expectBadRequest(get("/user/profile/   "), "用户ID不能为空");
         verifyNoInteractions(mapper, storage);
     }
@@ -137,6 +150,12 @@ class UserProfileValidationTest {
     private void expectBadRequest(MockHttpServletRequestBuilder request, String message) throws Exception {
         mvc.perform(request).andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.errorCode").value("COMMON_400"))
+                .andExpect(jsonPath("$.message").value(message));
+    }
+
+    private void expectInvalidProfile(MockHttpServletRequestBuilder request, String message) throws Exception {
+        mvc.perform(request).andExpect(status().isUnprocessableEntity())
+                .andExpect(jsonPath("$.errorCode").value("USER-20007"))
                 .andExpect(jsonPath("$.message").value(message));
     }
 }

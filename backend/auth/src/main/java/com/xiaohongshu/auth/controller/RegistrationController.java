@@ -63,7 +63,7 @@ public class RegistrationController {
      * @param code     6 位数字短信验证码
      */
     public record RegisterRequest(@NotBlank @PhoneNumber String phone,
-            @NotBlank @Size(min = 8, max = 72) String password,
+            @NotBlank @Size(min = 8, max = 72, message = "密码长度须为 8～72 个字符。") String password,
             @NotBlank @Pattern(regexp = "[0-9]{6}") String code) {}
 
     /**

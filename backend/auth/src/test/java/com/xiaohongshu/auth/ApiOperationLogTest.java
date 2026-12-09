@@ -78,9 +78,9 @@ class ApiOperationLogTest {
         assertThat(aspect).isNotNull();
         mvc.perform(get("/test").header("satoken", token))
                 .andExpect(status().isOk())
-                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.content().string("当前限流阈值为: 10, 当前告警类型为: mail"));
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.content().string("当前限流阈值为: 30, 当前告警类型为: mail"));
         // 断言控制台日志已记录操作描述、目标方法与响应结果
-        assertThat(output.getOut()).contains("operation=测试接口", "TestController.test()", "当前限流阈值为: 10, 当前告警类型为: mail");
+        assertThat(output.getOut()).contains("operation=测试接口", "TestController.test()", "当前限流阈值为: 30, 当前告警类型为: mail");
     }
 
     /**

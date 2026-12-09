@@ -3,8 +3,7 @@
   PUBLIC "-//mybatis.org//DTD MyBatis Generator Configuration 1.0//EN"
   "https://mybatis.org/dtd/mybatis-generator-config_1_0.dtd">
 <generatorConfiguration>
-  <!-- Reuse the same profile-specific datasource properties loaded by Spring Boot. -->
-  <properties url="file:src/main/resources/application-local.properties"/>
+  <properties url="${xhs.generator.properties}"/>
   <context id="AuthDatabaseTables" targetRuntime="MyBatis3" defaultModelType="flat">
     <property name="autoDelimitKeywords" value="true"/>
     <property name="beginningDelimiter" value="`"/>
@@ -17,9 +16,9 @@
 
     <jdbcConnection
       driverClass="com.mysql.cj.jdbc.Driver"
-      connectionURL="${database.local.url}"
-      userId="${database.local.username}"
-      password="${database.local.password}">
+      connectionURL="${generator.db.url}"
+      userId="${generator.db.username}"
+      password="${generator.db.password}">
       <property name="nullDatabaseMeansCurrent" value="true"/>
     </jdbcConnection>
 
@@ -41,6 +40,10 @@
       targetProject="src/main/java"/>
 
 
-    <table tableName="%"/>
+    <table tableName="%"
+      enableCountByExample="false"
+      enableUpdateByExample="false"
+      enableDeleteByExample="false"
+      enableSelectByExample="false"/>
   </context>
 </generatorConfiguration>

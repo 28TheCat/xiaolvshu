@@ -1,2 +1,3 @@
 .flattened-pom.xml
 logs/
+/.login-lookup.local.yml

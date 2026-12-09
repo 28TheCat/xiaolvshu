@@ -35,3 +35,5 @@ auth:
     redis-key: test:xiaohongshu:id-generator
   rate-limit:
     prefix: auth:test-rate-limit
+    send:
+      ip-max: 30

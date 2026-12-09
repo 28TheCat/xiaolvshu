@@ -1,31 +1,36 @@
 package com.xiaohongshu.user;
 
-import com.xiaohongshu.common.validator.ParamValidator;
+import com.xiaohongshu.common.utils.ParamUtils;
+import com.xiaohongshu.common.BizException;
+import com.xiaohongshu.user.enums.ResponseCodeEnum;
 import java.net.URI;
 import java.util.regex.Pattern;
 
 public final class UserProfileValidator {
-    private static final Pattern NICKNAME = Pattern.compile("(?:\\p{L}\\p{M}*|\\p{Nd}|[_-])+");
     private static final Pattern MEDIA_PATH = Pattern.compile("/api/media/[A-Za-z0-9_-]+");
 
     private UserProfileValidator() {
     }
 
     public static void validateText(String nickname, String introduction) {
-        if (nickname != null) {
-            int length = nickname.codePointCount(0, nickname.length());
-            ParamValidator.require(length >= 2 && length <= 24, "昵称长度必须为2-24个字符");
-            ParamValidator.require(NICKNAME.matcher(nickname).matches(), "昵称只能包含字母（含中文）、数字、下划线和连字符");
+        try {
+            ParamUtils.validateNickname(nickname);
+            ParamUtils.requireMaxCodePointLength(introduction, 100, "个人简介");
+        } catch (BizException exception) {
+            throw new BizException(ResponseCodeEnum.INVALID_PROFILE, exception.getMessage());
         }
-        ParamValidator.requireMaxLength(introduction, 100, "个人简介");
     }
 
     public static void validateImageUrl(String value, String fieldName) {
         if (value == null || value.isEmpty()) {
             return;
         }
-        ParamValidator.requireMaxLength(value, 120, fieldName + "地址");
-        ParamValidator.require(MEDIA_PATH.matcher(value).matches() || isHttpUrl(value), fieldName + "地址格式不正确");
+        try {
+            ParamUtils.requireMaxLength(value, 120, fieldName + "地址");
+            ParamUtils.require(MEDIA_PATH.matcher(value).matches() || isHttpUrl(value), fieldName + "地址格式不正确");
+        } catch (BizException exception) {
+            throw new BizException(ResponseCodeEnum.INVALID_PROFILE, exception.getMessage());
+        }
     }
 
     private static boolean isHttpUrl(String value) {

@@ -1,0 +1,22 @@
+package com.xiaohongshu.note;
+
+import org.springframework.boot.SpringApplication;
+import org.springframework.boot.autoconfigure.SpringBootApplication;
+import org.springframework.boot.context.properties.ConfigurationPropertiesScan;
+import org.springframework.cloud.openfeign.EnableFeignClients;
+import org.mybatis.spring.annotation.MapperScan;
+import com.xiaohongshu.idgenerator.api.DistributedIdGeneratorClient;
+import com.xiaohongshu.kv.api.KeyValueFeignApi;
+import com.xiaohongshu.user.api.UserFeignApi;
+
+/** 笔记微服务启动入口及基础设施客户端配置。 */
+@SpringBootApplication
+@ConfigurationPropertiesScan
+@MapperScan("com.xiaohongshu.note.mapper")
+@EnableFeignClients(clients = {KeyValueFeignApi.class, DistributedIdGeneratorClient.class, UserFeignApi.class})
+public class NoteServiceApplication {
+    /** 启动 Spring Boot 笔记服务。 */
+    public static void main(String[] args) {
+        SpringApplication.run(NoteServiceApplication.class, args);
+    }
+}

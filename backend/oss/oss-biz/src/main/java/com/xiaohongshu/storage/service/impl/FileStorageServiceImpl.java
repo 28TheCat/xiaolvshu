@@ -1,26 +1,24 @@
 package com.xiaohongshu.storage.service.impl;
 
 import com.xiaohongshu.storage.ObjectStorage;
-import com.xiaohongshu.storage.factory.FileStorageStrategyFactory;
 import com.xiaohongshu.storage.service.FileStorageService;
 import com.xiaohongshu.storage.strategy.FileStorageStrategy;
 import java.io.InputStream;
 import org.springframework.aop.scope.ScopedObject;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Primary;
 import org.springframework.stereotype.Service;
 
+/** 委托选定的云存储策略，并为多步操作提供稳定配置快照。 */
 @Service
-@Primary
 public class FileStorageServiceImpl implements FileStorageService {
     private final FileStorageStrategy strategy;
 
-    public FileStorageServiceImpl(
-            FileStorageStrategyFactory factory,
-            @Value("${storage.provider}") String provider) {
-        this.strategy = factory.getStrategy(provider);
+    /** 注入当前启用的文件存储策略。 */
+    public FileStorageServiceImpl(FileStorageStrategy strategy) {
+        this.strategy = strategy;
     }
 
+    /** 获取当前存储目标的稳定快照。 */
     @Override
     public ObjectStorage snapshot() {
         // Keep multi-step operations on one MinIO client and bucket across a refresh.

@@ -37,9 +37,8 @@ export default defineConfig({
       ],  */
     proxy: {
       '/api': {
-        target: process.env.GATEWAY_SERVER || 'http://127.0.0.1:8081',// Java 网关
-        changeOrigin: true,
-        rewrite: (path) => path.replace(/^\/api/, '/api')
+        target: process.env.GATEWAY_SERVER || 'http://127.0.0.1:8081',
+        changeOrigin: true
       },
       '/qhimgs1': {
         target: 'https://p3.ssl.qhimgs1.com',

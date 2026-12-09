@@ -1,6 +1,7 @@
 package com.xiaohongshu.auth.controller;
 
 import cn.dev33.satoken.stp.StpUtil;
+import cn.dev33.satoken.stp.parameter.enums.SaLogoutRange;
 import com.xiaohongshu.auth.service.UserService;
 import com.xiaohongshu.common.Response;
 import com.xiaohongshu.common.SessionVersionGuard;
@@ -9,6 +10,7 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 import org.springframework.http.ResponseEntity;
+import org.springframework.http.CacheControl;
 import org.springframework.core.io.ClassPathResource;
 import org.springframework.core.io.Resource;
 import org.springframework.http.MediaType;
@@ -81,7 +83,10 @@ public class LoginController {
      */
     @PostMapping("/logout")
     public Response<Boolean> logout() {
-        StpUtil.logout();
+        var logout = StpUtil.getStpLogic().createSaLogoutParameter()
+                .setRange(SaLogoutRange.TOKEN)
+                .setIsKeepTokenSession(false);
+        StpUtil.logout(logout);
         return Response.success(true);
     }
 
@@ -91,7 +96,9 @@ public class LoginController {
      * @return 当前会话有效返回 {@code true}，否则返回 {@code false}
      */
     @GetMapping("/isLogin")
-    public Response<Boolean> isLogin() {
-        return Response.success(sessionVersions.isCurrent());
+    public ResponseEntity<Response<Boolean>> isLogin() {
+        return ResponseEntity.ok()
+                .cacheControl(CacheControl.noStore())
+                .body(Response.success(sessionVersions.isCurrent()));
     }
 }

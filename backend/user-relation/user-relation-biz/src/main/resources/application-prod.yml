@@ -1,0 +1,11 @@
+spring:
+  datasource:
+    url: ${USER_RELATION_DB_URL:${DB_URL}}
+    username: ${USER_RELATION_DB_USERNAME:${DB_USERNAME}}
+    password: ${USER_RELATION_DB_PASSWORD:${DB_PASSWORD}}
+    driver-class-name: com.mysql.cj.jdbc.Driver
+
+logging:
+  level:
+    root: INFO
+    com.xiaohongshu.userrelation: INFO

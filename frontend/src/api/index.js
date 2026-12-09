@@ -4,7 +4,13 @@ import request from './request.js'
 export const userApi = {
   // 获取用户信息
   getUserInfo(userId) {
-    return request.get(`/users/${userId}`)
+    // Java 用户服务按小红书号提供公开主页资料，并使用 introduction 命名简介字段。
+    return request.get(`/user/profile/${encodeURIComponent(userId)}`).then(response => {
+      if (response?.success && response.data) {
+        response.data = { ...response.data, bio: response.data.introduction || '' }
+      }
+      return response
+    })
   },
 
   // 获取用户个性标签
@@ -14,7 +20,18 @@ export const userApi = {
 
   // 更新用户信息
   updateUserInfo(userId, data) {
-    return request.put(`/users/${userId}`, data)
+    // 用户服务从 Sa-Token 会话解析当前用户，不接受路径 userId。
+    return request.patch('/user/profile', {
+      nickname: data.nickname,
+      avatar: data.avatar,
+      background_img: data.background_img,
+      introduction: data.introduction ?? data.bio
+    }).then(response => {
+      if (response?.success && response.data) {
+        response.data = { ...response.data, bio: response.data.introduction || '' }
+      }
+      return response
+    })
   },
 
   // 关注用户
@@ -77,27 +94,32 @@ export const postApi = {
 
   // 获取笔记详情
   getPostDetail(postId) {
-    return request.get(`/posts/${postId}`)
+    return request.get(`/notes/${postId}`)
   },
 
   // 搜索笔记
   searchPosts(keyword, params = {}) {
-    return request.get('/search/posts', { params: { keyword, ...params } })
+    return request.get('/search', { params: { q: keyword, type: 'note', ...params } })
   },
 
   // 创建笔记
   createPost(data) {
-    return request.post('/posts', data)
+    return request.post('/notes/publish', data).then(response => {
+      if (response?.success && response.data?.noteId) {
+        response.data = { ...response.data, id: response.data.noteId }
+      }
+      return response
+    })
   },
 
   // 更新笔记
   updatePost(postId, data) {
-    return request.put(`/posts/${postId}`, data)
+    return request.patch(`/notes/${postId}`, { content: data.content })
   },
 
   // 删除笔记
   deletePost(postId) {
-    return request.delete(`/posts/${postId}`)
+    return request.delete(`/notes/${postId}`)
   },
 
   // 点赞笔记
@@ -141,10 +163,6 @@ export const commentApi = {
       return Promise.reject(new Error('笔记ID无效'))
     }
 
-    // 构建正确的API路径
-    // 注意：后端API路由是 /api/posts/:id/comments
-    // 但axios实例已配置baseURL为http://localhost:3001/api
-    // 所以这里只需要/posts/:id/comments部分
     const url = `/posts/${postId}/comments`
 
     return request.get(url, { params })
@@ -217,8 +235,11 @@ export const commentApi = {
 // 认证相关API
 export const authApi = {
   // 用户登录
-  login({ phone, password }) {
-    return request.post('/user/login', { phone, password, type: 2 }, { skipSessionExpiry: true })
+  login({ phone, password, code }) {
+    const payload = code
+      ? { phone, code, type: 1 }
+      : { phone, password, type: 2 }
+    return request.post('/login', payload, { skipSessionExpiry: true })
   },
 
   sendPhoneCode(phone) {
@@ -242,7 +263,19 @@ export const authApi = {
 
   // 获取当前用户信息
   getCurrentUser(token) {
-    return request.get('/user/me', {
+    return request.get('/user/profile', {
+      headers: token ? { Authorization: `Bearer ${token}` } : undefined,
+      skipSessionExpiry: true
+    }).then(response => {
+      if (response?.success && response.data) {
+        response.data = { ...response.data, bio: response.data.introduction || '' }
+      }
+      return response
+    })
+  },
+
+  isLogin(token) {
+    return request.get('/user/isLogin', {
       headers: token ? { Authorization: `Bearer ${token}` } : undefined,
       skipSessionExpiry: true
     })
@@ -406,16 +439,20 @@ export const reportApi = {
 export const searchApi = {
   // 统一搜索接口
   search(params = {}) {
-    return request.get('/search', { params })
+    const { keyword, limit, ...rest } = params
+    return request.get('/search', {
+      params: { ...rest, q: params.q || keyword, size: params.size || limit }
+    })
   },
 
   // 搜索笔记（支持关键词和标签）
   searchPosts(keyword = '', tag = '', params = {}) {
     return request.get('/search', {
       params: {
-        keyword,
+        q: keyword,
         tag,
-        type: 'posts',
+        type: 'note',
+        size: params.size || params.limit,
         ...params
       }
     })
@@ -425,8 +462,9 @@ export const searchApi = {
   searchUsers(keyword = '', params = {}) {
     return request.get('/search', {
       params: {
-        keyword,
+        q: keyword,
         type: 'users',
+        size: params.size || params.limit,
         ...params
       }
     })
@@ -434,9 +472,20 @@ export const searchApi = {
 
   // 搜索联想
   getSuggest(keyword = '', limit = 5, config = {}) {
-    return request.get('/search/suggest', {
-      params: { q: keyword, limit },
+    return request.get('/search', {
+      params: { q: keyword, page: 1, size: limit },
       ...config
+    }).then(response => {
+      if (!response?.success || !response.data) return response
+      const items = response.data.items || []
+      return {
+        ...response,
+        data: {
+          tags: [],
+          users: [],
+          posts: items.map(item => ({ ...item, id: item.id, title: item.title }))
+        }
+      }
     })
   }
 }

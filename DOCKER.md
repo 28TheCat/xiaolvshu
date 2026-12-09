@@ -2,11 +2,93 @@
 
 ## 一键启动本地开发依赖
 
-在仓库根目录双击 `启动开发环境.cmd`，或在 PowerShell 中运行 `./启动开发环境.ps1`。脚本通过根目录的 `compose.yml` 启动 Elasticsearch 9、Kibana、Head、MySQL、Redis、MinIO、Nacos 和 RocketMQ，所有服务会在 Docker Desktop 归入 `xiaohongshu` 项目。需要先启动 Docker Desktop。
+在仓库根目录双击 `启动开发环境.cmd`，或在 PowerShell 执行 `./启动开发环境.ps1`。脚本从 `config/credentials.local.yml` 读取凭据并启动中间件。请先启动 Docker Desktop。首次使用脚本需要 Python 3 和 PyYAML，可执行 `py -3 -m pip install PyYAML`。
 
-旧版 Python 用户服务和 PostgreSQL 使用 `legacy` profile，不会随一键启动运行。需要恢复旧服务时可运行 `docker compose --profile legacy up -d`；PostgreSQL 继续使用原数据卷。
+新检出时，从 [credentials.example.yml](config/credentials.example.yml) 复制出 `config/credentials.local.yml`。填写带双引号的值，现有环境使用原来各服务的实际凭据。真实文件已加入 Git 忽略列表。
+
+在 IDEA 直接运行后端服务的主类即可，项目根目录、`backend` 目录和服务模块目录都能找到这份 YAML。显式启用 `prod` 或 `test` profile 时，Spring 跳过这份本地文件。
+
+使用 Maven 插件生成 Mapper 时，在仓库根目录运行 `./dev.ps1 generate comment`。同一脚本还支持 `auth` 和 `user`。当前评论服务和生成器使用后端 MySQL 的 `xiaohongshu_auth` 库，`t_comment` 位于该库。若评论库迁到别处，配置 `COMMENT_DB_URL`，需要时配置 `COMMENT_DB_USERNAME` 和 `COMMENT_DB_PASSWORD`。生成命令会更新对应模块的生成文件。
+
+旧版 PostgreSQL 需要 `legacy` profile，通过 `./dev.ps1 compose --profile legacy up -d` 启动，继续使用原数据卷。
 
 MySQL 地址为 `127.0.0.1:13306`，Redis 地址为 `127.0.0.1:6379`。MinIO、Nacos 和 RocketMQ 的管理/连接地址见下方各服务说明。
+
+## ZooKeeper 3.9.7
+
+根目录 Compose 提供 ZooKeeper 单机开发实例，客户端端口绑定 `127.0.0.1:2181`。快照和事务日志分别保存在 `xiaohongshu_zookeeper-data` 与 `xiaohongshu_zookeeper-datalog` 命名卷中。该实例未配置认证，仅适合本机开发。
+
+```powershell
+./dev.ps1 compose up -d zookeeper
+./dev.ps1 compose ps zookeeper
+./dev.ps1 compose logs --tail 50 zookeeper
+```
+
+客户端连接地址为 `127.0.0.1:2181`。需要在容器中使用 ZooKeeper CLI 时运行 `docker exec -it xiaohongshu-zookeeper zkCli.sh -server 127.0.0.1:2181`，然后可执行 `ls /` 查看根节点，输入 `quit` 退出。停止实例运行 `./dev.ps1 compose stop zookeeper`；普通 `./dev.ps1 compose down` 会保留数据卷。此 ZooKeeper 服务目前独立运行，不是本仓库 Nacos 或 RocketMQ 服务的启动依赖。
+
+### 通过 Maven 启动 ID 生成器
+
+首次在本机使用 Maven 启动 ID 生成器时，从仓库根目录执行以下命令。先单独安装 `third_party/Leaf` 的父 POM，再通过后端聚合构建安装 `leaf-core` 和服务所需的本地模块。`-N` 表示只安装 Leaf 父 POM。
+
+```powershell
+mvn -N -f third_party/Leaf/pom.xml install
+mvn -f backend/pom.xml -pl distributed-id-generator/distributed-id-generator-biz -am '-DskipTests' install
+mvn -f backend/distributed-id-generator/distributed-id-generator-biz/pom.xml spring-boot:run
+```
+
+默认使用本地 ZooKeeper（`127.0.0.1:2181`），HTTP 端口为 `8089`。已经运行同一服务时，先结束旧实例再用默认端口启动。
+
+如果启动时在 `CreateBuilder.creatingParentsIfNeeded()` 报 `NoSuchMethodError`，执行 `mvn -f third_party/Leaf/leaf-core/pom.xml clean '-DskipTests' install`，用当前配置的 Curator 版本重新编译并安装 `leaf-core`。
+
+## Cassandra 5
+
+根目录 Compose 启动 Cassandra 单节点开发实例，CQL 原生协议绑定 `127.0.0.1:9042`，数据保存在 `xiaohongshu_cassandra-data` 命名卷中。该开发实例未启用认证，只应在本机使用。
+
+```powershell
+./dev.ps1 compose up -d cassandra
+./dev.ps1 compose logs --tail 50 cassandra
+docker exec -it xiaohongshu-cassandra cqlsh
+```
+
+进入 `cqlsh` 后可执行 `DESCRIBE KEYSPACES;` 查看 keyspace，输入 `exit` 退出。停止容器使用 `./dev.ps1 compose stop cassandra`，数据会保留在命名卷；删除容器或执行普通 `./dev.ps1 compose down` 不会删除卷。
+
+KV 服务默认连接 `xiaohongshu_kv` keyspace。首次启动服务前创建该 keyspace：
+
+```powershell
+docker exec xiaohongshu-cassandra cqlsh -e "CREATE KEYSPACE IF NOT EXISTS xiaohongshu_kv WITH replication = {'class': 'SimpleStrategy', 'replication_factor': 1};"
+```
+
+本地开发 profile 会按 `@Table` 实体创建缺失的数据表。生产 profile 关闭自动建表，部署迁移需创建 `kv_entry (kv_key text PRIMARY KEY, value text, updated_at timestamp)`。KV 服务通过 `GET /kv/{key}` 读取、`PUT /kv/{key}` 写入、`DELETE /kv/{key}` 删除；写入 JSON 示例：`{"value":"hello"}`。连接地址、端口、数据中心及 keyspace 可用 `KV_CASSANDRA_CONTACT_POINTS`、`KV_CASSANDRA_PORT`、`KV_CASSANDRA_DATACENTER` 和 `KV_CASSANDRA_KEYSPACE` 覆盖。
+
+笔记正文接口使用 KV 服务的 `/kv/note/content/*` 路由。
+
+| POST 路径后缀 | 请求 JSON | 响应 `data` 字段 |
+| --- | --- | --- |
+| `/add` | `{"uuid":"<正文 UUID>","noteId":"<笔记 UUID>","content":"..."}` | `uuid`、`noteId` |
+| `/find` | `{"uuid":"<正文 UUID>"}` | `uuid`、`noteId`、`content` |
+| `/update` | `{"uuid":"<正文 UUID>","content":"..."}` | 无 |
+| `/delete` | `{"uuid":"<正文 UUID>"}` | 无 |
+
+调用方在新增时生成正文 `uuid`，之后用同一个值查询、更新或删除。JMeter 新增压测脚本会为每次请求生成正文 UUID，可通过 `-JparentNoteId=<笔记 UUID>` 指定关联笔记。
+
+正文表为 `note_content_uuid (id uuid PRIMARY KEY, note_id uuid, content text)`。旧 `note_content` 表保留作迁移回退；已有正文需按 id/content 迁移，旧行没有可确认的父笔记 UUID 时，目标行的 `note_id` 留空，不要把旧数值 ID 直接转成 UUID。
+
+### 通过网关联调笔记
+
+启动 Cassandra 和 Nacos 后，先启动 `KvServiceApplication`（8085），再启动 `NoteServiceApplication`（8087）和 `GatewayApplication`（8081）。三个服务需要使用同一个 Nacos 命名空间。登录接口还需要 Auth 服务。
+
+Apifox 使用 `http://localhost:8081/api/notes` 和请求头 `Authorization: Bearer <登录 Token>`。新增后从响应中取 `data.noteId` 进行查询、修改和删除。
+
+开发环境启动 KV 时会创建缺失的 `stored_note` 表。生产环境关闭自动建表时，在 KV 配置的 keyspace 中执行以下 CQL：
+
+```sql
+CREATE TABLE IF NOT EXISTS stored_note (
+    owner_id bigint,
+    id uuid,
+    content text,
+    PRIMARY KEY ((owner_id, id))
+);
+```
 
 ## Elasticsearch 9.1.4 与 IK 中文分词
 
@@ -22,7 +104,7 @@ MySQL 地址为 `127.0.0.1:13306`，Redis 地址为 `127.0.0.1:6379`。MinIO、N
 在仓库根目录构建并启动：
 
 ```powershell
-docker compose up -d --build elasticsearch
+./dev.ps1 compose up -d --build elasticsearch
 curl.exe -fsS http://127.0.0.1:9200/_cat/plugins?v
 ```
 
@@ -34,7 +116,34 @@ curl.exe -fsS -X POST http://127.0.0.1:9200/_analyze `
   -d '{"analyzer":"ik_max_word","text":"中华人民共和国国歌"}'
 ```
 
+创建用户索引（需先启动 Elasticsearch）：
+
+```powershell
+curl.exe -fsS -X PUT http://127.0.0.1:9200/user `
+  -H "Content-Type: application/json" `
+  --data-binary "@docker/elasticsearch/user-index.json"
+```
+
 升级 Elasticsearch 时，同时更新 `docker/elasticsearch/Dockerfile` 与根目录 `compose.yml` 的版本，并确保 IK 发布端提供对应版本；插件与集群版本不匹配时节点无法启动。
+
+## Canal 笔记增量索引
+
+Search 服务中的 Canal TCP 消费器订阅 `t_note` 行变更，并将笔记写入 `xhs-search-documents`。`INSERT`/`UPDATE` 使用 `note:{id}` 作为稳定文档 ID；硬删除和 `visible != 0` 会删除文档。正文 UUID 通过 KV 服务取回，JSON 正文中的 `content` 与 `tags` 会分别进入全文和标签字段。消费批次只有在事件处理及 ES 写入成功后才 ACK，失败时回滚并重连，因而允许重复投递。
+
+本地 MySQL Compose 配置了 ROW binlog 和 FULL 行镜像。Compose 会启动 Canal Server `v1.1.8`，监听本机 `11111`，将 MySQL 中的 `t_note` 变更交给 Search 服务。单机静态配置不需要 Canal Admin；Admin 用于集中管理多实例配置。启动前在 `config/credentials.local.yml` 中设置独立的 `CANAL_DB_PASSWORD`；Compose 的一次性初始化服务会创建只读 `canal` 账号，授予目标 schema 和 `performance_schema` 的 SELECT 权限及全局复制权限。Canal 的 MySQL `serverId` 使用 `1234`，与 MySQL 的 `1` 不冲突。
+
+```powershell
+$env:CANAL_ENABLED = 'true'
+$env:CANAL_HOST = '127.0.0.1'
+$env:CANAL_PORT = '11111'
+$env:CANAL_DESTINATION = 'example'
+$env:CANAL_SUBSCRIBE = 'xiaohongshu\\.t_note'
+$env:SEARCH_ELASTICSEARCH_URIS = 'http://127.0.0.1:9200'
+```
+
+本机 Search 的 `dev` profile 默认启用 Canal，订阅 schema 由 `MYSQL_DATABASE` 决定，默认配置为 `xiaohongshu_auth.t_note`。如果 Search 在容器中运行，应将 Canal 地址改为容器网络中的 `canal:11111`。
+
+首次配置或启动 Canal 时运行 `./dev.ps1 compose up -d canal`；查看服务状态和日志运行 `./dev.ps1 compose ps canal` 与 `./dev.ps1 compose logs --tail 100 canal`。
 
 ## Kibana 和 Elasticsearch Head
 
@@ -50,30 +159,27 @@ Kibana 使用与 ES 9 匹配的 `9.1.4` 镜像，并连接本地 Elasticsearch�
 | 镜像 | `minio/minio:RELEASE.2023-09-30T07-02-29Z` |
 | S3 API | [http://127.0.0.1:19000](http://127.0.0.1:19000) |
 | Web 控制台 | [http://127.0.0.1:19001](http://127.0.0.1:19001) |
-| 登录凭据 | `docker/credentials/minio.env` 中的 `MINIO_ROOT_USER` 和 `MINIO_ROOT_PASSWORD` |
+| 登录凭据 | `config/credentials.local.yml` 中的 `MINIO_ROOT_USER` 和 `MINIO_ROOT_PASSWORD` |
 | 数据卷 | `minio_minio-data`，挂载至容器内的 `/data` |
 | 重启策略 | `unless-stopped` |
 
-在项目根目录执行以下命令启动并检查服务。健康检查预期返回 HTTP 200。
+从仓库根目录启动 MinIO 并检查是否返回 HTTP 200。
 
 ```powershell
-docker compose up -d
-docker compose ps
+./dev.ps1 compose up -d minio
+./dev.ps1 compose ps minio
 curl.exe -fsS -o NUL -w "HTTP %{http_code}\n" http://127.0.0.1:19000/minio/health/live
-docker compose logs --tail 50 minio
+./dev.ps1 compose logs --tail 50 minio
 ```
 
-停止服务使用 `docker compose stop`，数据保留在原命名卷中。
+停止服务使用 `./dev.ps1 compose stop`，数据保留在原命名卷中。
 
 ### 启动项目的对象存储服务
 
 在项目根目录运行以下命令启动对象存储服务，服务默认监听 `127.0.0.1:8083`，启动时创建 `xiaohongshu` 存储桶。
 
 ```powershell
-Get-Content docker/credentials/minio.env | ForEach-Object {
-    $name, $value = $_ -split '=', 2
-    [Environment]::SetEnvironmentVariable($name, $value, 'Process')
-}
+$env:STORAGE_TYPE = 'minio'
 cd backend
 mvn -pl oss/oss-biz -am package -DskipTests
 java -jar oss/oss-biz/target/oss-biz-0.0.1-SNAPSHOT.jar
@@ -81,19 +187,19 @@ java -jar oss/oss-biz/target/oss-biz-0.0.1-SNAPSHOT.jar
 
 内部接口 `POST /objects` 接受 multipart 字段 `file` 并返回对象 key，`GET /objects/{key}` 以附件形式下载。文件上限为 20 MB。可通过 `MINIO_ENDPOINT`、`MINIO_BUCKET`、`STORAGE_PORT` 和 `STORAGE_BIND_ADDRESS` 配置服务。保持对象存储服务仅对网关及可信内网开放。
 
-`STORAGE_PROVIDER` 默认是 `minio`。要接入新的存储后端，实现 `FileStorageStrategy` 并注册为 Spring Bean，再将 `STORAGE_PROVIDER` 设为该策略的 `provider()` 返回值。服务启动时检查提供方标识，并按配置创建 MinIO 或阿里云 OSS 客户端。
+`STORAGE_TYPE` 用于选择存储后端，默认是 `minio`，使用阿里云 OSS 时显式设为 `aliyun`。`storage.type` 由启动时条件选择策略，切换提供方后需要重启对象存储服务。
 
-上传入口通过 `FileProcessingStrategyFactory` 选择普通文件、图片或视频策略。新增处理类型时，实现 `FileProcessingStrategy` 并注册为 Spring Bean，调用入口按 `type()` 的返回值选用。策略负责大小校验和内容类型识别，存储后端由 `STORAGE_PROVIDER` 配置。
+上传入口通过 `FileProcessingStrategyFactory` 选择普通文件、图片或视频策略。新增处理类型时，实现 `FileProcessingStrategy` 并注册为 Spring Bean，调用入口按 `type()` 的返回值选用。策略负责大小校验和内容类型识别，存储后端由 `STORAGE_TYPE` 配置。
 
-对象存储服务监听 Nacos 的 `object-storage.properties`。发布 `minio.endpoint` 或 `minio.bucket` 后，新请求会使用更新后的客户端和存储桶。切换存储位置前先迁移原对象并保留对象 key，再切换配置。`storage.provider` 在启动时选择策略，切换提供方需要重启。MinIO 凭据由部署环境注入。
+对象存储服务监听与服务注册使用相同的 Nacos 地址、命名空间和分组，服务名为 `object-storage`。服务默认注册本机地址 `127.0.0.1`；跨主机或容器部署时通过 `NACOS_DISCOVERY_IP` 设置网关可达的实例地址，并设置可达的 `STORAGE_BIND_ADDRESS`。可用 `NACOS_DISCOVERY_ENABLED=false` 禁用发现，或用 `NACOS_DISCOVERY_REGISTER_ENABLED=false` 只禁用注册。
 
-用户服务可注入 `FileFeignApi`，按 Nacos 服务名 `object-storage` 调用 `POST /file/test`。两个服务启动并注册到同一命名空间和分组后，可用有效的登录令牌直连用户服务验证该调用。
+对象存储服务监听 Nacos 的 `object-storage.properties`。发布 `minio.endpoint`、`minio.bucket` 或 MinIO 凭据后，刷新作用域会重建 MinIO 客户端并确保新桶存在；正在进行的单次多步操作会继续使用同一客户端和桶。切换存储位置前先迁移原对象并保留对象 key。`storage.type` 在启动时选择策略，切换提供方需要重启。MinIO 凭据通过 `MINIO_ROOT_USER` 和 `MINIO_ROOT_PASSWORD` 注入，不要写入版本库。
+
+用户服务通过 `FileFeignApi` 按 Nacos 服务名 `object-storage` 调用对象存储。未启用服务发现时，可在用户服务进程中通过 `USER_STORAGE_URL=http://127.0.0.1:8083` 配置内部地址。客户端通过网关验证上传。
 
 ```powershell
-curl.exe -fsS -X POST http://127.0.0.1:8084/user/file/test -H "Authorization: Bearer $env:XHS_LOGIN_TOKEN"
+curl.exe -fsS http://127.0.0.1:8081/api/upload/single -H "Authorization: Bearer $env:XHS_LOGIN_TOKEN" -F "file=@image.jpg"
 ```
-
-本地直连对象存储时，可在用户服务进程中设置 `USER_STORAGE_URL=http://127.0.0.1:8083`。
 
 ### 密码登录与用户服务
 
@@ -109,8 +215,8 @@ curl.exe -fsS -X POST http://127.0.0.1:8084/user/file/test -H "Authorization: Be
 
 | 环境变量 | 用途 |
 | --- | --- |
-| `STORAGE_PROVIDER` | 设为 `aliyun` |
-| `OSS_ENDPOINT` | Bucket 所在地域的 OSS Endpoint，例如 `https://oss-cn-hangzhou.aliyuncs.com` |
+| `STORAGE_TYPE` | 设为 `aliyun` |
+本地 Redis 监听 `127.0.0.1:6379`，认证使用 `config/credentials.local.yml` 中的 `REDIS_PASSWORD`。
 | `OSS_REGION` | Bucket 地域 ID，例如 `cn-hangzhou` |
 | `OSS_BUCKET` | 已创建的 Bucket 名称 |
 | `OSS_ACCESS_KEY_ID`、`OSS_ACCESS_KEY_SECRET` | RAM AccessKey |
@@ -127,25 +233,17 @@ curl.exe -fsS -X POST http://127.0.0.1:8084/user/file/test -H "Authorization: Be
 
 ## Redis 7.2
 
-认证服务本地 Redis 容器为 `xiaohongshu-redis`，地址为 `127.0.0.1:6379`，数据库为 0，开发密码为 `qwe123!@#`。数据存储在 Docker 卷 `xiaohongshu-redis-data`，已启用 AOF 和 `unless-stopped` 重启策略。该密码仅供本地开发使用。
+本地 Redis 监听 `127.0.0.1:6379`，认证使用 `config/credentials.local.yml` 中的 `REDIS_PASSWORD`。数据保存在 `xiaohongshu-redis-data` 卷中。
 
 ```powershell
-docker ps -a --filter name=xiaohongshu-redis
-docker logs --tail 50 xiaohongshu-redis
-docker start xiaohongshu-redis
-docker stop xiaohongshu-redis
+./dev.ps1 compose up -d redis
+./dev.ps1 compose logs --tail 50 redis
 docker exec -it xiaohongshu-redis redis-cli --askpass
 ```
 
-新环境可使用以下命令创建容器；若 6379 端口已被占用，应先处理端口冲突或调整端口映射和 `REDIS_PORT`。
+认证服务可通过 `REDIS_HOST`、`REDIS_PORT`、`REDIS_PASSWORD` 和 `REDIS_DATABASE` 覆盖连接配置。
 
-```powershell
-docker run -d --name xiaohongshu-redis --restart unless-stopped `
-  -p 127.0.0.1:6379:6379 -v xiaohongshu-redis-data:/data `
-  redis:7.2.3 redis-server --appendonly yes --requirepass 'qwe123!@#'
-```
-
-认证服务可通过 `REDIS_HOST`、`REDIS_PORT`、`REDIS_PASSWORD` 和 `REDIS_DATABASE` 覆盖连接配置。真实 Redis 读写测试默认执行，运行测试前请启动 Redis；也可在 `backend` 目录单独运行：
+启动 Redis 后，在 `backend` 目录运行真实的 Redis 读写测试。
 
 ```powershell
 mvn -pl auth -am test '-Dtest=RedisTests' '-Dsurefire.failIfNoSpecifiedTests=false'
@@ -162,7 +260,7 @@ mvn -pl auth -am test '-Dtest=RedisTests' '-Dsurefire.failIfNoSpecifiedTests=fal
 | 本机地址 | `127.0.0.1` |
 | 宿主机端口 → 容器端口 | `13306 → 3306` |
 | 用户名 | `root` |
-| 本地开发密码 | `74W2UAMkih5rDCKcmwNA4g9s` |
+| 密码 | `config/credentials.local.yml` 中的 `MYSQL_ROOT_PASSWORD` |
 | 数据库 | `xiaohongshu_auth` |
 | 数据卷 | `xiaohongshu-mysql8-data` |
 
@@ -171,49 +269,16 @@ mvn -pl auth -am test '-Dtest=RedisTests' '-Dsurefire.failIfNoSpecifiedTests=fal
 ### 查看与管理
 
 ```powershell
-docker ps -a --filter name=xiaohongshu-mysql8
-docker logs --tail 50 xiaohongshu-mysql8
-docker start xiaohongshu-mysql8
-docker stop xiaohongshu-mysql8
-docker restart xiaohongshu-mysql8
-```
-
-进入 MySQL 客户端后输入密码：
-
-```powershell
+./dev.ps1 compose up -d mysql
+./dev.ps1 compose logs --tail 50 mysql
 docker exec -it xiaohongshu-mysql8 mysql -uroot -p
 ```
 
-在客户端中可执行 `SHOW DATABASES;` 查看数据库。容器删除不会自动删除命名数据卷；不要删除该数据卷，除非确定不再需要其中的数据。
-
-### 创建新容器
-
-已有同名容器时无需重复创建。以下命令用于新环境，将密码替换为自己的密码：
-
-```powershell
-docker run -d --name xiaohongshu-mysql8 `
-  --restart unless-stopped `
-  -p 127.0.0.1:13306:3306 `
-  -e MYSQL_ROOT_PASSWORD='替换为你的密码' `
-  -e MYSQL_DATABASE=xiaohongshu_auth `
-  -v xiaohongshu-mysql8-data:/var/lib/mysql `
-  mysql:8.0
-```
-
-`MYSQL_ROOT_PASSWORD` 和 `MYSQL_DATABASE` 仅在数据目录首次初始化时生效；复用已有数据卷不会重置密码或重新创建数据库。
+在 MySQL 客户端执行 `SHOW DATABASES;` 查看数据库。
 
 ### 认证服务连接
 
-在启动认证服务的 PowerShell 中设置：
-
-```powershell
-$env:DB_URL = 'jdbc:mysql://localhost:13306/xiaohongshu_auth?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai'
-$env:DB_USERNAME = 'root'
-$env:DB_PASSWORD = '74W2UAMkih5rDCKcmwNA4g9s'
-```
-
-然后从 `backend` 目录启动认证服务。默认使用 `local` 环境，本地数据源配置见 `backend/auth/src/main/resources/application-local.yml`；公共配置见 `application.yml`。
-
+认证服务默认使用 `local` profile。连接地址取自本地 YAML 的 `AUTH_DB_URL`，账号和密码取自 `DB_USERNAME` 和 `MYSQL_ROOT_PASSWORD`。从 IDEA 运行认证服务前先启动 MySQL 和 Redis。
 
 ### 切换到远程 MySQL
 
@@ -273,7 +338,7 @@ auth:
       ip-max: 37
 ```
 
-此示例将验证码发送的单 IP 请求上限设为每小时 37 次。登录后访问 `GET /test` 可查看当前阈值；经网关访问为 `/api/test`，需要有效的 `satoken`。按实际流量，可分别配置 `auth.rate-limit.send`、`auth.rate-limit.code`、`auth.rate-limit.password` 下的 `phone-max`、`ip-max`、`phone-seconds`、`ip-seconds`，均为正整数。默认依次为：发送 1/30 次、10/3600 秒；验证码和密码验证均为 5/30 次、900/900 秒（每组分别对应手机号/IP）。验证码默认有效 3 分钟，重发会替换旧码并重新计算有效期。成功请求也计入额度；计数采用首次请求起的固定窗口。修改阈值后沿用已有计数和窗口；修改窗口时已有键的过期时间不变，新的窗口长度从键过期后生效。
+此示例将验证码发送的单 IP 请求上限设为每小时 37 次。登录后通过网关调用 `GET /api/test` 可查看当前阈值。按实际流量，可分别配置 `auth.rate-limit.send`、`auth.rate-limit.code`、`auth.rate-limit.password` 下的 `phone-max`、`ip-max`、`phone-seconds`、`ip-seconds`，均为正整数。默认依次为：发送 1/30 次、10/3600 秒；验证码和密码验证均为 5/30 次、900/900 秒（每组分别对应手机号/IP）。验证码默认有效 3 分钟，重发会替换旧码并重新计算有效期。成功请求也计入额度；计数采用首次请求起的固定窗口。修改阈值后沿用已有计数和窗口；修改窗口时已有键的过期时间不变，新的窗口长度从键过期后生效。
 
 发布更新后，认证服务中的限流组件及测试接口会刷新。更换前缀会使用新的 Redis 键，原有限流计数不再沿用，因此不要把频繁更换前缀作为常规调参方式。数据库连接池、Redis 连接、Sa-Token 等其他组件的配置并不因此保证运行时生效。
 
@@ -292,9 +357,9 @@ java -jar auth/target/auth-0.0.1-SNAPSHOT.jar
 java -jar gateway/target/gateway-0.0.1-SNAPSHOT.jar
 ```
 
-前端 Vite 开发代理默认指向 `http://localhost:8081`，可通过 `GATEWAY_SERVER` 覆盖；生产环境需要将同源 `/api/` 反向代理到网关。认证服务和网关必须连接同一 Redis 实例和数据库，并保持 Sa-Token 的 token 名、会话相关配置一致；`REDIS_HOST`、`REDIS_PORT`、`REDIS_PASSWORD`、`REDIS_DATABASE` 在两个进程分别设置，默认值仅适合本机开发。
+前端使用同源 `/api`。Vite 默认转发到 `http://127.0.0.1:8081`，生产 Nginx 容器默认转发到 `http://gateway:8081`。可在相应进程或容器中设置 `GATEWAY_SERVER` 指定网关的协议、主机和端口。认证服务、用户服务和网关的 Sa-Token 会话使用同一 Redis 实例及数据库编号。网关从用户服务使用的 MySQL 库读取会话版本。按进程配置 `REDIS_HOST`、`REDIS_PORT`、`REDIS_PASSWORD` 和 `REDIS_DATABASE`。
 
-网关对 `/api/**` 校验登录。公开接口的 HTTP 方法和路径由 `PublicAuthRoutes` 定义。受保护接口使用 `Authorization: Bearer <token>`，令牌来自认证服务登录响应的 `data`。省略 `Authorization` 时仍兼容旧 `satoken` 请求头或 Cookie。
+网关对 `/api/**` 校验登录。公开接口的 HTTP 方法和路径由 `PublicAuthRoutes` 定义。受保护接口使用 `Authorization: Bearer <token>`，令牌来自认证服务登录响应的 `data`。
 
 网关自身的错误响应包含 `success`、`errorCode`、`message` 和 `data`。缺少凭证、格式错误和会话失效均返回 HTTP 401，提示随原因变化。鉴权依赖不可用返回 503，连接上游失败返回 502。下游已返回的状态码和响应体直接转发。
 
@@ -306,14 +371,18 @@ java -jar gateway/target/gateway-0.0.1-SNAPSHOT.jar
 
 ## RocketMQ 5.5.0
 
-本地开发通过根目录的 `compose.yml` 启动 RocketMQ NameServer 和单节点 Broker，数据和日志保存在 Docker 命名卷。服务仅绑定本机：NameServer `127.0.0.1:9876`，Broker `127.0.0.1:10911`（另有快速通道 10909）。Broker 对外通告 127.0.0.1，此配置适用于运行在宿主机上的客户端，不适合其他容器或远程主机；远程部署须调整通告地址、端口、安全及认证配置。首次启动由初始化容器设置数据卷权限。
+本地开发通过根目录的 `compose.yml` 启动 RocketMQ NameServer 和单节点 Broker，数据和日志保存在 Docker 命名卷。服务仅绑定本机：NameServer `127.0.0.1:9876`，Broker `127.0.0.1:10911`（另有快速通道 10909）。Broker 通告地址为 `host.docker.internal`，供宿主机与容器内的管理面板访问；远程部署须调整通告地址、端口、安全及认证配置。首次启动由初始化容器设置数据卷权限。
 
 ```powershell
-docker compose up -d namesrv broker
-docker compose ps namesrv broker
+./dev.ps1 compose up -d namesrv broker rocketmq-dashboard
+./dev.ps1 compose ps namesrv broker rocketmq-dashboard
 docker logs --tail 50 xiaohongshu-rocketmq-broker
-docker compose stop namesrv broker
+./dev.ps1 compose stop namesrv broker rocketmq-dashboard
 ```
+
+RocketMQ Dashboard 2.1.0 源码保存在 `docker/rocketmq/dashboard-source`，来自 [Apache RocketMQ Dashboard](https://github.com/apache/rocketmq-dashboard/tree/rocketmq-dashboard-2.1.0)，使用 Apache License 2.0。Compose 使用对应的 `apacherocketmq/rocketmq-dashboard:2.1.0` 镜像，管理页面为 [http://127.0.0.1:18082](http://127.0.0.1:18082)。Broker 通告 `host.docker.internal`，使 Dashboard 容器和宿主机客户端都能访问 Broker。控制台未配置登录认证，仅绑定本机，不要将端口暴露到公网。
+
+评论服务消费者通过 `rocketmq.consumer.message-model` 设置消费模式，支持 `BROADCASTING` 和 `CLUSTERING`；开发配置默认为广播模式。设置 `ROCKETMQ_ENABLED=true` 和 `ROCKETMQ_COMMENT_CONSUMER_ENABLED=true` 后启动评论服务，所有使用相同消费者组的服务实例都会各自收到订阅 Topic 的消息。广播模式下消费失败不会像集群模式那样重试，因此消费逻辑应具备幂等性，并做好失败记录或补偿。
 
 认证服务依赖 Apache RocketMQ 的 remoting Java 客户端。默认不启用生产者；启动认证服务前设置以下环境变量启用：
 
@@ -345,7 +414,7 @@ mvn -pl auth -am test '-Dtest=RocketMqIntegrationTest' '-Dsurefire.failIfNoSpeci
 
 密码哈希和会话版本在同一个 MySQL 事务中更新，回滚时原密码和会话继续有效。认证服务与网关逐次从主库校验版本，版本不符返回 401，版本查询失败返回 503。Redis 中的旧会话按原 TTL 自然过期，密码更新不批量注销 Redis 会话。
 
-网关和认证服务使用同一份公开路径清单，按 HTTP 方法和路径精确匹配。公开接口包括 `GET /`、`GET /user/doLogin`、`POST /user/doLogin`、`POST /user/login`、`POST /user/register`、`POST /user/password/reset`、`POST /verification/code/send` 和 `GET /user/isLogin`。通过网关访问时路径加上 `/api` 前缀，例如 `POST /api/user/login`。退出登录 `POST /user/logout` 需要有效会话。
+网关和认证服务使用同一份公开路径清单，按 HTTP 方法和路径精确匹配。对外公开入口包括 `GET /api/`、`GET /api/user/doLogin`、`POST /api/user/doLogin`、`POST /api/login`、`POST /api/user/register`、`POST /api/user/password/reset`、`POST /api/verification/code/send` 和 `GET /api/user/isLogin`。退出登录 `POST /api/user/logout` 需要有效会话。
 
 `user` 为普通用户，初始化权限包括 `note:publish`、`comment:publish`；笔记及评论发布接口尚未实现，权限码本身不会创建功能。`admin` 为管理员，初始化拥有上述权限和 `admin:diagnostics`，后者限制认证服务现有的 `GET /test2`、`POST /test2` 诊断接口；`GET /test` 只要求登录。没有自动赋予管理员角色的注册流程，也没有管理员账号管理接口。角色及权限由数据库查询，权限撤销后下一次权限检查即生效。Token 身份校验不会自动查询账号是否被禁用；禁用账号时应同时使其现有会话失效。
 
@@ -355,7 +424,7 @@ mvn -pl auth -am test '-Dtest=RocketMqIntegrationTest' '-Dsurefire.failIfNoSpeci
 
 Spring Cloud Alibaba 2025.0.0.0 在 `spring.config.import` 加载配置时存在刷新属性源不匹配的问题。各服务共用 `backend/framework/nacos-config-compat` 中的 `NacosConfigDataLoader`，并在应用类路径中优先加载该类。升级到包含上游修复的兼容正式版本后，应移除兼容模块并重新验证配置刷新。[上游修复 PR #4346](https://github.com/alibaba/spring-cloud-alibaba/pull/4346)
 
-本机 Nacos 3 通过根目录的 `compose.yml` 启动，控制台 http://127.0.0.1:18080，客户端地址 127.0.0.1:8848。Docker 命名卷保存数据和日志，Docker 重启后容器自动启动。该配置仅监听本机且关闭客户端鉴权，只适用于本地开发，不用于生产或对外开放。停止服务使用 `docker compose stop nacos`，不要加 `-v` 以免删除数据卷。
+本机 Nacos 3 通过根目录的 `compose.yml` 启动，控制台 http://127.0.0.1:18080，客户端地址 127.0.0.1:8848。Docker 命名卷保存数据和日志，Docker 重启后容器自动启动。该配置仅监听本机且关闭客户端鉴权，只适用于本地开发，不用于生产或对外开放。停止服务使用 `./dev.ps1 compose stop nacos`，不要加 `-v` 以免删除数据卷。
 
 认证服务的 `alarm.type` 默认为 `mail`，可通过环境变量 `ALARM_TYPE` 或上述 Nacos Data ID 中的 `alarm.type` 设置为 `mail` 或 `sms`；配置刷新后会重新选择实现。当前认证服务的两个实现仅记录日志并返回 true，尚未实际发送邮件或短信。此显式导入的 Data ID 不会自动拼接 profile，如需 `xiaohashu-auth-dev.yaml`，请通过 `NACOS_CONFIG_IMPORT` 显式指定。
 

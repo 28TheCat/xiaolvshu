@@ -1,14 +1,14 @@
 spring:
   datasource:
-    url: ${COMMENT_DB_URL:${DB_URL:jdbc:mysql://127.0.0.1:13306/xiaohongshu_comment?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai}}
-    username: 'root'
-    password: '74W2UAMkih5rDCKcmwNA4g9s'
+    url: "${COMMENT_DB_URL:${DB_URL:${AUTH_DB_URL:jdbc:mysql://127.0.0.1:13306/xiaohongshu_auth?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai}}}"
+    username: "${COMMENT_DB_USERNAME:${DB_USERNAME:root}}"
+    password: "${COMMENT_DB_PASSWORD:${DB_PASSWORD:${MYSQL_ROOT_PASSWORD:}}}"
     driver-class-name: com.mysql.cj.jdbc.Driver
   data:
     redis:
       host: ${COMMENT_REDIS_HOST:${REDIS_HOST:127.0.0.1}}
       port: ${COMMENT_REDIS_PORT:${REDIS_PORT:6379}}
-      password: 'qwe123!@#'
+      password: "${REDIS_PASSWORD:}"
       database: ${COMMENT_REDIS_DATABASE:${REDIS_DATABASE:0}}
       timeout: 5s
       connect-timeout: 5s
@@ -18,3 +18,18 @@ spring:
           max-wait: -1ms
           min-idle: 0
           max-idle: 10
+
+# 开启后创建 RocketMQ 生产者；NameServer 和 Broker 必须可达。
+rocketmq:
+  enabled: ${ROCKETMQ_ENABLED:false}
+  name-server: ${ROCKETMQ_NAME_SERVER:127.0.0.1:9876}
+  producer-group: ${ROCKETMQ_COMMENT_PRODUCER_GROUP:xiaohongshu-comment-producer}
+  consumer:
+    enabled: ${ROCKETMQ_COMMENT_CONSUMER_ENABLED:false}
+    group: ${ROCKETMQ_COMMENT_CONSUMER_GROUP:xiaohongshu-comment-consumer}
+    topic: ${ROCKETMQ_COMMENT_CONSUMER_TOPIC:PublishCommentTopic}
+    tag: ${ROCKETMQ_COMMENT_CONSUMER_TAG:*}
+    # 广播模式下，同一消费组的每个实例都会收到完整消息。
+    message-model: ${ROCKETMQ_COMMENT_CONSUMER_MESSAGE_MODEL:BROADCASTING}
+    batch-size: ${ROCKETMQ_COMMENT_CONSUMER_BATCH_SIZE:32}
+    max-reconsume-times: 0

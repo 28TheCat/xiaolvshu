@@ -15,7 +15,7 @@
             <div class="avatar-upload-container">
               <div class="avatar-upload-area" @click="triggerFileInput" @dragover.prevent @drop.prevent="handleDrop">
                 <div v-if="!uploading" class="avatar-preview">
-                  <img :src="form.avatar" alt="头像" class="avatar-image" />
+                  <img :src="form.avatar || getDefaultAvatar()" alt="头像" class="avatar-image" />
                   <SvgIcon class="overlay-icon" name="edit" width="30" height="30" />
                 </div>
                 <div v-else class="upload-loading">
@@ -446,7 +446,7 @@ watch(() => props.visible, (newValue) => {
     // 初始化表单数据
     // 检查头像URL是否有效（排除错误的默认头像路径）
     const isValidAvatar = props.userInfo.avatar && !props.userInfo.avatar.includes('/asset/imgs/avatar.png')
-    form.avatar = isValidAvatar ? props.userInfo.avatar : getDefaultAvatar(props.userInfo.user_id || userStore.userInfo?.user_id)
+    form.avatar = isValidAvatar ? props.userInfo.avatar : ''
     form.nickname = props.userInfo.nickname || ''
     form.bio = props.userInfo.bio || ''
 
@@ -707,6 +707,7 @@ const handleSave = async () => {
     formData.bio = sanitizedBio
     delete formData.avatarBlob
     delete formData.location
+    if (!formData.avatar) delete formData.avatar
     if (form.avatarBlob) {
       uploading.value = true
 
@@ -732,17 +733,14 @@ const handleSave = async () => {
       }
     }
 
-    // 触发保存事件并等待父组件处理完成
-    emit('save', formData)
-    console.log('资料更新成功')
-
-    // 显示成功提示
-    $message.success('资料更新成功')
-
-    // 延迟关闭模态框，确保数据已更新
-    setTimeout(() => {
+    // 等待父组件完成后端保存，再决定是否关闭弹窗。
+    const saved = await new Promise(resolve => emit('save', formData, (success, message) => resolve({ success, message })))
+    if (saved.success) {
+      $message.success('资料更新成功')
       handleClose()
-    }, 100)
+    } else {
+      $message.error(saved.message || '资料更新失败，请重试')
+    }
   } catch (error) {
     console.error('保存失败:', error)
   } finally {

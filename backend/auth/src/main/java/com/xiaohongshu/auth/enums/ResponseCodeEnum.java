@@ -20,7 +20,10 @@ public enum ResponseCodeEnum implements BaseExceptionInterface {
     /** 目标手机号已完成注册。 */
     PHONE_ALREADY_REGISTERED("AUTH-20006", "手机号已注册"),
     RATE_LIMIT_EXCEEDED("AUTH-20007", "请求过于频繁，请稍后再试"),
-    REGISTRATION_OUTCOME_UNKNOWN("AUTH-20008", "注册结果暂时无法确认，请先尝试登录；如未注册，请重新获取验证码后重试");
+    REGISTRATION_OUTCOME_UNKNOWN("AUTH-20008", "注册结果暂时无法确认，请先尝试登录；如未注册，请重新获取验证码后重试"),
+    PASSWORD_NOT_SET("AUTH-20009", "该账号尚未设置密码，请使用验证码登录并设置密码"),
+    /** 修改密码时新密码与当前密码相同。 */
+    NEW_PASSWORD_SAME_AS_OLD("AUTH-20010", "新密码不能与旧密码相同");
 
     /** 业务错误码。 */
     private final String errorCode;

@@ -14,7 +14,7 @@
 
     <insert id="assignRole">
         INSERT INTO t_user_role_rel (user_id, role_id, create_time, update_time, is_deleted)
-        SELECT #{userId}, id, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP, b'0'
+        SELECT #{userId}, id, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP, 0
         FROM t_role
         WHERE role_key = #{roleKey} AND status = 0 AND is_deleted = 0
     </insert>

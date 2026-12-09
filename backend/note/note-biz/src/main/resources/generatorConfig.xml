@@ -1,0 +1,52 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE generatorConfiguration
+  PUBLIC "-//mybatis.org//DTD MyBatis Generator Configuration 1.0//EN"
+  "https://mybatis.org/dtd/mybatis-generator-config_1_0.dtd">
+<!--
+  Apply db/note-content-reference.sql before regenerating t_note mappings.
+  Preserve the custom selectByContentUuid query when replacing generated files.
+-->
+<generatorConfiguration>
+  <properties url="${xhs.generator.properties}"/>
+  <context id="NoteDatabaseTables" targetRuntime="MyBatis3" defaultModelType="flat">
+    <property name="autoDelimitKeywords" value="true"/>
+    <property name="beginningDelimiter" value="`"/>
+    <property name="endingDelimiter" value="`"/>
+    <property name="javaFileEncoding" value="UTF-8"/>
+
+    <commentGenerator>
+      <property name="suppressAllComments" value="true"/>
+    </commentGenerator>
+
+    <jdbcConnection
+      driverClass="com.mysql.cj.jdbc.Driver"
+      connectionURL="${generator.db.url}"
+      userId="${generator.db.username}"
+      password="${generator.db.password}">
+      <property name="nullCatalogMeansCurrent" value="true"/>
+    </jdbcConnection>
+
+    <javaTypeResolver>
+      <property name="forceBigDecimals" value="false"/>
+    </javaTypeResolver>
+
+    <modelGenerator targetPackage="com.xiaohongshu.note.model.dataobject" targetProject="src/main/java">
+      <property name="trimStrings" value="true"/>
+    </modelGenerator>
+
+    <sqlMapGenerator targetPackage="mapper" targetProject="src/main/resources"/>
+
+    <clientGenerator type="XMLMAPPER" targetPackage="com.xiaohongshu.note.mapper" targetProject="src/main/java"/>
+
+    <table tableName="t_note" domainObjectName="NoteDO"
+      enableCountByExample="false"
+      enableUpdateByExample="false"
+      enableDeleteByExample="false"
+      enableSelectByExample="false"/>
+    <table tableName="t_topic" domainObjectName="TopicDO"
+      enableCountByExample="false"
+      enableUpdateByExample="false"
+      enableDeleteByExample="false"
+      enableSelectByExample="false"/>
+  </context>
+</generatorConfiguration>

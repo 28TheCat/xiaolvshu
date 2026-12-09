@@ -4,8 +4,9 @@ services:
     container_name: xiaohongshu-minio
     restart: unless-stopped
     network_mode: bridge
-    env_file:
-      - ../credentials/minio.env
+    environment:
+      MINIO_ROOT_USER: "${MINIO_ROOT_USER:?run dev.ps1 compose}"
+      MINIO_ROOT_PASSWORD: "${MINIO_ROOT_PASSWORD:?run dev.ps1 compose}"
     ports:
       - "127.0.0.1:19000:9000"
       - "127.0.0.1:19001:9001"

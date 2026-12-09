@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.xiaohongshu.userrelation.domain.mapper.FollowingDOMapper">
+  <resultMap id="FollowingResultMap" type="com.xiaohongshu.userrelation.domain.dataobject.FollowingDO">
+    <id column="id" jdbcType="BIGINT" property="id" />
+    <result column="user_id" jdbcType="BIGINT" property="userId" />
+    <result column="following_user_id" jdbcType="BIGINT" property="followingUserId" />
+    <result column="create_time" jdbcType="TIMESTAMP" property="createTime" />
+  </resultMap>
+  <select id="selectByUserId" resultMap="FollowingResultMap">
+    select id, user_id, following_user_id, create_time
+    from t_following
+    where user_id = #{userId,jdbcType=BIGINT}
+    order by create_time asc, id asc
+  </select>
+  <insert id="insertFollow" parameterType="com.xiaohongshu.userrelation.domain.dataobject.FollowingDO"
+          useGeneratedKeys="true" keyProperty="id" keyColumn="id">
+    insert into t_following (user_id, following_user_id, create_time)
+    values (#{userId,jdbcType=BIGINT}, #{followingUserId,jdbcType=BIGINT}, #{createTime,jdbcType=TIMESTAMP})
+  </insert>
+  <insert id="insertFollower" parameterType="com.xiaohongshu.userrelation.domain.dataobject.FollowingDO">
+    insert into t_follower (user_id, follower_user_id, create_time)
+    values (#{followingUserId,jdbcType=BIGINT}, #{userId,jdbcType=BIGINT}, #{createTime,jdbcType=TIMESTAMP})
+  </insert>
+  <delete id="deleteFollow">
+    delete from t_following
+    where user_id = #{userId,jdbcType=BIGINT}
+      and following_user_id = #{followingUserId,jdbcType=BIGINT}
+  </delete>
+  <delete id="deleteFollower">
+    delete from t_follower
+    where user_id = #{userId,jdbcType=BIGINT}
+      and follower_user_id = #{followerUserId,jdbcType=BIGINT}
+  </delete>
+</mapper>

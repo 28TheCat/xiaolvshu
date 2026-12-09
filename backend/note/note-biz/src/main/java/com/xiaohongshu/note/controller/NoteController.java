@@ -1,0 +1,112 @@
+package com.xiaohongshu.note.controller;
+
+import com.xiaohongshu.common.Response;
+import com.xiaohongshu.common.constant.GlobalConstants;
+import com.xiaohongshu.note.api.NoteRequest;
+import com.xiaohongshu.note.api.NoteView;
+import com.xiaohongshu.note.api.PublishNoteRequest;
+import com.xiaohongshu.note.api.PublishedNoteView;
+import com.xiaohongshu.note.model.vo.PublishNoteReqVO;
+import com.xiaohongshu.note.service.NoteService;
+import com.xiaohongshu.note.service.NoteService.Note;
+import jakarta.validation.Valid;
+import java.net.URI;
+import java.util.UUID;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.DeleteMapping;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PatchMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestHeader;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.server.ResponseStatusException;
+
+/** 提供笔记创建、发布、查询、更新和删除接口。 */
+@RestController
+@RequestMapping("/notes")
+public class NoteController {
+    private final NoteService notes;
+
+    /** 创建控制器并注入笔记业务服务。 */
+    public NoteController(NoteService notes) {
+        this.notes = notes;
+    }
+
+    /** 创建仅包含正文的笔记，并返回新建资源地址。 */
+    @PostMapping
+    public ResponseEntity<Response<NoteView>> create(
+            @RequestHeader(value = GlobalConstants.USER_ID_HEADER, required = false) Long userId,
+            @Valid @RequestBody NoteRequest request) {
+        Note note = notes.create(requireUser(userId), request.content());
+        return ResponseEntity.created(URI.create("/api/notes/" + note.noteId()))
+                .body(Response.success(new NoteView(note.noteId(), note.content())));
+    }
+
+    /** 发布包含媒体及分类信息的笔记。 */
+    @PostMapping("/publish")
+    public ResponseEntity<Response<PublishedNoteView>> publish(
+            @RequestHeader(value = GlobalConstants.USER_ID_HEADER, required = false) Long userId,
+            @Valid @RequestBody PublishNoteReqVO request) {
+        NoteService.PublishedNote note = notes.publish(requireUser(userId), toApiRequest(request));
+        NoteService.PublishPayload payload = note.payload();
+        PublishedNoteView view = new PublishedNoteView(note.noteId(), payload.title(), payload.content(),
+                payload.images(), payload.video(), payload.imageDescriptions(), payload.tags(),
+                payload.categoryId(), payload.type(), payload.status());
+        return ResponseEntity.created(URI.create("/api/notes/" + note.noteId()))
+                .body(Response.success(view));
+    }
+
+    /** 将 HTTP 请求对象转换为服务层契约对象。 */
+    private static PublishNoteRequest toApiRequest(PublishNoteReqVO request) {
+        return new PublishNoteRequest(request.getTitle(), request.getContent(), request.getImages(),
+                request.getVideo(), request.getImageDescriptions(), request.getTags(), request.getCategoryId(),
+                request.getType());
+    }
+
+    /** 查询当前用户拥有的笔记。 */
+    @GetMapping("/{noteId}")
+    public Response<NoteView> find(
+            @RequestHeader(value = GlobalConstants.USER_ID_HEADER, required = false) Long userId,
+            @PathVariable UUID noteId) {
+        return Response.success(toView(notes.find(requireUser(userId), noteId)));
+    }
+
+    /** 更新当前用户笔记的正文。 */
+    @PatchMapping("/{noteId}")
+    public Response<NoteView> update(
+            @RequestHeader(value = GlobalConstants.USER_ID_HEADER, required = false) Long userId,
+            @PathVariable UUID noteId, @Valid @RequestBody NoteRequest request) {
+        return Response.success(toView(notes.update(requireUser(userId), noteId, request.content())));
+    }
+
+    /** 删除当前用户拥有的笔记。 */
+    @DeleteMapping("/{noteId}")
+    public ResponseEntity<Void> delete(
+            @RequestHeader(value = GlobalConstants.USER_ID_HEADER, required = false) Long userId,
+            @PathVariable UUID noteId) {
+        notes.delete(requireUser(userId), noteId);
+        return ResponseEntity.noContent().build();
+    }
+
+    /** 校验网关注入的用户标识。 */
+    private static long requireUser(Long userId) {
+        if (userId == null || userId <= 0) {
+            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED);
+        }
+        return userId;
+    }
+
+    /** 将服务层结果转换为 REST 响应模型。 */
+    private static NoteView toView(Note note) {
+        NoteService.PublishPayload payload = note.payload();
+        if (payload == null) {
+            return new NoteView(note.noteId(), note.content());
+        }
+        return new NoteView(note.noteId(), note.content(), payload.title(), payload.images(), payload.video(),
+                payload.imageDescriptions(), payload.tags(), payload.categoryId(), payload.type(), payload.status());
+    }
+}

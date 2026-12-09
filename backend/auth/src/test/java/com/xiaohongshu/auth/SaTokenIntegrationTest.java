@@ -4,6 +4,8 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.xiaohongshu.common.Response;
 import com.xiaohongshu.user.api.UserLoginInfo;
 import com.xiaohongshu.user.api.client.UserLoginClient;
+import feign.FeignException;
+import static org.mockito.Mockito.mock;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -48,11 +50,40 @@ class SaTokenIntegrationTest {
         when(userLoginClient.findByPhone(eq("test-token"), any())).thenAnswer(invocation -> {
             UserLoginClient.PhoneLookup request = invocation.getArgument(1);
             var matches = jdbc.query(
-                    "SELECT id, password FROM t_user WHERE phone = ? AND status = 0 AND is_deleted = 0",
-                    (row, index) -> new UserLoginInfo(row.getLong("id"), row.getString("password")),
+                    "SELECT id, phone, password, session_version FROM t_user WHERE phone = ? AND status = 0 AND is_deleted = 0",
+                    (row, index) -> new UserLoginInfo(row.getLong("id"), row.getString("phone"),
+                            row.getString("password"), row.getLong("session_version")),
                     request.phone());
             return Response.success(matches.isEmpty() ? null : matches.get(0));
         });
+        when(userLoginClient.findSessionVersion(eq("test-token"), any())).thenAnswer(invocation -> {
+            UserLoginClient.VersionLookup request = invocation.getArgument(1);
+            var versions = jdbc.query(
+                    "SELECT session_version FROM t_user WHERE id = ? AND (? OR (status = 0 AND is_deleted = 0))",
+                    (row, index) -> row.getLong(1), request.id(), request.includeInactive());
+            return Response.success(versions.isEmpty() ? null : versions.get(0));
+        });
+    }
+
+    @Test void passwordLoginReturnsUnavailableWhenUserLookupFails() throws Exception {
+        var lookup = new UserLoginClient.PhoneLookup("13800000001");
+        when(userLoginClient.findByPhone("test-token", lookup))
+                .thenThrow(mock(FeignException.ServiceUnavailable.class));
+        String login = body("13800000001", "test-password");
+        mvc.perform(post("/user/doLogin").contentType(MediaType.APPLICATION_JSON).content(login))
+                .andExpect(status().isServiceUnavailable())
+                .andExpect(jsonPath("$.data").doesNotExist());
+    }
+
+    @Test
+    void rejectsVerifiedPasswordIfTheSessionVersionHasChanged() throws Exception {
+        when(userLoginClient.findSessionVersion("test-token", new UserLoginClient.VersionLookup(1, false)))
+                .thenReturn(Response.success(1L));
+
+        mvc.perform(post("/user/doLogin").contentType(MediaType.APPLICATION_JSON)
+                        .content(body("13800000001", "test-password")))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.data").doesNotExist());
     }
 
     private String body(String phone, String password) throws Exception {
@@ -121,11 +152,19 @@ class SaTokenIntegrationTest {
     }
 
     @Test
-    void rejectsInvalidDisabledDeletedAndPasswordlessUsers() throws Exception {
-        for (String phone : new String[]{"13800000001", "13800000002", "13800000003", "13800000004", "13800000005"}) {
+    void rejectsInvalidDisabledAndDeletedUsers() throws Exception {
+        for (String phone : new String[]{"13800000001", "13800000002", "13800000004", "13800000005"}) {
             String password = phone.endsWith("01") ? "wrong" : "test-password";
             mvc.perform(post("/user/doLogin").contentType(MediaType.APPLICATION_JSON).content(body(phone, password)))
                     .andExpect(status().isUnauthorized()).andExpect(jsonPath("$.success").value(false));
         }
+    }
+
+    @Test
+    void directsPasswordlessUsersToVerificationLogin() throws Exception {
+        mvc.perform(post("/user/doLogin").contentType(MediaType.APPLICATION_JSON)
+                        .content(body("13800000003", "test-password")))
+                .andExpect(status().isUnprocessableEntity())
+                .andExpect(jsonPath("$.errorCode").value("AUTH-20009"));
     }
 }

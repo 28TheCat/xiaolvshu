@@ -140,7 +140,7 @@ request.interceptors.response.use(
       }
 
       if (error.response.data && typeof error.response.data.success === 'boolean') {
-        return error.response.data
+        return { ...error.response.data, errorCode: error.response.data.errorCode || error.response.data.code }
       }
 
       // 如果服务器返回了code字段，使用服务器的错误信息
@@ -148,6 +148,7 @@ request.interceptors.response.use(
         return {
           success: false,
           message: error.response.data.message || errorMessage,
+          errorCode: error.response.data.errorCode || error.response.data.code,
           data: error.response.data.data
         }
       }

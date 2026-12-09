@@ -26,6 +26,10 @@ export const useUserStore = defineStore('user', () => {
       const response = await authApi.login(credentials)
 
       if (response.success && typeof response.data === 'string' && response.data) {
+        const session = await authApi.isLogin(response.data)
+        if (!session?.success || session.data !== true) {
+          return { success: false, message: session?.message || '登录成功，但会话校验失败，请重试' }
+        }
         const profile = await authApi.getCurrentUser(response.data)
         if (!profile?.success || !profile.data?.user_id) {
           return { success: false, message: profile?.message || '无法获取当前用户信息，请稍后重试' }
@@ -62,7 +66,7 @@ export const useUserStore = defineStore('user', () => {
       if (response.success) {
         return { success: true }
       } else {
-        return { success: false, message: response.message || '注册失败' }
+        return { success: false, message: response.message || '注册失败', errorCode: response.errorCode }
       }
     } catch (error) {
       console.error('注册失败:', error)

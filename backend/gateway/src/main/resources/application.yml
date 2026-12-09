@@ -1,13 +1,99 @@
 server:
   port: ${GATEWAY_PORT:8081}
+
+logging:
+  file:
+    name: ${LOG_DIR:./backend/logs}/${spring.application.name}.log
 spring:
   application:
     name: gateway
   config:
-    import: "${GATEWAY_NACOS_CONFIG_IMPORT:optional:nacos:gateway.properties?refreshEnabled=true&preference=remote}"
+    import:
+      - "optional:file:./config/credentials.local.yml"
+      - "optional:file:../config/credentials.local.yml"
+      - "optional:file:../../config/credentials.local.yml"
+      - "optional:file:../../../config/credentials.local.yml"
+      - "${GATEWAY_NACOS_CONFIG_IMPORT:optional:nacos:gateway.properties?refreshEnabled=true&preference=remote}"
   cloud:
     refresh:
       never-refreshable: dataSource,com.zaxxer.hikari.HikariDataSource
+    gateway:
+      server:
+        webflux:
+          routes:
+            - id: media-upload
+              order: -1
+              uri: ${STORAGE_SERVER:lb://object-storage}
+              predicates:
+                - Path=/api/upload/single,/api/upload/video
+                - Method=POST
+              filters:
+                - StripPrefix=1
+            - id: media-read
+              order: -1
+              uri: ${STORAGE_SERVER:lb://object-storage}
+              predicates:
+                - Path=/api/media/{id}
+                - Method=GET,HEAD
+              filters:
+                - StripPrefix=1
+            - id: file-storage
+              uri: ${STORAGE_SERVER:lb://object-storage}
+              predicates:
+                - Path=/api/file/**
+              filters:
+                - StripPrefix=1
+            - id: user
+              order: -1
+              uri: ${USER_SERVER:lb://user}
+              predicates:
+                - Path=/api/user/me,/api/user/profile,/api/user/profile/{xiaohongshuId},/api/user/update
+              filters:
+                - StripPrefix=1
+            - id: search
+              order: -1
+              uri: ${SEARCH_SERVER:lb://search}
+              predicates:
+                - Path=/api/search,/api/search/**
+              filters:
+                - StripPrefix=1
+            - id: note
+              order: -1
+              uri: ${NOTE_SERVER:lb://note}
+              predicates:
+                - Path=/api/notes,/api/notes/**,/api/note/detail
+              filters:
+                - StripPrefix=1
+            - id: comment
+              order: -1
+              uri: ${COMMENT_SERVER:lb://comment}
+              predicates:
+                - Path=/api/comment/publish
+                - Method=POST
+              filters:
+                - StripPrefix=1
+            - id: user-relation
+              order: -1
+              uri: ${USER_RELATION_SERVER:lb://user-relation}
+              predicates:
+                - Path=/api/relation/follow
+                - Method=POST
+              filters:
+                - StripPrefix=1
+            - id: user-relation-unfollow
+              order: -1
+              uri: ${USER_RELATION_SERVER:lb://user-relation}
+              predicates:
+                - Path=/api/relation/unfollow
+                - Method=POST
+              filters:
+                - StripPrefix=1
+            - id: auth
+              uri: ${AUTH_SERVER:lb://auth}
+              predicates:
+                - Path=/api/**
+              filters:
+                - StripPrefix=1
     nacos:
       discovery:
         enabled: ${NACOS_DISCOVERY_ENABLED:true}
@@ -24,14 +110,14 @@ spring:
         username: ${NACOS_USERNAME:}
         password: ${NACOS_PASSWORD:}
   datasource:
-    url: ${DB_URL:jdbc:mysql://127.0.0.1:13306/xiaohongshu_auth}
-    username: 'root'
-    password: '74W2UAMkih5rDCKcmwNA4g9s'
+    url: "${DB_URL:${AUTH_DB_URL:jdbc:mysql://127.0.0.1:13306/xiaohongshu_auth}}"
+    username: "${DB_USERNAME:root}"
+    password: "${DB_PASSWORD:${MYSQL_ROOT_PASSWORD:}}"
   data:
     redis:
       host: ${REDIS_HOST:127.0.0.1}
       port: ${REDIS_PORT:6379}
-      password: 'qwe123!@#'
+      password: "${REDIS_PASSWORD:}"
       database: ${REDIS_DATABASE:0}
 sa-token:
   token-name: Authorization

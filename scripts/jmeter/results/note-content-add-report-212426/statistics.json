@@ -1,0 +1,34 @@
+{
+  "Total" : {
+    "transaction" : "Total",
+    "sampleCount" : 60000,
+    "errorCount" : 0,
+    "errorPct" : 0.0,
+    "meanResTime" : 50.195433333333014,
+    "medianResTime" : 21.0,
+    "minResTime" : 1.0,
+    "maxResTime" : 795.0,
+    "pct1ResTime" : 35.0,
+    "pct2ResTime" : 43.0,
+    "pct3ResTime" : 70.0,
+    "throughput" : 3848.127244740893,
+    "receivedKBytesPerSec" : 1216.4817093701897,
+    "sentKBytesPerSec" : 2085.654903155464
+  },
+  "Note content ADD (UUID noteId)" : {
+    "transaction" : "Note content ADD (UUID noteId)",
+    "sampleCount" : 60000,
+    "errorCount" : 0,
+    "errorPct" : 0.0,
+    "meanResTime" : 50.195433333333014,
+    "medianResTime" : 21.0,
+    "minResTime" : 1.0,
+    "maxResTime" : 795.0,
+    "pct1ResTime" : 35.0,
+    "pct2ResTime" : 43.0,
+    "pct3ResTime" : 70.0,
+    "throughput" : 3848.127244740893,
+    "receivedKBytesPerSec" : 1216.4817093701897,
+    "sentKBytesPerSec" : 2085.654903155464
+  }
+}

@@ -1,0 +1,20 @@
+spring:
+  elasticsearch:
+    uris: ${SEARCH_ELASTICSEARCH_URIS:http://127.0.0.1:9200}
+
+logging:
+  level:
+    com.xiaohongshu.search: DEBUG
+
+canal:
+  enabled: ${CANAL_ENABLED:true}
+  host: ${CANAL_HOST:127.0.0.1}
+  port: ${CANAL_PORT:11111}
+  destination: ${CANAL_DESTINATION:example}
+  username: ${CANAL_USERNAME:}
+  password: ${CANAL_PASSWORD:}
+  # Keep this schema/table filter aligned with the Canal Server instance.
+  subscribe: ${CANAL_SUBSCRIBE:xiaohongshu_auth\\.t_note}
+  batch-size: ${CANAL_BATCH_SIZE:1000}
+  poll-timeout-ms: ${CANAL_POLL_TIMEOUT_MS:1000}
+

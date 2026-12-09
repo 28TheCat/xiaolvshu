@@ -1,7 +1,7 @@
 package com.xiaohongshu.user.controller;
 
 import com.xiaohongshu.common.Response;
-import com.xiaohongshu.user.service.OssRpcService;
+import com.xiaohongshu.user.rpc.OssRpcService;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RestController;
 

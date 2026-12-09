@@ -1,10 +1,8 @@
 package com.xiaohongshu.user.service;
 
-import com.xiaohongshu.common.Response;
-import com.xiaohongshu.user.dto.req.UpdateUserPasswordReqDTO;
-import org.springframework.http.ResponseEntity;
+import com.xiaohongshu.user.model.vo.UpdateUserInfoReqVO;
 
 public interface UserService {
-    /** 校验旧密码后更新当前登录用户的密码。 */
-    ResponseEntity<Response<Void>> updatePassword(UpdateUserPasswordReqDTO updateUserPasswordReqDTO);
+    /** 更新当前登录用户的个人信息。 */
+    void updateUserInfo(UpdateUserInfoReqVO request);
 }

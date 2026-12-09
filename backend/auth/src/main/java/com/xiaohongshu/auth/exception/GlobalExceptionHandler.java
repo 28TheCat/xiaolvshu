@@ -129,9 +129,10 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
     }
 
     /** 会话版本信息不可用时记录错误并返回 503 服务不可用响应。 */
-    @ExceptionHandler(com.xiaohongshu.common.SessionVersionGuard.VersionLookupException.class)
-    public ResponseEntity<Response<Void>> handleSessionVersionUnavailable(RuntimeException exception) {
-        log.error("Session version lookup failed", exception);
+    @ExceptionHandler({com.xiaohongshu.common.SessionVersionGuard.VersionLookupException.class,
+            com.xiaohongshu.auth.service.UserDataClient.UserDataUnavailableException.class})
+    public ResponseEntity<Response<Void>> handleUserDataUnavailable(RuntimeException exception) {
+        log.error("User data lookup failed", exception);
         return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE).body(Response.fail(CommonErrorCode.SYSTEM_ERROR));
     }
 

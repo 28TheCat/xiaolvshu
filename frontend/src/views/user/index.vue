@@ -14,13 +14,14 @@ import { userApi } from '@/api/index.js'
 import BackToTopButton from '@/components/BackToTopButton.vue'
 import ImageViewer from '@/components/ImageViewer.vue'
 import VerifiedBadge from '@/components/VerifiedBadge.vue'
-import { getDefaultAvatar } from '@/utils/imageUtils'
+import { DEFAULT_BACKGROUND, getDefaultAvatar } from '@/utils/imageUtils'
 
 const router = useRouter()
 const navigationStore = useNavigationStore()
 const userStore = useUserStore()
 
 const defaultAvatar = new URL('@/assets/imgs/avatar.png', import.meta.url).href
+const defaultBackground = new URL('@/assets/imgs/default-background.png', import.meta.url).href
 
 // 用户统计信息
 const userStats = ref({
@@ -66,24 +67,30 @@ function handleAvatarError(event) {
   event.target.src = defaultAvatar
 }
 
+function handleBackgroundError(event) {
+  event.target.src = defaultBackground
+}
+
 // 处理资料保存成功
-const handleProfileSaved = async (formData) => {
+const handleProfileSaved = async (formData, complete) => {
   try {
     // 调用API更新用户资料
     const response = await userApi.updateUserInfo(userStore.userInfo.user_id, formData)
 
-    if (response.success) {
+    if (response?.success && response.data) {
       // 更新本地用户信息
-      userStore.updateUserInfo(formData)
+      userStore.updateUserInfo(response.data)
       console.log('用户资料更新成功')
+      complete?.(true)
     } else {
       console.error('用户资料更新失败:', response.message)
+      complete?.(false, response?.message || '资料更新失败，请检查填写内容后重试')
     }
   } catch (error) {
     console.error('用户资料更新API调用失败:', error)
+    complete?.(false, error?.response?.data?.message || error?.message || '资料更新失败，请稍后重试')
   }
 
-  closeEditProfileModal()
   // 重新加载用户统计信息
   loadUserStats()
 }
@@ -312,6 +319,8 @@ function handleCollect(data) {
 <template>
   <div class="content-container">
     <div class="user-info" v-if="userStore.isLoggedIn">
+      <img class="profile-background" :src="userStore.userInfo?.background_img || userStore.userInfo?.backgroundImg || DEFAULT_BACKGROUND"
+        alt="主页背景" @error="handleBackgroundError">
       <div class="basic-info">
         <img :src="userStore.userInfo?.avatar || getDefaultAvatar(userStore.userInfo?.user_id)" :alt="userStore.userInfo?.nickname || '用户头像'"
           class="avatar" @click="previewAvatar" @error="handleAvatarError">
@@ -494,6 +503,15 @@ function handleCollect(data) {
   overflow-x: hidden;
   background: var(--bg-color-primary);
   transition: background-color 0.2s ease;
+}
+
+.profile-background {
+  display: block;
+  width: calc(100% - 32px);
+  height: 160px;
+  margin: 0 16px 16px;
+  object-fit: cover;
+  border-radius: 12px;
 }
 
 .basic-info {

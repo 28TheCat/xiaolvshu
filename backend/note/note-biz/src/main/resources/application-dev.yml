@@ -1,0 +1,23 @@
+spring:
+  datasource:
+    url: "${NOTE_DB_URL:${DB_URL:${AUTH_DB_URL:jdbc:mysql://127.0.0.1:13306/xiaohongshu_auth?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai}}}"
+    username: "${NOTE_DB_USERNAME:${DB_USERNAME:root}}"
+    password: "${NOTE_DB_PASSWORD:${DB_PASSWORD:${MYSQL_ROOT_PASSWORD:}}}"
+    driver-class-name: com.mysql.cj.jdbc.Driver
+  cloud:
+    openfeign:
+      client:
+        config:
+          keyValueFeignApi:
+            logger-level: basic
+
+logging:
+  level:
+    com.xiaohongshu.note: DEBUG
+
+rocketmq:
+  name-server: ${ROCKETMQ_NAME_SERVER:127.0.0.1:9876}
+  producer:
+    group: ${ROCKETMQ_NOTE_PRODUCER_GROUP:xiaohongshu-note-producer}
+  consumer:
+    enabled: ${ROCKETMQ_NOTE_CONSUMER_ENABLED:true}

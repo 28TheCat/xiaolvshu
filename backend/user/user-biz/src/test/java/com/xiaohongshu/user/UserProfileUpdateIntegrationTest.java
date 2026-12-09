@@ -5,6 +5,7 @@ import com.sun.net.httpserver.HttpServer;
 import com.xiaohongshu.common.SessionVersionGuard;
 import com.xiaohongshu.common.constant.GlobalConstants;
 import com.xiaohongshu.storage.api.FileFeignApi;
+import com.xiaohongshu.user.service.RolePermissionSyncService;
 import java.io.IOException;
 import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
@@ -23,8 +24,10 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.HttpHeaders;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.mock.web.MockMultipartFile;
+import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -40,6 +43,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
         "spring.datasource.username=sa", "spring.datasource.password="
 })
 @AutoConfigureMockMvc
+@ActiveProfiles("test")
+@MockitoBean(types = RolePermissionSyncService.class)
 class UserProfileUpdateIntegrationTest {
     private static final String MEDIA_PREFIX = "/api/media/00000000-0000-0000-0000-00000000000";
     private static final AtomicInteger UPLOADS = new AtomicInteger();

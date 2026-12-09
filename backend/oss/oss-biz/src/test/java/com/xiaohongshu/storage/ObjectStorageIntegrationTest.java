@@ -39,7 +39,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
         "spring.cloud.nacos.config.enabled=false",
         "spring.cloud.nacos.config.import-check.enabled=false",
         "spring.cloud.nacos.discovery.enabled=false",
-        "storage.provider=memory",
+        "storage.type=memory",
         "minio.access-key=${UNCONFIGURED_TEST_MINIO_ACCESS_KEY}"
 })
 @AutoConfigureMockMvc
@@ -60,7 +60,8 @@ class ObjectStorageIntegrationTest {
                         new MockMultipartFile("file", "example.bin", "application/octet-stream", payload)))
                 .andExpect(status().isOk())
                 .andReturn();
-        UUID key = UUID.fromString(json.readTree(upload.getResponse().getContentAsString()).path("key").asText());
+        UUID key = UUID.fromString(json.readTree(upload.getResponse().getContentAsString())
+                .path("data").path("key").asText());
 
         var download = mvc.perform(get("/objects/{key}", key))
                 .andExpect(request().asyncStarted())

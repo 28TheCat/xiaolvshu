@@ -1,10 +1,13 @@
 package com.xiaohongshu.auth.controller;
 
 import com.xiaohongshu.common.UserContext;
-import com.xiaohongshu.auth.mapper.UserMapper;
+import com.xiaohongshu.auth.service.UserDataClient;
+import com.xiaohongshu.user.api.UserLoginInfo;
 import com.xiaohongshu.auth.model.vo.user.UpdatePasswordReqVO;
 import com.xiaohongshu.auth.service.AuthRateLimiter;
 import com.xiaohongshu.auth.service.VerificationCodeService;
+import com.xiaohongshu.auth.enums.ResponseCodeEnum;
+import com.xiaohongshu.common.BizException;
 import com.xiaohongshu.common.CommonErrorCode;
 import com.xiaohongshu.common.Response;
 import com.xiaohongshu.common.SessionVersionGuard;
@@ -34,7 +37,7 @@ import org.springframework.web.bind.annotation.RestController;
 @RequestMapping("/user/password")
 public class PasswordController {
     /** 用户数据访问对象。 */
-    private final UserMapper users;
+    private final UserDataClient users;
     /** 短信验证码核销服务。 */
     private final VerificationCodeService codes;
     /** 认证限流器，用于控制验证码与密码尝试频率。 */
@@ -46,14 +49,14 @@ public class PasswordController {
     /**
      * 构造密码管理控制器。
      *
-     * @param users  用户 Mapper
+     * @param users  用户服务客户端
      * @param codes  验证码服务
      * @param limits 认证限流器
      * @param encoder 密码哈希与校验器
      * @param userPasswords 用户服务密码更新客户端
      * @param passwordRpcSecret 内部调用密钥
      */
-    public PasswordController(UserMapper users, VerificationCodeService codes, AuthRateLimiter limits,
+    public PasswordController(UserDataClient users, VerificationCodeService codes, AuthRateLimiter limits,
                               PasswordEncoder encoder, UserPasswordClient userPasswords,
                               @Value("${auth.user-password-rpc-secret:}") String passwordRpcSecret) {
         this.users = users;
@@ -71,7 +74,7 @@ public class PasswordController {
      * @param password 新密码（8~72 字符）
      */
     public record SetRequest(@NotBlank @Pattern(regexp = "[0-9]{6}") String code,
-                             @NotBlank @Size(min = 8, max = 72) String password) {}
+                             @NotBlank @Size(min = 8, max = 72, message = "密码长度须为 8～72 个字符。") String password) {}
 
     /**
      * 忘记密码重置请求载荷。
@@ -82,7 +85,7 @@ public class PasswordController {
      */
     public record ResetRequest(@NotBlank @PhoneNumber String phone,
                                @NotBlank @Pattern(regexp = "[0-9]{6}") String code,
-                               @NotBlank @Size(min = 8, max = 72) String password) {}
+                               @NotBlank @Size(min = 8, max = 72, message = "密码长度须为 8～72 个字符。") String password) {}
 
     /**
      * 为当前已登录且尚未设置密码的用户首次设置密码。
@@ -93,14 +96,14 @@ public class PasswordController {
     @PostMapping("/set")
     public ResponseEntity<Response<Void>> set(@Valid @RequestBody SetRequest request) {
         if (!validPassword(request.password())) return badPassword();
-        var user = users.findPasswordUser(UserContext.requireUserId());
+        var user = users.findById(UserContext.requireUserId());
         if (user == null) return unauthorized();
         // 二次核对数据库会话版本号与当前 Token 版本是否一致，阻断旧会话操作
         if (!SessionVersionGuard.matchesToken(user.sessionVersion())) return unauthorized();
         limits.checkCode(user.phone());
         if (!codes.consume(user.phone(), request.code())) return unauthorized();
         // 仅允许尚无密码的账号调用 /set，已有密码应走 /change 流程
-        if (user.password() != null) return conflict();
+        if (user.passwordHash() != null) return conflict();
         return update(user, request.password());
     }
 
@@ -113,11 +116,11 @@ public class PasswordController {
     @PostMapping({"/update", "/change"})
     public ResponseEntity<Response<Void>> change(@Valid @RequestBody UpdatePasswordReqVO request) {
         if (!validPassword(request.getNewPassword())) return badPassword();
-        var user = users.findPasswordUser(UserContext.requireUserId());
+        var user = users.findById(UserContext.requireUserId());
         if (user == null) return unauthorized();
         if (!SessionVersionGuard.matchesToken(user.sessionVersion())) return unauthorized();
         limits.checkPassword(user.phone());
-        String hash = user.password();
+        String hash = user.passwordHash();
         // 校验原密码 UTF-8 字节长度及标准 BCrypt 哈希格式后再执行匹配
         if (request.getOldPassword().getBytes(StandardCharsets.UTF_8).length > 72 || hash == null
                 || !hash.matches("^\\$2[aby]\\$[0-9]{2}\\$[./A-Za-z0-9]{53}$")
@@ -137,7 +140,7 @@ public class PasswordController {
         limits.checkCode(request.phone());
         // 先核销一次性验证码，避免先查库泄露手机号是否注册或允许重复利用验证码
         if (!codes.consume(request.phone(), request.code())) return unauthorized();
-        var user = users.findPasswordUserByPhone(request.phone());
+        var user = users.findByPhone(request.phone());
         if (user == null) return unauthorized();
         return update(user, request.password());
     }
@@ -149,7 +152,7 @@ public class PasswordController {
      * @param password 新的明文密码
      * @return 更新成功返回 200；若旧密码快照已发生变化则返回 409 冲突
      */
-    private ResponseEntity<Response<Void>> update(UserMapper.PasswordUser user, String password) {
+    private ResponseEntity<Response<Void>> update(UserLoginInfo user, String password) {
         var request = new UpdateUserPassword(user.id(), user.sessionVersion(), encoder.encode(password));
         try {
             userPasswords.updatePassword(passwordRpcSecret, request);

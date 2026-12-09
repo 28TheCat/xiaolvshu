@@ -14,15 +14,19 @@ function transformPostData(backendPost) {
   const collectCount = backendPost.collect_count || 0
   const commentCount = backendPost.comment_count || 0
 
+  const images = (backendPost.images || []).map(image =>
+    typeof image === 'string' ? image : image?.url || image?.uri
+  ).filter(Boolean)
+
   const transformedData = {
-    id: backendPost.id,
-    image: (backendPost.images && backendPost.images[0]) || new URL('@/assets/imgs/未加载.png', import.meta.url).href,
+    id: backendPost.id || backendPost.noteId,
+    image: images[0] || new URL('@/assets/imgs/未加载.png', import.meta.url).href,
     title: backendPost.title,
     content: backendPost.content,
-    images: backendPost.images || [],
+    images,
     // 视频相关字段
-    video_url: backendPost.video_url,
-    cover_url: backendPost.cover_url,
+    video_url: backendPost.video_url || backendPost.video?.url || backendPost.video,
+    cover_url: backendPost.cover_url || backendPost.video?.coverUrl || backendPost.video?.cover_url,
     videos: backendPost.videos || [],
     avatar: backendPost.user_avatar || getDefaultAvatar(backendPost.author_account || backendPost.author_auto_id),
     author: backendPost.nickname || '匿名用户',
@@ -43,8 +47,8 @@ function transformPostData(backendPost) {
     verified: backendPost.verified || 0,
     author_verified: backendPost.verified || 0,
     // 其他字段
-    created_at: backendPost.created_at,
-    path: `/post/${backendPost.id}`,
+    created_at: backendPost.created_at || backendPost.createdAt,
+    path: `/post?id=${backendPost.id || backendPost.noteId}`,
     category: backendPost.category,
     type: backendPost.type || 1,
     author_auto_id: backendPost.author_auto_id,
@@ -265,7 +269,7 @@ export async function getPostDetail(postId) {
     let response
     if (alreadyViewed) {
       // 如果已经浏览过，调用不增加浏览量的API
-      response = await request.get(`/posts/${postId}?skipViewCount=true`)
+      response = await postApi.getPostDetail(postId)
     } else {
       // 如果未浏览过，调用正常API（会增加浏览量）
       response = await postApi.getPostDetail(postId)
@@ -273,7 +277,7 @@ export async function getPostDetail(postId) {
       markPostAsViewed(postId)
     }
 
-    if (response && response.data) {
+    if (response?.success && response.data) {
       return transformPostData(response.data)
     }
   } catch (error) {

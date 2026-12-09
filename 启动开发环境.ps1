@@ -1,4 +1,4 @@
-$ErrorActionPreference = 'Stop'
+﻿$ErrorActionPreference = 'Stop'
 
 Set-Location -LiteralPath $PSScriptRoot
 
@@ -15,7 +15,10 @@ try {
     Invoke-Docker -Arguments @('info', '--format', '{{.ServerVersion}}')
 
     Write-Host '启动小红书开发依赖...'
-    Invoke-Docker -Arguments @('compose', 'up', '-d')
+    & py -3 (Join-Path $PSScriptRoot 'scripts/dev.py') compose up -d
+    if ($LASTEXITCODE -ne 0) {
+        throw '启动 Docker Compose 失败。'
+    }
 
     Write-Host ''
     Write-Host '小红书本地开发依赖已启动：'

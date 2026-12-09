@@ -113,7 +113,10 @@ class GatewayIntegrationTest {
             server.createContext("/upload/single", exchange -> {
                 try (exchange) {
                     var headers = exchange.getResponseHeaders();
-                    headers.set("X-Test-Forwarded-User-Id", exchange.getRequestHeaders().getFirst("userId"));
+                    String userId = exchange.getRequestHeaders().getFirst("userId");
+                    if (userId != null) {
+                        headers.set("X-Test-Forwarded-User-Id", userId);
+                    }
                     headers.set("X-Test-Upload-Type", exchange.getRequestHeaders().getFirst(HttpHeaders.CONTENT_TYPE));
                     byte[] bytes = exchange.getRequestBody().readAllBytes();
                     exchange.sendResponseHeaders(200, bytes.length);
@@ -151,23 +154,37 @@ class GatewayIntegrationTest {
     @Test void publicRoutesAreMethodSpecificAndForwarded() {
         var headers = new HttpHeaders();
         headers.add("userid", "9999");
-        var result = client.postForEntity("/api/user/login", new HttpEntity<>("{}", headers), String.class);
+        var result = client.postForEntity("/api/login", new HttpEntity<>("{}", headers), String.class);
         assertThat(result.getStatusCode()).isEqualTo(HttpStatus.OK);
-        assertThat(result.getBody()).isEqualTo("POST /user/login");
+        assertThat(result.getBody()).isEqualTo("POST /login");
         assertThat(result.getHeaders()).doesNotContainKey("X-Test-Forwarded-User-Id");
-        assertThat(client.getForEntity("/api/user/login", String.class).getStatusCode()).isEqualTo(HttpStatus.UNAUTHORIZED);
-        assertThat(client.postForEntity("/api/user/login/extra", "{}", String.class).getStatusCode()).isEqualTo(HttpStatus.UNAUTHORIZED);
+        for (String path : new String[]{"/user/register", "/user/doLogin", "/verification/code/send", "/user/password/reset"}) {
+            var forwarded = client.postForEntity("/api" + path, "{}", String.class);
+            assertThat(forwarded.getStatusCode()).isEqualTo(HttpStatus.OK);
+            assertThat(forwarded.getBody()).isEqualTo("POST " + path);
+        }
+        for (String path : new String[]{"/user/doLogin", "/user/isLogin"}) {
+            var forwarded = client.getForEntity("/api" + path, String.class);
+            assertThat(forwarded.getStatusCode()).isEqualTo(HttpStatus.OK);
+            assertThat(forwarded.getBody()).isEqualTo("GET " + path);
+        }
+        assertError(client.getForEntity("/api/login", JsonNode.class), HttpStatus.UNAUTHORIZED,
+                "COMMON_401", "请先登录后再访问");
+        assertError(client.postForEntity("/api/login/extra", "{}", JsonNode.class), HttpStatus.UNAUTHORIZED,
+                "COMMON_401", "请先登录后再访问");
     }
 
     @Test void tokenIsCheckedAgainstRedisAndRevocationTakesEffect() {
         var headers = new HttpHeaders();
         headers.add("userid", "9999");
         headers.add("USERID", "8888");
-        assertError(getWithHeaders("/api/test", headers), HttpStatus.UNAUTHORIZED, "COMMON_401", "请先登录后再访问");
+        assertError(client.exchange("/api/test", HttpMethod.GET, new HttpEntity<>(headers), JsonNode.class),
+                HttpStatus.UNAUTHORIZED, "COMMON_401", "请先登录后再访问");
         assertError(client.postForEntity("/api/user/logout", new HttpEntity<>(headers), JsonNode.class),
                 HttpStatus.UNAUTHORIZED, "COMMON_401", "请先登录后再访问");
         headers.setBearerAuth("invalid-token");
-        assertError(getWithHeaders("/api/test", headers), HttpStatus.UNAUTHORIZED, "COMMON_401", "登录已失效，请重新登录");
+        assertError(client.exchange("/api/test", HttpMethod.GET, new HttpEntity<>(headers), JsonNode.class),
+                HttpStatus.UNAUTHORIZED, "COMMON_401", "登录凭证无效或已失效，请重新登录");
         jdbc.execute("CREATE TABLE t_user (id BIGINT PRIMARY KEY, session_version BIGINT NOT NULL)");
         jdbc.update("INSERT INTO t_user VALUES (4242, 0)");
         String token = StpUtil.createLoginSession(4242L);
@@ -175,7 +192,7 @@ class GatewayIntegrationTest {
         try {
             headers.remove(HttpHeaders.AUTHORIZATION);
             headers.set("satoken", token);
-            assertError(getWithHeaders("/api/test", headers),
+            assertError(client.exchange("/api/test", HttpMethod.GET, new HttpEntity<>(headers), JsonNode.class),
                     HttpStatus.UNAUTHORIZED, "COMMON_401", "请先登录后再访问");
             headers.remove("satoken");
             headers.setBearerAuth(token);
@@ -185,9 +202,10 @@ class GatewayIntegrationTest {
             assertThat(accepted.getHeaders().get("X-Test-Forwarded-User-Id")).containsExactly("4242");
             headers.remove("userId");
             headers.set(HttpHeaders.AUTHORIZATION, "Bearer");
-            assertError(getWithHeaders("/api/test", headers), HttpStatus.UNAUTHORIZED, "COMMON_401", "登录凭证格式错误，请使用 Bearer Token");
+            assertError(client.exchange("/api/test", HttpMethod.GET, new HttpEntity<>(headers), JsonNode.class),
+                    HttpStatus.UNAUTHORIZED, "COMMON_401", "登录凭证格式错误，请使用 Bearer Token");
             headers.remove("satoken");
-            assertError(getWithHeaders("/api/test?satoken=" + token, new HttpHeaders()),
+            assertError(client.getForEntity("/api/test?satoken=" + token, JsonNode.class),
                     HttpStatus.UNAUTHORIZED, "COMMON_401", "请先登录后再访问");
             headers.setBearerAuth(token);
             assertMultipartForwarded(token);
@@ -208,6 +226,13 @@ class GatewayIntegrationTest {
             }
             assertThat(logout.getHeaders().getFirst("X-Test-Upstream-Port"))
                     .isEqualTo(Integer.toString(upstream.getAddress().getPort()));
+            for (String path : new String[]{"/user/password/update", "/user/password/change", "/user/password/set"}) {
+                var password = client.postForEntity("/api" + path, new HttpEntity<>("{}", headers), String.class);
+                assertThat(password.getStatusCode()).isEqualTo(HttpStatus.OK);
+                assertThat(password.getBody()).isEqualTo("POST " + path);
+                assertThat(password.getHeaders().getFirst("X-Test-Upstream-Port"))
+                        .isEqualTo(Integer.toString(upstream.getAddress().getPort()));
+            }
             var multipartHeaders = new HttpHeaders();
             multipartHeaders.setBearerAuth(token);
             multipartHeaders.setContentType(MediaType.MULTIPART_FORM_DATA);
@@ -223,13 +248,14 @@ class GatewayIntegrationTest {
             assertThat(denied.getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN);
             assertThat(denied.getBody().path("errorCode").asText()).isEqualTo("UPSTREAM_DENIED");
             jdbc.update("UPDATE t_user SET session_version = 1 WHERE id = 4242");
-            assertError(getWithHeaders("/api/test", headers), HttpStatus.UNAUTHORIZED, "COMMON_401", "登录已失效，请重新登录");
+            assertError(getWithHeaders("/api/test", headers), HttpStatus.UNAUTHORIZED, "COMMON_401", "当前会话已失效，请重新登录");
             jdbc.execute("DROP TABLE t_user");
             assertError(getWithHeaders("/api/test", headers), HttpStatus.SERVICE_UNAVAILABLE, "COMMON_500", "登录校验服务暂不可用，请稍后重试");
             StpUtil.logoutByTokenValue(token);
-            assertThat(client.exchange("/api/test", HttpMethod.GET, new HttpEntity<>(headers), String.class).getStatusCode()).isEqualTo(HttpStatus.UNAUTHORIZED);
+            assertError(client.exchange("/api/test", HttpMethod.GET, new HttpEntity<>(headers), JsonNode.class),
+                    HttpStatus.UNAUTHORIZED, "COMMON_401", "登录凭证无效或已失效，请重新登录");
             assertError(client.postForEntity("/api/user/logout", new HttpEntity<>(headers), JsonNode.class),
-                    HttpStatus.UNAUTHORIZED, "COMMON_401", "登录已失效，请重新登录");
+                    HttpStatus.UNAUTHORIZED, "COMMON_401", "登录凭证无效或已失效，请重新登录");
         } finally { StpUtil.logoutByTokenValue(token); }
     }
 
@@ -251,14 +277,20 @@ class GatewayIntegrationTest {
         });
         var headers = new HttpHeaders();
         headers.setContentType(MediaType.MULTIPART_FORM_DATA);
-        assertThat(client.postForEntity("/api/upload/single", new HttpEntity<>(parts, headers), String.class)
-                .getStatusCode()).isEqualTo(HttpStatus.UNAUTHORIZED);
+        assertError(client.postForEntity("/api/upload/single", new HttpEntity<>(parts, headers), JsonNode.class),
+                HttpStatus.UNAUTHORIZED, "COMMON_401", "请先登录后再访问");
         headers.setBearerAuth(token);
         var uploaded = client.postForEntity("/api/upload/single", new HttpEntity<>(parts, headers), String.class);
         assertThat(uploaded.getStatusCode()).isEqualTo(HttpStatus.OK);
         assertThat(uploaded.getHeaders().getFirst("X-Test-Forwarded-User-Id")).isEqualTo("4242");
         assertThat(uploaded.getHeaders().getFirst("X-Test-Upload-Type")).contains("multipart/form-data", "boundary=");
         assertThat(uploaded.getBody()).contains("name=\"file\"", "filename=\"example.png\"", "upload-content");
+    }
+
+    private void assertAnonymousForwarded(ResponseEntity<String> result, String upstreamRequest) {
+        assertThat(result.getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(result.getBody()).isEqualTo(upstreamRequest);
+        assertThat(result.getHeaders()).doesNotContainKey("X-Test-Forwarded-User-Id");
     }
 
     private void assertError(ResponseEntity<JsonNode> result, HttpStatus status, String code, String message) {

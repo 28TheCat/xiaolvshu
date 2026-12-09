@@ -9,7 +9,7 @@ import org.springframework.scheduling.concurrent.ThreadPoolTaskExecutor;
 /** 认证服务专用线程池配置。 */
 @Configuration(proxyBeanMethods = false)
 public class ThreadPoolConfig {
-    @Bean("smsExecutor")
+    @Bean(name = "smsExecutor", defaultCandidate = false)
     TaskExecutor smsExecutor(TaskDecorator userContextTaskDecorator) {
         var executor = new ThreadPoolTaskExecutor();
         executor.setCorePoolSize(4);

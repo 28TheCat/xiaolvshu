@@ -2,39 +2,6 @@ spring:
   application:
     name: gateway
   cloud:
-    gateway:
-      server:
-        webflux:
-          routes:
-            - id: media-upload
-              order: -1
-              uri: ${STORAGE_SERVER:lb://object-storage}
-              predicates:
-                - Path=/api/upload/single,/api/upload/video
-                - Method=POST
-              filters:
-                - StripPrefix=1
-            - id: media-read
-              order: -1
-              uri: ${STORAGE_SERVER:lb://object-storage}
-              predicates:
-                - Path=/api/media/{id}
-                - Method=GET,HEAD
-              filters:
-                - StripPrefix=1
-            - id: user
-              order: -1
-              uri: ${USER_SERVER:lb://user}
-              predicates:
-                - Path=/api/user/me,/api/user/profile,/api/user/profile/{xiaohongshuId},/api/user/update
-              filters:
-                - StripPrefix=1
-            - id: auth
-              uri: ${AUTH_SERVER:lb://auth}
-              predicates:
-                - Path=/api/**
-              filters:
-                - StripPrefix=1
     nacos:
       config:
         server-addr: ${NACOS_SERVER_ADDR:127.0.0.1:8848}

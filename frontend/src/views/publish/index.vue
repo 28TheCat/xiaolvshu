@@ -654,9 +654,11 @@ const handlePublish = async () => {
       showMessage('发布成功！', 'success')
       resetForm()
 
+      const noteId = response.data?.noteId || response.data?.id
       setTimeout(() => {
-        router.push('/post-management')
-      }, 1500)
+        if (noteId) router.push({ name: 'post_detail', query: { id: noteId } })
+        else router.push('/explore')
+      }, 800)
     } else {
       showMessage(response.message || '发布失败', 'error')
     }

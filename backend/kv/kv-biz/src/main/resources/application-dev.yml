@@ -1,0 +1,12 @@
+spring:
+  cassandra:
+    # Docker Compose Cassandra service is published on the local host at 9042.
+    contact-points: ${KV_CASSANDRA_CONTACT_POINTS:127.0.0.1}
+    port: ${KV_CASSANDRA_PORT:9042}
+    # Must match CASSANDRA_DC in compose.yml.
+    local-datacenter: ${KV_CASSANDRA_DATACENTER:datacenter1}
+    keyspace-name: ${KV_CASSANDRA_KEYSPACE:xiaohongshu_kv}
+    request:
+      timeout: ${KV_CASSANDRA_REQUEST_TIMEOUT:10s}
+    # Create mapped tables when missing in the local development keyspace.
+    schema-action: ${KV_CASSANDRA_SCHEMA_ACTION:create_if_not_exists}

@@ -6,15 +6,14 @@ import com.xiaohongshu.user.service.UserProfileService;
 import com.xiaohongshu.user.api.CurrentUser;
 import com.xiaohongshu.user.api.UpdateUserProfile;
 import com.xiaohongshu.user.api.UserProfile;
-import com.xiaohongshu.user.model.vo.UpdateUserInfoReqVO;
+import com.xiaohongshu.user.model.dto.req.FindUserByIdReqDTO;
+import com.xiaohongshu.user.model.dto.rsp.FindUserByIdRspDTO;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Size;
-import org.springframework.http.MediaType;
 import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.ModelAttribute;
 import org.springframework.web.bind.annotation.PatchMapping;
-import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
@@ -44,15 +43,14 @@ public class UserProfileController {
         return Response.success(profiles.find(StpUtil.getLoginIdAsLong(), xiaohongshuId));
     }
 
+    @PostMapping("/findById")
+    public Response<FindUserByIdRspDTO> findById(@Valid @RequestBody FindUserByIdReqDTO findUserByIdReqDTO) {
+        return Response.success(profiles.findById(StpUtil.getLoginIdAsLong(), findUserByIdReqDTO.getId()));
+    }
+
     @PatchMapping("/profile")
     Response<UserProfile> update(@RequestBody UpdateUserProfile request) {
         return Response.success(profiles.update(StpUtil.getLoginIdAsLong(), request));
-    }
-
-    @PostMapping(path = "/update", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
-    Response<Void> updateInfo(@Valid @ModelAttribute UpdateUserInfoReqVO request) {
-        profiles.updateInfo(StpUtil.getLoginIdAsLong(), request);
-        return Response.success();
     }
 
 }

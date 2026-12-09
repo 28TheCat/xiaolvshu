@@ -7,6 +7,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.xiaohongshu.common.CommonErrorCode;
 import com.xiaohongshu.common.Response;
 import com.xiaohongshu.common.SessionVersionGuard.VersionLookupException;
+import com.xiaohongshu.gateway.auth.SessionRevokedException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.boot.web.reactive.error.ErrorWebExceptionHandler;
@@ -42,7 +43,11 @@ class GatewayExceptionHandler implements ErrorWebExceptionHandler {
 
         HttpStatusCode status;
         Response<Void> body;
-        if (exception instanceof NotLoginException notLogin) {
+        if (exception instanceof SessionRevokedException) {
+            status = HttpStatus.UNAUTHORIZED;
+            body = Response.fail(CommonErrorCode.UNAUTHORIZED.getErrorCode(), "当前会话已失效，请重新登录");
+            exchange.getResponse().getHeaders().set(HttpHeaders.WWW_AUTHENTICATE, "Bearer");
+        } else if (exception instanceof NotLoginException notLogin) {
             status = HttpStatus.UNAUTHORIZED;
             String message = switch (notLogin.getType()) {
                 case NotLoginException.NOT_TOKEN -> exchange.getRequest().getHeaders().getFirst(HttpHeaders.AUTHORIZATION) == null
@@ -50,6 +55,7 @@ class GatewayExceptionHandler implements ErrorWebExceptionHandler {
                 case NotLoginException.NO_PREFIX -> "登录凭证格式错误，请使用 Bearer Token";
                 case NotLoginException.TOKEN_TIMEOUT -> "登录已过期，请重新登录";
                 case NotLoginException.BE_REPLACED, NotLoginException.KICK_OUT -> "当前会话已结束，请重新登录";
+                case NotLoginException.INVALID_TOKEN -> "登录凭证无效或已失效，请重新登录";
                 default -> "登录已失效，请重新登录";
             };
             body = Response.fail(CommonErrorCode.UNAUTHORIZED.getErrorCode(), message);

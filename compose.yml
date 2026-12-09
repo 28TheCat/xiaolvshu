@@ -23,32 +23,106 @@ services:
     image: mysql:8.0
     container_name: xiaohongshu-mysql8
     restart: unless-stopped
-    env_file:
-      - docker/credentials/mysql.env
+    environment:
+      MYSQL_ROOT_PASSWORD: "${MYSQL_ROOT_PASSWORD:?run dev.ps1 compose}"
+      MYSQL_DATABASE: "${MYSQL_DATABASE:?run dev.ps1 compose}"
+    command:
+      - --server-id=1
+      - --log-bin=mysql-bin
+      - --binlog-format=ROW
+      - --binlog-row-image=FULL
     ports:
       - "127.0.0.1:13306:3306"
     volumes:
       - mysql-data:/var/lib/mysql
 
+  canal-bootstrap:
+    image: mysql:8.0
+    container_name: xiaohongshu-canal-bootstrap
+    restart: "no"
+    depends_on:
+      mysql:
+        condition: service_started
+    environment:
+      MYSQL_ROOT_PASSWORD: "${MYSQL_ROOT_PASSWORD:?run dev.ps1 compose}"
+      MYSQL_DATABASE: "${MYSQL_DATABASE:?run dev.ps1 compose}"
+      CANAL_DB_PASSWORD: "${CANAL_DB_PASSWORD:?set CANAL_DB_PASSWORD in config/credentials.local.yml}"
+    command:
+      - /bin/sh
+      - -ec
+      - |
+        until mysqladmin ping --host=mysql --user=root --password="$$MYSQL_ROOT_PASSWORD" --silent; do sleep 2; done
+        mysql --host=mysql --user=root --password="$$MYSQL_ROOT_PASSWORD" --execute="CREATE USER IF NOT EXISTS 'canal'@'%' IDENTIFIED BY '$$CANAL_DB_PASSWORD'; ALTER USER 'canal'@'%' IDENTIFIED BY '$$CANAL_DB_PASSWORD'; GRANT SELECT ON \`$$MYSQL_DATABASE\`.* TO 'canal'@'%'; GRANT SELECT ON performance_schema.* TO 'canal'@'%'; GRANT REPLICATION SLAVE, REPLICATION CLIENT ON *.* TO 'canal'@'%';"
+
+  canal:
+    image: canal/canal-server:v1.1.8
+    container_name: xiaohongshu-canal-server
+    restart: unless-stopped
+    depends_on:
+      canal-bootstrap:
+        condition: service_completed_successfully
+    environment:
+      canal.auto.scan: "true"
+      canal.destinations: example
+      canal.port: "11111"
+      canal.instance.master.address: mysql:3306
+      canal.instance.dbUsername: canal
+      canal.instance.dbPassword: "${CANAL_DB_PASSWORD:?set CANAL_DB_PASSWORD in config/credentials.local.yml}"
+      canal.instance.connectionCharset: UTF-8
+      canal.instance.mysql.slaveId: "1234"
+      canal.instance.tsdb.enable: "true"
+      canal.instance.gtidon: "false"
+      canal.instance.filter.regex: '${MYSQL_DATABASE:?run dev.ps1 compose}\.t_note'
+    ports:
+      - "127.0.0.1:11111:11111"
+    volumes:
+      - canal-data:/home/admin/canal-server/logs
+
   redis:
     image: redis:7.2.3
     container_name: xiaohongshu-redis
     restart: unless-stopped
-    env_file:
-      - docker/credentials/redis.env
+    environment:
+      REDIS_PASSWORD: "${REDIS_PASSWORD:?run dev.ps1 compose}"
     command: ["sh", "-c", "exec redis-server --appendonly yes --requirepass \"$$REDIS_PASSWORD\""]
     ports:
       - "127.0.0.1:6379:6379"
     volumes:
       - redis-data:/data
 
+  cassandra:
+    image: cassandra:5.0
+    container_name: xiaohongshu-cassandra
+    restart: unless-stopped
+    environment:
+      CASSANDRA_CLUSTER_NAME: xiaohongshu-dev
+      CASSANDRA_DC: datacenter1
+      CASSANDRA_ENDPOINT_SNITCH: GossipingPropertyFileSnitch
+      MAX_HEAP_SIZE: 1G
+      HEAP_NEWSIZE: 256M
+    ports:
+      - "127.0.0.1:9042:9042"
+    volumes:
+      - cassandra-data:/var/lib/cassandra
+
+  zookeeper:
+    image: zookeeper:3.9.7
+    container_name: xiaohongshu-zookeeper
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:2181:2181"
+    volumes:
+      - zookeeper-data:/data
+      - zookeeper-datalog:/datalog
+
   minio:
     image: minio/minio:RELEASE.2023-09-30T07-02-29Z
     container_name: xiaohongshu-minio
     restart: unless-stopped
     network_mode: bridge
-    env_file:
-      - docker/credentials/minio.env
+    environment:
+      MINIO_ROOT_USER: "${MINIO_ROOT_USER:?run dev.ps1 compose}"
+      MINIO_ROOT_PASSWORD: "${MINIO_ROOT_PASSWORD:?run dev.ps1 compose}"
     ports:
       - "127.0.0.1:19000:9000"
       - "127.0.0.1:19001:9001"
@@ -60,9 +134,10 @@ services:
     image: nacos/nacos-server:v3.0.3
     container_name: xiaohongshu-nacos
     restart: unless-stopped
-    env_file:
-      - docker/credentials/nacos.env
     environment:
+      NACOS_AUTH_TOKEN: "${NACOS_AUTH_TOKEN:-}"
+      NACOS_AUTH_IDENTITY_KEY: "${NACOS_AUTH_IDENTITY_KEY:-}"
+      NACOS_AUTH_IDENTITY_VALUE: "${NACOS_AUTH_IDENTITY_VALUE:-}"
       MODE: standalone
       NACOS_AUTH_ENABLE: "false"
       JVM_XMS: 512m
@@ -115,6 +190,20 @@ services:
       - rocketmq-logs:/home/rocketmq/logs
     command: sh mqbroker -c /home/rocketmq/broker.conf
 
+  rocketmq-dashboard:
+    image: apacherocketmq/rocketmq-dashboard:2.1.0
+    container_name: xiaohongshu-rocketmq-dashboard
+    restart: unless-stopped
+    depends_on:
+      broker:
+        condition: service_started
+    environment:
+      JAVA_OPTS: "-Drocketmq.namesrv.addr=namesrv:9876"
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    ports:
+      - "127.0.0.1:18082:8082"
+
   kibana:
     image: docker.elastic.co/kibana/kibana:9.1.4
     container_name: xiaohongshu-kibana
@@ -143,8 +232,10 @@ services:
     container_name: xiaohongshu-legacy-postgres
     profiles: ["legacy"]
     restart: unless-stopped
-    env_file:
-      - docker/credentials/legacy-postgres.env
+    environment:
+      POSTGRES_PASSWORD: "${POSTGRES_PASSWORD:-}"
+      USERS_DB_PASSWORD: "${USERS_DB_PASSWORD:-}"
+      NOTES_DB_PASSWORD: "${NOTES_DB_PASSWORD:-}"
     volumes:
       - legacy-postgres-data:/var/lib/postgresql/data
     healthcheck:
@@ -179,3 +270,7 @@ volumes:
     external: true
     name: backend_postgres_data
   elasticsearch-data:
+  cassandra-data:
+  zookeeper-data:
+  zookeeper-datalog:
+  canal-data:

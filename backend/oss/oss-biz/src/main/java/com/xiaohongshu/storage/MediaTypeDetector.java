@@ -5,6 +5,7 @@ import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
 import org.springframework.web.multipart.MultipartFile;
 
+/** 通过文件头签名识别允许上传的图片和视频类型。 */
 public enum MediaTypeDetector {
     JPEG("image/jpeg", 0, 0xff, 0xd8, 0xff),
     PNG("image/png", 0, 0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a),
@@ -37,6 +38,7 @@ public enum MediaTypeDetector {
         this.signature = signature.getBytes(StandardCharsets.US_ASCII);
     }
 
+    /** 根据文件内容识别指定媒体类别的 MIME 类型；无法识别时返回 {@code null}。 */
     public static String detect(MultipartFile file, String mediaCategory) throws IOException {
         try (var stream = file.getInputStream()) {
             byte[] header = stream.readNBytes(64);
@@ -46,6 +48,7 @@ public enum MediaTypeDetector {
         }
     }
 
+    /** 判断 MIME 类型是否属于本检测器支持的媒体类型。 */
     public static boolean allows(String contentType) {
         return Arrays.stream(values()).anyMatch(type -> type.contentType.equals(contentType));
     }

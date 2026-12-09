@@ -1,0 +1,40 @@
+server:
+  port: ${ID_GENERATOR_PORT:8089}
+  address: ${ID_GENERATOR_BIND_ADDRESS:0.0.0.0}
+
+spring:
+  application:
+    name: distributed-id-generator
+  config:
+    import:
+      - "optional:file:./config/credentials.local.yml"
+      - "optional:file:../config/credentials.local.yml"
+      - "optional:file:../../config/credentials.local.yml"
+      - "optional:file:../../../config/credentials.local.yml"
+      - "${ID_GENERATOR_NACOS_CONFIG_IMPORT:${NACOS_CONFIG_IMPORT:optional:nacos:distributed-id-generator.properties?refreshEnabled=true&preference=remote}}"
+  cloud:
+    nacos:
+      discovery:
+        enabled: ${NACOS_DISCOVERY_ENABLED:true}
+        register-enabled: ${NACOS_DISCOVERY_REGISTER_ENABLED:true}
+        server-addr: ${NACOS_SERVER_ADDR:127.0.0.1:8848}
+        namespace: ${NACOS_NAMESPACE:xiaohongshu}
+        group: ${NACOS_GROUP:DEFAULT_GROUP}
+        username: ${NACOS_USERNAME:}
+        password: ${NACOS_PASSWORD:}
+        ip: ${NACOS_DISCOVERY_IP:127.0.0.1}
+
+leaf:
+  segment:
+    enable: ${LEAF_SEGMENT_ENABLED:false}
+  snowflake:
+    enable: ${LEAF_SNOWFLAKE_ENABLED:true}
+    zk:
+      address: ${LEAF_SNOWFLAKE_ZK_ADDRESS:127.0.0.1:2181}
+    port: ${ID_GENERATOR_PORT:8089}
+
+spring.datasource:
+  url: ${LEAF_JDBC_URL:jdbc:mysql://127.0.0.1:13306/leaf?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai}
+  username: ${LEAF_JDBC_USERNAME:root}
+  password: ${LEAF_JDBC_PASSWORD:}
+  driver-class-name: com.mysql.cj.jdbc.Driver
