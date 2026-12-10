@@ -14,7 +14,7 @@ canal:
   username: ${CANAL_USERNAME:}
   password: ${CANAL_PASSWORD:}
   # Keep this schema/table filter aligned with the Canal Server instance.
-  subscribe: ${CANAL_SUBSCRIBE:xiaohongshu_auth\\.t_note}
+  subscribe: ${CANAL_SUBSCRIBE:xiaohongshu_auth\.t_(note|note_like_count|user|user_count)}
   batch-size: ${CANAL_BATCH_SIZE:1000}
   poll-timeout-ms: ${CANAL_POLL_TIMEOUT_MS:1000}
 

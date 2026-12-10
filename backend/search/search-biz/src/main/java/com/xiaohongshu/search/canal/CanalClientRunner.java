@@ -7,6 +7,7 @@ import com.alibaba.otter.canal.protocol.CanalEntry.Entry;
 import com.alibaba.otter.canal.protocol.CanalEntry.EntryType;
 import java.net.InetSocketAddress;
 import java.util.concurrent.TimeUnit;
+import java.util.List;
 import java.util.concurrent.atomic.AtomicBoolean;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -22,14 +23,14 @@ public class CanalClientRunner implements ApplicationRunner, AutoCloseable {
 
     private static final Logger log = LoggerFactory.getLogger(CanalClientRunner.class);
     private final CanalProperties properties;
-    private final CanalChangeHandler changeHandler;
+    private final List<CanalChangeHandler> changeHandlers;
     private final AtomicBoolean running = new AtomicBoolean();
     private volatile CanalConnector connector;
     private Thread worker;
 
-    public CanalClientRunner(CanalProperties properties, CanalChangeHandler changeHandler) {
+    public CanalClientRunner(CanalProperties properties, List<CanalChangeHandler> changeHandlers) {
         this.properties = properties;
-        this.changeHandler = changeHandler;
+        this.changeHandlers = List.copyOf(changeHandlers);
     }
 
     @Override
@@ -66,7 +67,9 @@ public class CanalClientRunner implements ApplicationRunner, AutoCloseable {
                 for (Entry entry : message.getEntries()) {
                     if (entry.getEntryType() != EntryType.TRANSACTIONBEGIN
                             && entry.getEntryType() != EntryType.TRANSACTIONEND) {
-                        changeHandler.handle(entry);
+                        for (CanalChangeHandler changeHandler : changeHandlers) {
+                            changeHandler.handle(entry);
+                        }
                     }
                 }
                 active.ack(message.getId());

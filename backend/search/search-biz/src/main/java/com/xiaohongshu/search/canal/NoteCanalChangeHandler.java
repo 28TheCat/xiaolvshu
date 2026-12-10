@@ -6,51 +6,44 @@ import com.alibaba.otter.canal.protocol.CanalEntry.EntryType;
 import com.alibaba.otter.canal.protocol.CanalEntry.EventType;
 import com.alibaba.otter.canal.protocol.CanalEntry.RowChange;
 import com.alibaba.otter.canal.protocol.CanalEntry.RowData;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.xiaohongshu.common.Response;
-import com.xiaohongshu.kv.api.KeyValueFeignApi;
-import com.xiaohongshu.kv.dto.req.FindNoteContentReqDTO;
-import com.xiaohongshu.kv.dto.rsp.FindNoteContentRspDTO;
-import com.xiaohongshu.search.api.SearchDocumentRequest;
+import com.xiaohongshu.search.domain.NoteSearchDocument;
+import com.xiaohongshu.search.domain.UserSearchDocument;
 import com.xiaohongshu.search.service.SearchService;
 import java.time.Instant;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
-import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
-import java.util.UUID;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
 
-/** Projects MySQL note metadata and KV content changes into the search index. */
+/** Projects public MySQL note metadata into the search index. */
 @Component
 public class NoteCanalChangeHandler implements CanalChangeHandler {
 
     private static final Logger log = LoggerFactory.getLogger(NoteCanalChangeHandler.class);
     private static final String NOTE_TABLE = "t_note";
+    private static final String NOTE_LIKE_COUNT_TABLE = "t_note_like_count";
 
     private final SearchService searchService;
-    private final KeyValueFeignApi keyValue;
-    private final ObjectMapper objectMapper;
-
-    public NoteCanalChangeHandler(SearchService searchService, KeyValueFeignApi keyValue,
-            ObjectMapper objectMapper) {
+    public NoteCanalChangeHandler(SearchService searchService) {
         this.searchService = searchService;
-        this.keyValue = keyValue;
-        this.objectMapper = objectMapper;
     }
 
     @Override
     public void handle(Entry entry) throws Exception {
-        if (entry.getEntryType() != EntryType.ROWDATA
-                || !NOTE_TABLE.equalsIgnoreCase(entry.getHeader().getTableName())) {
+        if (entry.getEntryType() != EntryType.ROWDATA) {
             return;
         }
+        String tableName = entry.getHeader().getTableName();
+        if (NOTE_LIKE_COUNT_TABLE.equalsIgnoreCase(tableName)) {
+            updateLikeCounts(entry);
+            return;
+        }
+        if (!NOTE_TABLE.equalsIgnoreCase(tableName)) return;
 
         RowChange change = RowChange.parseFrom(entry.getStoreValue());
         for (RowData row : change.getRowDatasList()) {
@@ -58,7 +51,7 @@ public class NoteCanalChangeHandler implements CanalChangeHandler {
                 Map<String, String> before = values(row.getBeforeColumnsList());
                 String id = before.get("id");
                 if (id != null && !id.isBlank()) {
-                    searchService.delete(documentId(id));
+                    searchService.deleteNote(id);
                 }
             } else if (change.getEventType() == EventType.INSERT
                     || change.getEventType() == EventType.UPDATE) {
@@ -73,78 +66,81 @@ public class NoteCanalChangeHandler implements CanalChangeHandler {
         }
     }
 
+    private void updateLikeCounts(Entry entry) throws Exception {
+        RowChange change = RowChange.parseFrom(entry.getStoreValue());
+        if (change.getEventType() != EventType.INSERT && change.getEventType() != EventType.UPDATE) return;
+        for (RowData row : change.getRowDatasList()) {
+            Map<String, String> columns = values(row.getBeforeColumnsList());
+            columns.putAll(values(row.getAfterColumnsList()));
+            String noteId = columns.get("note_id");
+            if (noteId != null && !noteId.isBlank()) {
+                searchService.updateNoteLikeTotal(noteId, parseInteger(columns.get("like_total"), 0));
+            }
+        }
+    }
+
     private void index(Map<String, String> row) throws Exception {
         String noteId = row.get("id");
         if (noteId == null || noteId.isBlank()) {
             throw new IllegalArgumentException("Canal t_note row is missing its id");
         }
-        if (!"0".equals(row.get("visible"))) {
-            searchService.delete(documentId(noteId));
+        if (!"0".equals(row.get("visible")) || !"1".equals(row.get("status"))) {
+            searchService.deleteNote(noteId);
             return;
         }
 
-        String content = "";
-        String contentUuid = row.get("content_uuid");
-        if (contentUuid != null && !contentUuid.isBlank()) {
-            FindNoteContentReqDTO request = new FindNoteContentReqDTO();
-            request.setUuid(UUID.fromString(contentUuid));
-            Response<FindNoteContentRspDTO> response = keyValue.findNoteContent(request);
-            if (response == null || !response.isSuccess() || response.getData() == null) {
-                throw new IllegalStateException("KV did not return content for note " + noteId);
-            }
-            content = response.getData().getContent();
-        }
-
-        List<String> tags = new ArrayList<>();
-        String topicName = row.get("topic_name");
-        if (topicName != null && !topicName.isBlank()) {
-            tags.add(topicName.strip());
-        }
-        content = extractSearchableContent(content, tags);
         String title = row.get("title");
         if (title == null || title.isBlank()) {
             log.warn("Skipping note {} with an empty title", noteId);
             return;
         }
-        Instant publishedAt = parseTime(row.get("create_time"));
-        searchService.upsert(documentId(noteId), new SearchDocumentRequest("note", title, content,
-                tags.stream().distinct().toList(), row.get("creator_id"), publishedAt));
+        NoteSearchDocument document = new NoteSearchDocument();
+        document.setId(Long.parseLong(noteId));
+        document.setCover(extractCover(row.get("img_uris")));
+        document.setTitle(title.strip());
+        document.setTopic(row.getOrDefault("topic", row.getOrDefault("topic_name", "")));
+        UserSearchDocument creator = row.get("creator_id") == null ? null
+                : searchService.findUserForNote(row.get("creator_id"));
+        document.setCreatorNickname(valueOrEmpty(row.get("creator_nickname") != null
+                ? row.get("creator_nickname") : creator == null ? null : creator.getNickname()));
+        document.setCreatorAvatar(valueOrEmpty(row.get("creator_avatar") != null
+                ? row.get("creator_avatar") : creator == null ? null : creator.getAvatar()));
+        document.setCreatorId(parseLong(row.get("creator_id")));
+        document.setType(parseInteger(row.get("type"), 0));
+        document.setCreateTime(parseTime(row.get("create_time")));
+        document.setUpdateTime(parseTime(row.get("update_time")));
+        document.setLikeTotal(parseInteger(row.get("like_total"), 0));
+        document.setCollectTotal(parseInteger(row.get("collect_total"), 0));
+        document.setCommentTotal(parseInteger(row.get("comment_total"), 0));
+        searchService.upsertNote(document);
     }
 
-    private String extractSearchableContent(String storedContent, List<String> tags) throws Exception {
-        if (storedContent == null || storedContent.isBlank()) {
-            return "";
-        }
-        JsonNode root;
+    private LocalDateTime parseTime(String value) {
+        if (value == null || value.isBlank()) return null;
         try {
-            root = objectMapper.readTree(storedContent);
-        } catch (Exception notJson) {
-            return storedContent;
-        }
-        if (root == null || !root.isObject()) {
-            return storedContent;
-        }
-        JsonNode body = root.get("content");
-        JsonNode contentTags = root.get("tags");
-        if (contentTags != null && contentTags.isArray()) {
-            contentTags.forEach(tag -> {
-                if (tag.isTextual() && !tag.asText().isBlank()) {
-                    tags.add(tag.asText().strip());
-                }
-            });
-        }
-        return body != null && body.isTextual() ? body.asText() : storedContent;
-    }
-
-    private Instant parseTime(String value) {
-        if (value == null || value.isBlank()) {
-            return Instant.now();
-        }
-        try {
-            return Instant.parse(value);
+            return LocalDateTime.parse(value.replace(' ', 'T'));
         } catch (Exception ignored) {
-            return LocalDateTime.parse(value.replace(' ', 'T')).atZone(ZoneId.systemDefault()).toInstant();
+            return Instant.parse(value).atZone(ZoneId.systemDefault()).toLocalDateTime();
         }
+    }
+
+    private String extractCover(String value) {
+        if (value == null || value.isBlank()) return "";
+        return value.split(",", 2)[0].strip();
+    }
+
+    private Integer parseInteger(String value, int fallback) {
+        try { return value == null ? fallback : Integer.parseInt(value); }
+        catch (NumberFormatException ignored) { return fallback; }
+    }
+
+    private Long parseLong(String value) {
+        try { return value == null ? null : Long.parseLong(value); }
+        catch (NumberFormatException ignored) { return null; }
+    }
+
+    private String valueOrEmpty(String value) {
+        return value == null ? "" : value.strip();
     }
 
     private Map<String, String> values(List<Column> columns) {
@@ -155,7 +151,4 @@ public class NoteCanalChangeHandler implements CanalChangeHandler {
         return values;
     }
 
-    private String documentId(String noteId) {
-        return "note:" + noteId;
-    }
 }
