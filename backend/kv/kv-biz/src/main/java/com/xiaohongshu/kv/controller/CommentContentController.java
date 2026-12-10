@@ -2,6 +2,8 @@ package com.xiaohongshu.kv.controller;
 
 import com.xiaohongshu.common.Response;
 import com.xiaohongshu.kv.dto.req.AddCommentContentReqDTO;
+import com.xiaohongshu.kv.dto.req.FindCommentContentReqDTO;
+import com.xiaohongshu.kv.dto.rsp.FindCommentContentRspDTO;
 import com.xiaohongshu.kv.service.NoteContentService;
 import jakarta.validation.Valid;
 import java.util.List;
@@ -23,5 +25,11 @@ public class CommentContentController {
     @PostMapping("/batchAdd")
     public Response<Void> batchAdd(@Valid @RequestBody List<@Valid AddCommentContentReqDTO> requests) {
         return noteContentService.batchAddCommentContent(requests);
+    }
+
+    @PostMapping("/batchFind")
+    public Response<List<FindCommentContentRspDTO>> batchFind(
+            @Valid @RequestBody List<@Valid FindCommentContentReqDTO> requests) {
+        return noteContentService.batchFindCommentContent(requests);
     }
 }

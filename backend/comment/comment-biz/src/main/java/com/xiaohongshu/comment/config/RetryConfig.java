@@ -3,12 +3,14 @@ package com.xiaohongshu.comment.config;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.scheduling.annotation.EnableScheduling;
 import org.springframework.retry.backoff.ExponentialBackOffPolicy;
 import org.springframework.retry.policy.SimpleRetryPolicy;
 import org.springframework.retry.support.RetryTemplate;
 
 /** RocketMQ 发送重试配置。 */
 @Configuration(proxyBeanMethods = false)
+@EnableScheduling
 public class RetryConfig {
 
     @Bean

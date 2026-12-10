@@ -40,6 +40,23 @@
     from t_comment
     where id = #{id,jdbcType=BIGINT}
   </select>
+  <select id="selectChildCommentTotalById" resultType="java.lang.Long">
+    select case when reply_total > 0 then reply_total else
+      (select count(*) from t_comment child where child.parent_id = t_comment.id and child.`level` = 1)
+      end
+    from t_comment where id = #{commentId} and `level` = 0
+  </select>
+  <update id="incrementChildCommentTotal">
+    update t_comment set reply_total = coalesce(reply_total, 0) + 1
+    where id = #{commentId} and `level` = 0
+  </update>
+  <select id="selectChildPageList" resultMap="BaseResultMap">
+    select <include refid="Base_Column_List" />
+    from t_comment
+    where parent_id = #{parentId} and `level` = 1
+    order by id asc
+    limit #{offset}, #{pageSize}
+  </select>
   <delete id="deleteByPrimaryKey" parameterType="java.lang.Long">
     <!--
       Generated Code - @mbg.generated

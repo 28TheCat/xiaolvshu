@@ -28,6 +28,16 @@
         </dependency>
         <dependency>
             <groupId>com.xiaohongshu</groupId>
+            <artifactId>kv-api</artifactId>
+            <version>${project.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>com.xiaohongshu</groupId>
+            <artifactId>user-api</artifactId>
+            <version>${project.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>com.xiaohongshu</groupId>
             <artifactId>nacos-config-compat</artifactId>
             <version>${project.version}</version>
         </dependency>

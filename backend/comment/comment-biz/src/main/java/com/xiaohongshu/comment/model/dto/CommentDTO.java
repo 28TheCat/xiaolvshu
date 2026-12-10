@@ -16,6 +16,9 @@ public class CommentDTO {
     /** 笔记 ID。 */
     private Long noteId;
 
+    /** 评论正文 UUID。 */
+    private String contentId;
+
     /** 评论内容。 */
     private String content;
 
@@ -30,4 +33,7 @@ public class CommentDTO {
 
     /** 发布者 ID。 */
     private Long creatorId;
+
+    /** 评论分区年月。 */
+    private String yearMonth;
 }

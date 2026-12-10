@@ -11,7 +11,12 @@ import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.core.task.TaskExecutor;
 import org.springframework.retry.support.RetryTemplate;
+import org.springframework.data.redis.core.StringRedisTemplate;
+import org.springframework.data.redis.core.ZSetOperations;
+import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
+import java.util.Set;
+import java.util.UUID;
 
 /** 使用独立线程和 RetryTemplate 发送 RocketMQ 消息。 */
 @Component
@@ -24,14 +29,19 @@ public class SendMqRetryHelper {
     private final ObjectMapper objectMapper;
     private final RetryTemplate retryTemplate;
     private final TaskExecutor mqExecutor;
+    private final StringRedisTemplate redis;
+    private static final String OUTBOX_KEY = "comment:mq:send:outbox";
+    private static final int OUTBOX_BATCH_SIZE = 32;
 
     public SendMqRetryHelper(DefaultMQProducer producer, ObjectMapper objectMapper,
                              RetryTemplate retryTemplate,
-                             @Qualifier("mqExecutor") TaskExecutor mqExecutor) {
+                             @Qualifier("mqExecutor") TaskExecutor mqExecutor,
+                             StringRedisTemplate redis) {
         this.producer = producer;
         this.objectMapper = objectMapper;
         this.retryTemplate = retryTemplate;
         this.mqExecutor = mqExecutor;
+        this.redis = redis;
     }
 
     /** 异步发送评论消息；异步回调失败后交由独立线程通过 RetryTemplate 重试。 */
@@ -80,9 +90,44 @@ public class SendMqRetryHelper {
         }
     }
 
-    /** 多次发送失败后的兜底处理入口。 */
+    /** 持久化失败消息，交由定时补偿任务重放。 */
     private void fallback(String topic, String tag, CommentDTO publishCommentMqDTO, Exception cause) {
-        log.error("MQ 多次发送失败，执行兜底处理, Topic: {}, Tag: {}, publishCommentMqDTO: {}",
-                topic, tag, publishCommentMqDTO, cause);
+        try {
+            PendingMessage pending = new PendingMessage(UUID.randomUUID().toString(), topic, tag,
+                    objectMapper.writeValueAsString(publishCommentMqDTO));
+            String value = objectMapper.writeValueAsString(pending);
+            redis.opsForZSet().add(OUTBOX_KEY, value, System.currentTimeMillis());
+            log.error("MQ 多次发送失败，已写入 Redis 补偿队列, Topic: {}, Tag: {}, eventId: {}",
+                    topic, tag, pending.eventId(), cause);
+        } catch (Exception persistenceFailure) {
+            persistenceFailure.addSuppressed(cause);
+            log.error("MQ 发送重试耗尽且补偿记录写入失败, Topic: {}, Tag: {}, payload: {}",
+                    topic, tag, publishCommentMqDTO, persistenceFailure);
+        }
     }
+
+    @Scheduled(fixedDelayString = "${retry.outbox-poll-interval:5000}")
+    public void replayPending() {
+        ZSetOperations<String, String> pending = redis.opsForZSet();
+        Set<String> events = pending.range(OUTBOX_KEY, 0, OUTBOX_BATCH_SIZE - 1);
+        if (events == null || events.isEmpty()) return;
+        for (String value : events) {
+            try {
+                PendingMessage event = objectMapper.readValue(value, PendingMessage.class);
+                retryTemplate.execute(context -> {
+                    byte[] body = objectMapper.writeValueAsBytes(
+                            objectMapper.readValue(event.payload(), CommentDTO.class));
+                    producer.send(new Message(event.topic(), event.tag(), body));
+                    return null;
+                });
+                pending.remove(OUTBOX_KEY, value);
+                log.info("MQ 补偿发送成功, Topic: {}, Tag: {}, eventId: {}",
+                        event.topic(), event.tag(), event.eventId());
+            } catch (Exception exception) {
+                log.warn("MQ 补偿发送仍失败，保留记录稍后重试", exception);
+            }
+        }
+    }
+
+    private record PendingMessage(String eventId, String topic, String tag, String payload) {}
 }

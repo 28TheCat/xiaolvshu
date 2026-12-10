@@ -18,9 +18,11 @@ import com.xiaohongshu.kv.dto.req.AddCommentContentReqDTO;
 import com.xiaohongshu.kv.dto.req.AddNoteContentReqDTO;
 import com.xiaohongshu.kv.dto.req.DeleteNoteContentReqDTO;
 import com.xiaohongshu.kv.dto.req.FindNoteContentReqDTO;
+import com.xiaohongshu.kv.dto.req.FindCommentContentReqDTO;
 import com.xiaohongshu.kv.dto.req.UpdateNoteContentReqDTO;
 import com.xiaohongshu.kv.dto.resp.AddNoteContentRespDTO;
 import com.xiaohongshu.kv.dto.rsp.FindNoteContentRspDTO;
+import com.xiaohongshu.kv.dto.rsp.FindCommentContentRspDTO;
 import com.xiaohongshu.kv.enums.ResponseCodeEnum;
 
 @Service
@@ -58,6 +60,21 @@ public class NoteContentServiceImpl implements NoteContentService {
                 .toList();
         commentContentRepository.saveAll(contents);
         return Response.success(null);
+    }
+
+    @Override
+    public Response<List<FindCommentContentRspDTO>> batchFindCommentContent(List<FindCommentContentReqDTO> requests) {
+        if (requests == null || requests.isEmpty()) {
+            return Response.success(List.of());
+        }
+        List<FindCommentContentRspDTO> contents = requests.stream()
+                .map(request -> commentContentRepository.findById(new CommentContentKey(
+                                request.noteId(), request.yearMonth(), UUID.fromString(request.contentId())))
+                        .map(content -> new FindCommentContentRspDTO(request.contentId(), content.getContent()))
+                        .orElse(null))
+                .filter(java.util.Objects::nonNull)
+                .toList();
+        return Response.success(contents);
     }
 
     @Override
