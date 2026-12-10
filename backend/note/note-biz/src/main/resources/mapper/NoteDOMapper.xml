@@ -34,6 +34,17 @@
     from t_note
     where content_uuid = #{contentUuid,jdbcType=VARCHAR}
   </select>
+  <select id="selectMineByCursor" resultMap="BaseResultMap">
+    select <include refid="Base_Column_List" />
+    from t_note
+    where creator_id = #{creatorId,jdbcType=BIGINT}
+      and `status` in (0, 1, 3)
+    <if test="cursor != null">
+      and id &lt; #{cursor,jdbcType=BIGINT}
+    </if>
+    order by id desc
+    limit #{limit,jdbcType=INTEGER}
+  </select>
   <delete id="deleteByPrimaryKey" parameterType="java.lang.Long">
     delete from t_note
     where id = #{id,jdbcType=BIGINT}

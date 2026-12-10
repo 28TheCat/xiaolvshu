@@ -2,6 +2,7 @@ package com.xiaohongshu.note.mapper;
 
 import com.xiaohongshu.note.model.dataobject.NoteDO;
 import org.apache.ibatis.annotations.Param;
+import java.util.List;
 
 /** 笔记元数据的数据访问接口。 */
 public interface NoteDOMapper {
@@ -19,6 +20,10 @@ public interface NoteDOMapper {
 
     /** 根据正文 UUID 查询关联的笔记元数据。 */
     NoteDO selectByContentUuid(@Param("contentUuid") String contentUuid);
+
+    /** 按主键游标倒序查询指定用户的非删除笔记。 */
+    List<NoteDO> selectMineByCursor(@Param("creatorId") long creatorId,
+            @Param("cursor") Long cursor, @Param("limit") int limit);
 
     /** 按主键更新非空字段。 */
     int updateByPrimaryKeySelective(NoteDO row);

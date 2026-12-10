@@ -13,7 +13,8 @@ public enum ResponseCodeEnum implements BaseExceptionInterface {
     NOTE_UPDATE_FAILED("NOTE-20006", "笔记更新失败"),
     NOTE_DELETE_FAILED("NOTE-20007", "笔记删除失败"),
     NOTE_VISIBLE_ONLY_ME_FAILED("NOTE-20008", "笔记无法修改为仅自己可见"),
-    NOTE_OPERATION_FORBIDDEN("NOTE-20009", "您无法操作该笔记");
+    NOTE_OPERATION_FORBIDDEN("NOTE-20009", "您无法操作该笔记"),
+    NOTE_NOT_LIKED("NOTE-20010", "您未点赞该篇笔记，无法取消点赞");
 
     private final String errorCode;
     private final String errorMessage;

@@ -4,9 +4,11 @@ import com.xiaohongshu.common.Response;
 import com.xiaohongshu.common.constant.GlobalConstants;
 import com.xiaohongshu.note.model.vo.FindNoteDetailReqVO;
 import com.xiaohongshu.note.model.vo.FindNoteDetailRspVO;
-import com.xiaohongshu.note.model.vo.DeleteNoteReqVO;
+import com.xiaohongshu.note.model.vo.UnlikeNoteReqVO;
+import com.xiaohongshu.note.model.vo.LikeNoteReqVO;
 import com.xiaohongshu.note.model.vo.UpdateNoteReqVO;
 import com.xiaohongshu.note.model.vo.TopNoteReqVO;
+import com.xiaohongshu.note.model.vo.DeleteNoteReqVO;
 import com.xiaohongshu.note.service.NoteService;
 import jakarta.validation.Valid;
 import org.springframework.validation.annotation.Validated;
@@ -71,6 +73,32 @@ public class NoteDetailController {
                     org.springframework.http.HttpStatus.UNAUTHORIZED);
         }
         notes.deleteNote(userId, deleteNoteReqVO.getId());
+        return Response.success();
+    }
+
+    /** 为指定笔记添加当前用户的点赞。 */
+    @PostMapping("/like")
+    public Response<?> likeNote(
+            @Valid @RequestBody LikeNoteReqVO request,
+            @RequestHeader(value = GlobalConstants.USER_ID_HEADER, required = false) Long userId) {
+        if (userId == null || userId <= 0) {
+            throw new org.springframework.web.server.ResponseStatusException(
+                    org.springframework.http.HttpStatus.UNAUTHORIZED);
+        }
+        notes.likeNote(userId, request.getId());
+        return Response.success();
+    }
+
+    /** 取消当前用户对指定笔记的点赞。 */
+    @PostMapping("/unlike")
+    public Response<?> unlikeNote(
+            @Valid @RequestBody UnlikeNoteReqVO request,
+            @RequestHeader(value = GlobalConstants.USER_ID_HEADER, required = false) Long userId) {
+        if (userId == null || userId <= 0) {
+            throw new org.springframework.web.server.ResponseStatusException(
+                    org.springframework.http.HttpStatus.UNAUTHORIZED);
+        }
+        notes.unlikeNote(userId, request.getId());
         return Response.success();
     }
 }

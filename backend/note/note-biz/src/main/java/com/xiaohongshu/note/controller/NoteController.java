@@ -4,11 +4,15 @@ import com.xiaohongshu.common.Response;
 import com.xiaohongshu.common.constant.GlobalConstants;
 import com.xiaohongshu.note.api.NoteRequest;
 import com.xiaohongshu.note.api.NoteView;
+import com.xiaohongshu.note.api.NoteCursorPage;
 import com.xiaohongshu.note.api.PublishNoteRequest;
 import com.xiaohongshu.note.api.PublishedNoteView;
 import com.xiaohongshu.note.model.vo.PublishNoteReqVO;
 import com.xiaohongshu.note.service.NoteService;
 import com.xiaohongshu.note.service.NoteService.Note;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
+import jakarta.validation.constraints.Positive;
 import jakarta.validation.Valid;
 import java.net.URI;
 import java.util.UUID;
@@ -22,12 +26,15 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.validation.annotation.Validated;
 import org.springframework.web.server.ResponseStatusException;
 
 /** 提供笔记创建、发布、查询、更新和删除接口。 */
 @RestController
 @RequestMapping("/notes")
+@Validated
 public class NoteController {
     private final NoteService notes;
 
@@ -36,7 +43,29 @@ public class NoteController {
         this.notes = notes;
     }
 
-    /** 创建仅包含正文的笔记，并返回新建资源地址。 */
+    /**
+     * 查询当前登录用户的笔记列表，按 ID 倒序游标分页。
+     *
+     * @param userId 请求头透传的当前用户 ID
+     * @param cursor 游标位置（可选）
+     * @param size   每页大小，范围 1~100，默认 20
+     * @return 包装 {@link NoteCursorPage} 的统一成功响应
+     */
+    @GetMapping("/mine")
+    public Response<NoteCursorPage> findMine(
+            @RequestHeader(value = GlobalConstants.USER_ID_HEADER, required = false) Long userId,
+            @RequestParam(required = false) @Positive Long cursor,
+            @RequestParam(defaultValue = "20") @Min(1) @Max(100) int size) {
+        return Response.success(notes.findMine(requireUser(userId), cursor, size));
+    }
+
+    /**
+     * 创建仅包含正文的笔记，并返回新建资源地址（201 Created）。
+     *
+     * @param userId  请求头透传的当前用户 ID
+     * @param request 笔记创建请求体
+     * @return 包含新建笔记视图的 HTTP 201 响应
+     */
     @PostMapping
     public ResponseEntity<Response<NoteView>> create(
             @RequestHeader(value = GlobalConstants.USER_ID_HEADER, required = false) Long userId,
@@ -46,7 +75,13 @@ public class NoteController {
                 .body(Response.success(new NoteView(note.noteId(), note.content())));
     }
 
-    /** 发布包含媒体及分类信息的笔记。 */
+    /**
+     * 发布包含媒体及分类信息的笔记。
+     *
+     * @param userId  请求头透传的当前用户 ID
+     * @param request 笔记发布请求体
+     * @return 包含已发布笔记视图的 HTTP 201 响应
+     */
     @PostMapping("/publish")
     public ResponseEntity<Response<PublishedNoteView>> publish(
             @RequestHeader(value = GlobalConstants.USER_ID_HEADER, required = false) Long userId,

@@ -14,7 +14,10 @@ import com.xiaohongshu.note.enums.ResponseCodeEnum;
 import com.xiaohongshu.common.BizException;
 import com.xiaohongshu.note.mapper.NoteDOMapper;
 import com.xiaohongshu.note.model.dataobject.NoteDO;
+import com.xiaohongshu.note.model.dto.NoteUnlikeEvent;
 import com.xiaohongshu.note.api.PublishNoteRequest;
+import com.xiaohongshu.note.api.NoteCursorPage;
+import com.xiaohongshu.note.api.NoteSummaryView;
 import com.xiaohongshu.note.model.vo.FindNoteDetailRspVO;
 import com.xiaohongshu.note.model.vo.UpdateNoteReqVO;
 import com.xiaohongshu.note.model.vo.TopNoteReqVO;
@@ -24,6 +27,8 @@ import com.xiaohongshu.user.api.UserFeignApi;
 import com.xiaohongshu.user.model.dto.req.FindUserByIdReqDTO;
 import com.xiaohongshu.user.model.dto.rsp.FindUserByIdRspDTO;
 import com.xiaohongshu.common.Response;
+import com.xiaohongshu.common.constant.RedisKeyConstants;
+import com.xiaohongshu.note.enums.NoteUnlikeLuaResultEnum;
 import java.time.format.DateTimeFormatter;
 import com.xiaohongshu.note.service.NoteService;
 import com.xiaohongshu.note.service.NoteService.Note;
@@ -48,6 +53,9 @@ import org.springframework.web.server.ResponseStatusException;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.core.io.ClassPathResource;
+import org.springframework.data.redis.core.StringRedisTemplate;
+import org.springframework.data.redis.core.script.DefaultRedisScript;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.transaction.annotation.Transactional;
@@ -59,6 +67,7 @@ import org.springframework.transaction.support.TransactionSynchronizationManager
 public class NoteServiceImpl implements NoteService {
     private static final Logger log = LoggerFactory.getLogger(NoteServiceImpl.class);
     private static final long DEFAULT_DETAIL_TIMEOUT_MS = 3000;
+    private static final int MAX_NOTE_PAGE_SIZE = 100;
 
     private final NoteContentRpcService kv;
     private final NoteDOMapper notes;
@@ -68,6 +77,8 @@ public class NoteServiceImpl implements NoteService {
     private final UserFeignApi users;
     private final Executor noteDetailExecutor;
     private final long detailTimeoutNanos;
+    @Autowired(required = false)
+    private StringRedisTemplate redis;
     @Autowired(required = false)
     private NoteDetailCache detailCache;
     @Autowired(required = false)
@@ -205,9 +216,35 @@ public class NoteServiceImpl implements NoteService {
             if (hasContent) rollbackContent(contentUuid, exception);
             throw exception;
         }
+        sendNoteOperateEvent(ownerId, noteId, 1);
         return new PublishedNote(contentUuid, new PublishPayload(request.title(), request.content(),
                 request.images(), request.video(), request.imageDescriptions(), request.tags(),
                 request.categoryId(), request.type(), 2));
+    }
+
+    /** 查询用户自己的笔记摘要，使用多取一条的方式生成下一页游标。 */
+    @Override
+    public NoteCursorPage findMine(long ownerId, Long cursor, int size) {
+        if (ownerId <= 0) {
+            throw new IllegalArgumentException("ownerId must be positive");
+        }
+        if (cursor != null && cursor <= 0) {
+            throw new IllegalArgumentException("cursor must be positive");
+        }
+        if (size < 1 || size > MAX_NOTE_PAGE_SIZE) {
+            throw new IllegalArgumentException("size must be between 1 and " + MAX_NOTE_PAGE_SIZE);
+        }
+        List<NoteDO> rows = notes.selectMineByCursor(ownerId, cursor, size + 1);
+        boolean hasMore = rows.size() > size;
+        List<NoteDO> pageRows = hasMore ? rows.subList(0, size) : rows;
+        List<NoteSummaryView> items = pageRows.stream()
+                .map(note -> new NoteSummaryView(note.getId(), note.getTitle(), note.getImgUris(),
+                        note.getVideoUri(), note.getType(), note.getIsTop(), note.getVisible(),
+                        note.getStatus(), note.getCreateTime()))
+                .toList();
+        Long nextCursor = hasMore && !pageRows.isEmpty()
+                ? pageRows.get(pageRows.size() - 1).getId() : null;
+        return new NoteCursorPage(items, nextCursor, hasMore);
     }
 
     /** 更新笔记正文和元数据，并校验请求用户为笔记作者。 */
@@ -323,7 +360,54 @@ public class NoteServiceImpl implements NoteService {
             }
         }
         if (notes.deleteByPrimaryKey(noteId) != 1) throw notFound();
+        sendNoteOperateEventAfterCommit(ownerId, noteId, 0);
         sendCacheInvalidationBroadcastAfterCommit(noteId);
+    }
+
+    /** 校验笔记，并通过点赞 ZSet 原子检查和移除当前用户的点赞关系。 */
+    @Override
+    public void unlikeNote(long userId, long noteId) {
+        ensureLikeableNote(noteId);
+        Long result = enqueueLikeEvent(userId, noteId, NoteUnlikeEvent.Action.UNLIKE,
+                "lua/note_unlike_check_and_remove.lua");
+        NoteUnlikeLuaResultEnum state = NoteUnlikeLuaResultEnum.valueOf(result);
+        if (state == null) {
+            throw new IllegalStateException("取消点赞 Lua 脚本返回未知结果: " + result);
+        }
+        if (state == NoteUnlikeLuaResultEnum.NOTE_NOT_LIKED) {
+            throw new BizException(ResponseCodeEnum.NOTE_NOT_LIKED);
+        }
+    }
+
+    @Override
+    public void likeNote(long userId, long noteId) {
+        ensureLikeableNote(noteId);
+        enqueueLikeEvent(userId, noteId, NoteUnlikeEvent.Action.LIKE, "lua/note_like_check_and_add.lua");
+    }
+
+    private void ensureLikeableNote(long noteId) {
+        if (notes.selectByPrimaryKey(noteId) == null) {
+            throw new BizException(ResponseCodeEnum.NOTE_NOT_FOUND);
+        }
+        if (redis == null) throw new IllegalStateException("Redis 未配置，无法更新笔记点赞状态");
+    }
+
+    private Long enqueueLikeEvent(long userId, long noteId, NoteUnlikeEvent.Action action, String scriptPath) {
+        long occurredAt = System.currentTimeMillis();
+        String event;
+        try {
+            event = objectMapper.writeValueAsString(
+                    new NoteUnlikeEvent(UUID.randomUUID(), userId, noteId, action, occurredAt));
+        } catch (JsonProcessingException exception) {
+            throw new IllegalStateException("无法序列化笔记点赞事件", exception);
+        }
+        DefaultRedisScript<Long> script = new DefaultRedisScript<>();
+        script.setLocation(new ClassPathResource(scriptPath));
+        script.setResultType(Long.class);
+        return redis.execute(script,
+                List.of(RedisKeyConstants.buildUserNoteLikeZSetKey(userId),
+                        RedisKeyConstants.NOTE_LIKE_UNLIKE_OUTBOX_KEY),
+                Long.toString(noteId), event, Long.toString(occurredAt));
     }
 
     /** 删除指定笔记当前实例的本地详情缓存。 */
@@ -364,6 +448,42 @@ public class NoteServiceImpl implements NoteService {
             });
         } else {
             invalidate.run();
+        }
+    }
+
+    /** Send the daily alignment event after the note write succeeds. */
+    private void sendNoteOperateEvent(long creatorId, long noteId, int type) {
+        if (rocketMQTemplate == null) {
+            log.warn("RocketMQ 未启用，无法发送笔记发布/删除事件, noteId: {}", noteId);
+            return;
+        }
+        try {
+            String body = objectMapper.writeValueAsString(Map.of(
+                    "creatorId", creatorId, "noteId", noteId, "type", type));
+            rocketMQTemplate.syncSend(MQConstants.TOPIC_NOTE_OPERATE, body);
+        } catch (JsonProcessingException exception) {
+            throw new IllegalStateException("序列化笔记发布/删除事件失败", exception);
+        }
+    }
+
+    /** Send deletion events only after the metadata transaction commits. */
+    private void sendNoteOperateEventAfterCommit(long creatorId, long noteId, int type) {
+        Runnable send = () -> {
+            try {
+                sendNoteOperateEvent(creatorId, noteId, type);
+            } catch (RuntimeException exception) {
+                log.error("发送笔记发布/删除事件失败, noteId: {}", noteId, exception);
+            }
+        };
+        if (TransactionSynchronizationManager.isSynchronizationActive()) {
+            TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+                @Override
+                public void afterCommit() {
+                    send.run();
+                }
+            });
+        } else {
+            send.run();
         }
     }
 

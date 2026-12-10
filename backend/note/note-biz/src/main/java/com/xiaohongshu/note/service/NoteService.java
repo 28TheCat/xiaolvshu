@@ -2,6 +2,7 @@ package com.xiaohongshu.note.service;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.xiaohongshu.note.api.PublishNoteRequest;
+import com.xiaohongshu.note.api.NoteCursorPage;
 import com.xiaohongshu.note.model.vo.UpdateNoteReqVO;
 import com.xiaohongshu.note.model.vo.TopNoteReqVO;
 import com.xiaohongshu.note.model.vo.UpdateNoteVisibleOnlyMeReqVO;
@@ -30,23 +31,79 @@ public interface NoteService {
      */
     PublishedNote publish(long ownerId, PublishNoteRequest request);
 
-    /** 更新指定用户拥有的笔记及其发布元数据。 */
-    /** 在单个事务中更新笔记元数据、失效详情缓存并同步正文存储。 */
+    /**
+     * 按主键游标查询当前用户的非删除笔记。
+     *
+     * @param ownerId 笔记所有者用户 ID
+     * @param cursor  上一页最后一条笔记的主键游标（首次查询可为 {@code null}）
+     * @param size    单页最大返回条数
+     * @return 游标分页结果
+     */
+    NoteCursorPage findMine(long ownerId, Long cursor, int size);
+
+    /**
+     * 在单个事务中更新笔记元数据、失效详情缓存并同步正文存储。
+     *
+     * @param ownerId 笔记所有者用户 ID
+     * @param request 笔记更新请求参数
+     */
     void updateNote(long ownerId, UpdateNoteReqVO request);
 
-    /** 更新指定笔记的置顶状态，并使笔记详情缓存失效。 */
+    /**
+     * 更新指定笔记的置顶状态，并使笔记详情缓存失效。
+     *
+     * @param ownerId 笔记所有者用户 ID
+     * @param request 置顶状态变更请求参数
+     */
     void topNote(long ownerId, TopNoteReqVO request);
 
-    /** 将指定笔记设置为仅所有者可见，并使共享及各实例本地缓存失效。 */
+    /**
+     * 将指定笔记设置为仅所有者可见，并使共享及各实例本地缓存失效。
+     *
+     * @param ownerId 笔记所有者用户 ID
+     * @param request 可见性变更请求参数
+     */
     void visibleOnlyMe(long ownerId, UpdateNoteVisibleOnlyMeReqVO request);
 
-    /** 删除指定用户拥有的笔记及其正文。 */
+    /**
+     * 删除指定用户拥有的笔记及其正文。
+     *
+     * @param ownerId 笔记所有者用户 ID
+     * @param noteId  笔记 ID
+     */
     void deleteNote(long ownerId, long noteId);
 
-    /** 删除指定笔记的详情缓存。 */
+    /**
+     * 取消指定用户对指定笔记的点赞。
+     *
+     * @param userId 操作用户 ID
+     * @param noteId 笔记 ID
+     */
+    void unlikeNote(long userId, long noteId);
+
+    /**
+     * 为指定笔记添加当前用户的点赞。
+     *
+     * @param userId 操作用户 ID
+     * @param noteId 笔记 ID
+     */
+    void likeNote(long userId, long noteId);
+
+    /**
+     * 删除指定笔记的本地详情缓存。
+     *
+     * @param noteId 笔记 ID
+     */
     void deleteNoteLocalCache(long noteId);
 
-    /** 查询笔记详情，并从用户服务补充发布者资料。 */
+    /**
+     * 查询笔记详情，并从用户服务补充发布者资料。
+     *
+     * @param noteId        笔记 ID
+     * @param currentUserId 当前登录用户 ID（未登录时可为 {@code null}）
+     * @param authorization 请求携带的认证令牌
+     * @return 笔记详情响应视图
+     */
     FindNoteDetailRspVO findDetail(long noteId, Long currentUserId, String authorization);
 
     /**

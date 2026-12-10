@@ -15,7 +15,7 @@ import org.springframework.stereotype.Component;
 @Component
 @ConditionalOnProperty(prefix = "rocketmq.consumer", name = "enabled", havingValue = "true")
 @RocketMQMessageListener(
-        consumerGroup = "xiaohashu_delay_delete_note_cache_group",
+        consumerGroup = MQConstants.GROUP_DELAY_DELETE_NOTE_REDIS_CACHE,
         topic = MQConstants.TOPIC_DELAY_DELETE_NOTE_REDIS_CACHE,
         messageModel = MessageModel.BROADCASTING)
 public class DelayDeleteNoteRedisCacheConsumer implements RocketMQListener<String> {
