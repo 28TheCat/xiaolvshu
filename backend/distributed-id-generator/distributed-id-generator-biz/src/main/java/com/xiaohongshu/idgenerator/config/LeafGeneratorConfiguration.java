@@ -12,8 +12,20 @@ import org.springframework.context.annotation.Configuration;
 
 import javax.sql.DataSource;
 
+/**
+ * 美团 Leaf 分布式 ID 生成器配置类。
+ * <p>根据配置条件按需装配号段模式（Segment）和雪花算法（Snowflake）生成器 Bean。</p>
+ */
 @Configuration(proxyBeanMethods = false)
 public class LeafGeneratorConfiguration {
+    /**
+     * 注册号段模式 ID 生成器。
+     * <p>仅在 {@code leaf.segment.enable=true} 时启用，依赖数据库中的 {@code leaf_alloc} 表。</p>
+     *
+     * @param dataSource 数据源
+     * @return 号段模式 {@link IDGen} 实例
+     * @throws IllegalStateException 初始化失败时抛出
+     */
     @Bean("segmentIdGenerator")
     @ConditionalOnProperty(prefix = "leaf.segment", name = "enable", havingValue = "true")
     public IDGen segmentIdGenerator(DataSource dataSource) {
@@ -26,6 +38,14 @@ public class LeafGeneratorConfiguration {
         return generator;
     }
 
+    /**
+     * 注册雪花算法 ID 生成器。
+     * <p>仅在 {@code leaf.snowflake.enable=true} 时启用，依赖 ZooKeeper 注册 workerId。</p>
+     *
+     * @param zkAddress ZooKeeper 连接地址
+     * @param port      当前服务端口，用于区分同机多实例
+     * @return 雪花算法 {@link IDGen} 实例
+     */
     @Bean("snowflakeIdGenerator")
     @ConditionalOnProperty(prefix = "leaf.snowflake", name = "enable", havingValue = "true")
     public IDGen snowflakeIdGenerator(@Value("${leaf.snowflake.zk.address}") String zkAddress,

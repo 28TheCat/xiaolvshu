@@ -14,6 +14,18 @@
 
 MySQL 地址为 `127.0.0.1:13306`，Redis 地址为 `127.0.0.1:6379`。MinIO、Nacos 和 RocketMQ 的管理/连接地址见下方各服务说明。
 
+## XXL-JOB 3.4.2
+
+调度中心使用官方 `xuxueli/xxl-job-admin:3.4.2` 镜像，并复用本地 MySQL，在独立的 `xxl_job` 数据库中存储调度信息。首次启动会从官方 3.4.2 SQL 初始化数据库；数据库已存在时会保留现有数据。
+
+```powershell
+./dev.ps1 compose up -d xxl-job-admin
+./dev.ps1 compose ps mysql xxl-job-init xxl-job-admin
+./dev.ps1 compose logs --tail 100 xxl-job-admin
+```
+
+管理页面为 [http://127.0.0.1:18083](http://127.0.0.1:18083)，初始账号密码为 `admin` / `123456`。本地执行器的 Admin 地址为 `http://127.0.0.1:18083`，AccessToken 为 `default_token`。停止平台运行 `./dev.ps1 compose stop xxl-job-admin`；调度数据库保留在现有 MySQL 数据卷中。
+
 ## ZooKeeper 3.9.7
 
 根目录 Compose 提供 ZooKeeper 单机开发实例，客户端端口绑定 `127.0.0.1:2181`。快照和事务日志分别保存在 `xiaohongshu_zookeeper-data` 与 `xiaohongshu_zookeeper-datalog` 命名卷中。该实例未配置认证，仅适合本机开发。
@@ -144,6 +156,23 @@ $env:SEARCH_ELASTICSEARCH_URIS = 'http://127.0.0.1:9200'
 本机 Search 的 `dev` profile 默认启用 Canal，订阅 schema 由 `MYSQL_DATABASE` 决定，默认配置为 `xiaohongshu_auth.t_note`。如果 Search 在容器中运行，应将 Canal 地址改为容器网络中的 `canal:11111`。
 
 首次配置或启动 Canal 时运行 `./dev.ps1 compose up -d canal`；查看服务状态和日志运行 `./dev.ps1 compose ps canal` 与 `./dev.ps1 compose logs --tail 100 canal`。
+
+### Logstash JDBC 定时增量索引（可选）
+
+仓库还提供一条独立的 Logstash JDBC 示例管道，定时读取 `t_note` 和 `t_user`，写入 `note` 索引。它不会写入 Search 服务正在使用的 `xhs-search-documents`。JDBC 游标使用两张表更新时间的较大值，并保存在 Docker named volume `logstash-state` 中；重建容器不会丢失游标。相同游标时间的记录会被再次读取，ES 使用笔记 ID 作为文档 ID，因此重复写入是幂等的。
+
+用户索引有独立管道，读取 `t_user` 的用户资料和 `update_time`，写入 `user` 索引；其游标文件与笔记管道互相独立。SQL 使用索引映射中的 `xiaohashu_id` 字段名，并对非正常状态或已软删除用户执行 ES 删除。
+
+先在被忽略的 `docker/logstash/logstash.env` 中设置 `JDBC_URL`、`JDBC_USER` 和 `JDBC_PASSWORD`（连接地址应从容器访问 MySQL，例如 `host.docker.internal:13306`），然后启动可选 profile：
+
+```powershell
+./dev.ps1 compose --profile search-index up -d --build logstash-note-index
+./dev.ps1 compose --profile search-index logs -f logstash-note-index
+./dev.ps1 compose --profile search-index up -d logstash-user-index
+./dev.ps1 compose --profile search-index logs -f logstash-user-index
+```
+
+SQL 会将不可见、非已发布或作者已软删除的笔记从 `note` 索引删除。JDBC 轮询无法发现 `t_note` 的硬删除，也无法提供 Canal 的 binlog 事件语义；若要求覆盖硬删除或实时同步，请使用上面的 Canal 管道。该 Logstash 管道不会自动创建索引映射，使用前需按目标环境创建 `note` 索引。
 
 ## Kibana 和 Elasticsearch Head
 
@@ -405,6 +434,19 @@ mvn -pl auth -am test '-Dtest=RocketMqIntegrationTest' '-Dsurefire.failIfNoSpeci
 ```
 
 以上为本机开发配置，生产环境还需按业务配置 Topic、消费者组、可靠投递及访问控制。
+
+### 笔记点赞关系批量写库与计数
+
+启动新版笔记服务前，在笔记服务连接的 MySQL 数据库执行
+`backend/note/note-biz/src/main/resources/db/note-unlike-persistence.sql`，并创建 Topic：
+
+```powershell
+docker exec xiaohongshu-rocketmq-broker sh mqadmin updateTopic -n namesrv:9876 -b 127.0.0.1:10911 -t NoteUnlikeTopic
+```
+
+笔记服务使用 `ROCKETMQ_NOTE_CONSUMER_ENABLED=true` 启用 `LikeUnlikeNoteConsumer`。点赞与取消点赞请求先原子更新用户点赞 ZSet 和 Redis outbox；发布器按笔记 ID 有序发送到 `NoteUnlikeTopic`。笔记关系消费者通过原生 RocketMQ 有序批量回调，在单个事务内批量插入/删除点赞关系并刷新批次内的笔记计数。计数服务以独立消费者组并行订阅同一 Topic，通过 Redis Lua 更新计数。
+
+Outbox 依赖 Redis 持久化。计数服务的 Redis 点赞数需要从现存点赞关系回填后再作为全量计数使用；上线期间尚未完成回填的计数仅反映回填后的 MQ 事件。
 
 ## 认证与权限规则
 

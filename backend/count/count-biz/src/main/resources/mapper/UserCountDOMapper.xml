@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.xiaohongshu.count.mapper.UserCountDOMapper">
+    <insert id="insertOrUpdateFansTotalByUserId" parameterType="map">
+        INSERT INTO t_user_count (user_id, fans_total)
+        VALUES (#{userId}, #{count})
+        ON DUPLICATE KEY UPDATE fans_total = fans_total + (#{count})
+    </insert>
+    <insert id="insertOrUpdateFansSnapshotByUserId" parameterType="map">
+        INSERT INTO t_user_count (user_id, fans_total)
+        VALUES (#{userId}, GREATEST(#{count}, 0))
+        ON DUPLICATE KEY UPDATE fans_total = GREATEST(#{count}, 0)
+    </insert>
+    <insert id="insertOrUpdateFollowingTotalByUserId" parameterType="map">
+        INSERT INTO t_user_count (user_id, following_total)
+        VALUES (#{userId}, GREATEST(#{count}, 0))
+        ON DUPLICATE KEY UPDATE following_total = GREATEST(following_total + #{count}, 0)
+    </insert>
+    <insert id="insertMissingUsers">
+        INSERT IGNORE INTO t_user_count (user_id, fans_total, following_total)
+        VALUES
+        <foreach collection="userIds" item="userId" separator=",">
+            (#{userId}, 0, 0)
+        </foreach>
+    </insert>
+    <update id="applyFansDeltas">
+        UPDATE t_user_count
+        SET fans_total = GREATEST(COALESCE(fans_total, 0) + CASE user_id
+        <foreach collection="deltas" index="userId" item="delta">
+            WHEN #{userId} THEN #{delta}
+        </foreach>
+        ELSE 0 END, 0)
+        WHERE user_id IN
+        <foreach collection="deltas" index="userId" item="delta" open="(" separator="," close=")">
+            #{userId}
+        </foreach>
+    </update>
+    <update id="applyFollowingDeltas">
+        UPDATE t_user_count
+        SET following_total = GREATEST(COALESCE(following_total, 0) + CASE user_id
+        <foreach collection="deltas" index="userId" item="delta">
+            WHEN #{userId} THEN #{delta}
+        </foreach>
+        ELSE 0 END, 0)
+        WHERE user_id IN
+        <foreach collection="deltas" index="userId" item="delta" open="(" separator="," close=")">
+            #{userId}
+        </foreach>
+    </update>
+</mapper>

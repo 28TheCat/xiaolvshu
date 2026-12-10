@@ -1,0 +1,86 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.xiaohongshu.dataalign.domain.mapper.UserCountMapper">
+    <insert id="reconcileFollowingCounts">
+        INSERT INTO t_user_count (user_id, following_total)
+        SELECT relation_counts.user_id, relation_counts.following_total
+        FROM (
+            SELECT user_id, SUM(following_total) AS following_total
+            FROM (
+                SELECT user_id, COUNT(*) AS following_total
+                FROM t_following
+                WHERE MOD(user_id, #{shardTotal}) = #{shardIndex}
+                GROUP BY user_id
+                UNION ALL
+                SELECT user_id, 0 AS following_total
+                FROM t_user_count
+                WHERE MOD(user_id, #{shardTotal}) = #{shardIndex}
+            ) AS shard_following_counts
+            GROUP BY user_id
+        ) AS relation_counts
+        ON DUPLICATE KEY UPDATE following_total = VALUES(following_total)
+    </insert>
+
+    <sql id="relationTable"><choose>
+        <when test="fans">`t_data_align_fans_count_temp_${tableNameSuffix}`</when>
+        <otherwise>`t_data_align_following_count_temp_${tableNameSuffix}`</otherwise>
+    </choose></sql>
+
+    <sql id="relationCountColumn"><choose>
+        <when test="fans">fans_total</when>
+        <otherwise>following_total</otherwise>
+    </choose></sql>
+
+    <select id="listRelationCountTableSuffixes" resultType="string">
+        SELECT RIGHT(table_name, LENGTH(table_name) - LENGTH(
+            <choose><when test="fans">'t_data_align_fans_count_temp_'</when>
+            <otherwise>'t_data_align_following_count_temp_'</otherwise></choose>
+        )) AS suffix
+        FROM information_schema.tables
+        WHERE table_schema = DATABASE() AND table_type = 'BASE TABLE'
+          AND table_name REGEXP
+            <choose><when test="fans">'^t_data_align_fans_count_temp_[0-9]{8}_[0-9]{1,10}$'</when>
+            <otherwise>'^t_data_align_following_count_temp_[0-9]{8}_[0-9]{1,10}$'</otherwise></choose>
+        HAVING LEFT(suffix, 8) &lt;= #{throughDate}
+        <if test="fromDate != null">
+            AND LEFT(suffix, 8) &gt;= #{fromDate}
+        </if>
+        ORDER BY suffix
+    </select>
+
+    <select id="lockRelationCountTempBatch" resultType="com.xiaohongshu.dataalign.domain.data.UserFollowingCountDO">
+        SELECT id, user_id AS userId
+        FROM <include refid="relationTable"/>
+        ORDER BY id
+        LIMIT #{limit} FOR UPDATE
+    </select>
+
+    <select id="countRelationsForUsers" resultType="com.xiaohongshu.dataalign.domain.data.UserFollowingCountDO">
+        SELECT users.user_id AS userId, COUNT(f.user_id) AS total
+        FROM (
+            <foreach collection="userIds" item="userId" separator=" UNION ALL ">
+                SELECT #{userId} AS user_id
+            </foreach>
+        ) users
+        LEFT JOIN t_following f ON
+        <choose><when test="fans">f.following_user_id</when><otherwise>f.user_id</otherwise></choose>
+        = users.user_id
+        GROUP BY users.user_id
+    </select>
+
+    <insert id="upsertRelationCounts">
+        INSERT INTO t_user_count (user_id, <include refid="relationCountColumn"/>) VALUES
+        <foreach collection="counts" item="item" separator=",">
+            (#{item.userId}, #{item.total})
+        </foreach>
+        ON DUPLICATE KEY UPDATE <include refid="relationCountColumn"/> = VALUES(<include refid="relationCountColumn"/>)
+    </insert>
+
+    <delete id="deleteRelationCountTempBatch">
+        DELETE FROM <include refid="relationTable"/>
+        WHERE id IN
+        <foreach collection="ids" item="id" open="(" separator="," close=")">
+            #{id}
+        </foreach>
+    </delete>
+</mapper>

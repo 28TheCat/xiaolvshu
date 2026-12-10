@@ -1,7 +1,7 @@
 {
   "settings": {
     "number_of_shards": 1,
-    "number_of_replicas": 1
+    "number_of_replicas": 0
   },
   "mappings": {
     "properties": {
@@ -13,8 +13,8 @@
       },
       "avatar": { "type": "keyword" },
       "xiaohashu_id": { "type": "keyword" },
-      "note_total": { "type": "integer" },
-      "fans_total": { "type": "integer" }
+      "note_total": { "type": "long" },
+      "fans_total": { "type": "long" }
     }
   }
 }

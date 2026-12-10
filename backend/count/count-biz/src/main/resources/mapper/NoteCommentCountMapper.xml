@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.xiaohongshu.count.mapper.NoteCommentCountMapper">
+  <insert id="insertProcessedEvent">
+    INSERT IGNORE INTO t_note_comment_count_event (event_id, note_id)
+    VALUES (#{eventId,jdbcType=VARCHAR}, #{noteId,jdbcType=BIGINT})
+  </insert>
+  <update id="incrementCommentTotal">
+    UPDATE t_note
+    SET comment_total = comment_total + 1
+    WHERE id = #{noteId,jdbcType=BIGINT}
+  </update>
+</mapper>

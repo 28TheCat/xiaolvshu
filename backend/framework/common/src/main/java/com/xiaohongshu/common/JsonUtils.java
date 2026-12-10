@@ -1,5 +1,7 @@
 package com.xiaohongshu.common;
 
+import java.util.Map;
+
 /** Backward-compatible JSON utility facade. */
 public final class JsonUtils {
     private JsonUtils() {
@@ -19,5 +21,10 @@ public final class JsonUtils {
      */
     public static <T> T fromJson(String json, Class<T> valueType) {
         return com.xiaohongshu.common.util.JsonUtils.fromJsonString(json, valueType);
+    }
+
+    /** 将 JSON 对象字符串转换为 Map。 */
+    public static Map<String, Object> fromJsonToMap(String json) {
+        return com.xiaohongshu.common.util.JsonUtils.fromJsonStringToMap(json);
     }
 }

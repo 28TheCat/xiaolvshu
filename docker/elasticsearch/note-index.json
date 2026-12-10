@@ -10,14 +10,21 @@
         "analyzer": "ik_max_word",
         "search_analyzer": "ik_smart"
       },
+      "id": { "type": "long" },
       "topic": {
         "type": "text",
         "analyzer": "ik_max_word",
         "search_analyzer": "ik_smart"
       },
-      "like_total": { "type": "long" },
-      "collect_total": { "type": "long" },
-      "comment_total": { "type": "long" }
+      "type": { "type": "integer" },
+      "cover": { "type": "keyword" },
+      "create_time": { "type": "date", "format": "yyyy-MM-dd HH:mm:ss" },
+      "update_time": { "type": "date", "format": "yyyy-MM-dd HH:mm:ss" },
+      "creator_nickname": { "type": "keyword" },
+      "creator_avatar": { "type": "keyword" },
+      "like_total": { "type": "integer" },
+      "collect_total": { "type": "integer" },
+      "comment_total": { "type": "integer" }
     }
   }
 }

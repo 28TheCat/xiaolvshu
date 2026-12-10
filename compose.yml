@@ -36,6 +36,43 @@ services:
     volumes:
       - mysql-data:/var/lib/mysql
 
+  xxl-job-init:
+    image: mysql:8.0
+    container_name: xiaohongshu-xxl-job-init
+    restart: "no"
+    depends_on:
+      mysql:
+        condition: service_started
+    environment:
+      MYSQL_ROOT_PASSWORD: "${MYSQL_ROOT_PASSWORD:?run dev.ps1 compose}"
+    volumes:
+      - ./docker/xxl-job/tables_xxl_job.sql:/tmp/tables_xxl_job.sql:ro
+    entrypoint: ["/bin/sh", "-ec"]
+    command:
+      - |
+        until mysqladmin ping --host=mysql --user=root --password="$$MYSQL_ROOT_PASSWORD" --silent; do sleep 2; done
+        if ! mysql --host=mysql --user=root --password="$$MYSQL_ROOT_PASSWORD" --batch --skip-column-names --execute="SHOW DATABASES LIKE 'xxl_job'" | grep -q '^xxl_job$$'; then
+          mysql --host=mysql --user=root --password="$$MYSQL_ROOT_PASSWORD" < /tmp/tables_xxl_job.sql
+        fi
+
+  xxl-job-admin:
+    image: xuxueli/xxl-job-admin:3.4.2
+    container_name: xiaohongshu-xxl-job-admin
+    restart: unless-stopped
+    depends_on:
+      xxl-job-init:
+        condition: service_completed_successfully
+    environment:
+      PARAMS: >-
+        --spring.datasource.url=jdbc:mysql://mysql:3306/xxl_job?useUnicode=true&characterEncoding=UTF-8&autoReconnect=true&serverTimezone=Asia/Shanghai
+        --spring.datasource.username=root
+        --spring.datasource.password=${MYSQL_ROOT_PASSWORD:?run dev.ps1 compose}
+        --xxl.job.accessToken=default_token
+    ports:
+      - "127.0.0.1:18083:8080"
+    volumes:
+      - xxl-job-logs:/data/applogs
+
   canal-bootstrap:
     image: mysql:8.0
     container_name: xiaohongshu-canal-bootstrap
@@ -227,6 +264,50 @@ services:
     ports:
       - "127.0.0.1:9100:9100"
 
+  logstash-note-index:
+    build:
+      context: ./docker/logstash
+    image: xiaohongshu-logstash:9.1.4-jdbc
+    container_name: xiaohongshu-logstash-note-index
+    restart: unless-stopped
+    profiles: ["search-index"]
+    command: ["-f", "/usr/share/logstash/config/sync-es-note-index/jdbc.conf"]
+    env_file:
+      - ./docker/logstash/logstash.env
+    environment:
+      ES_HOSTS: http://elasticsearch:9200
+    depends_on:
+      mysql:
+        condition: service_started
+      elasticsearch:
+        condition: service_started
+    volumes:
+      - ./docker/logstash/config/sync-es-note-index:/usr/share/logstash/config/sync-es-note-index:ro
+      - ./docker/logstash/config/mysql:/usr/share/logstash/config/mysql:ro
+      - logstash-state:/usr/share/logstash/data
+
+  logstash-user-index:
+    build:
+      context: ./docker/logstash
+    image: xiaohongshu-logstash:9.1.4-jdbc
+    container_name: xiaohongshu-logstash-user-index
+    restart: unless-stopped
+    profiles: ["search-index"]
+    command: ["-f", "/usr/share/logstash/config/sync-es-user-index/jdbc.conf"]
+    env_file:
+      - ./docker/logstash/logstash.env
+    environment:
+      ES_HOSTS: http://elasticsearch:9200
+    depends_on:
+      mysql:
+        condition: service_started
+      elasticsearch:
+        condition: service_started
+    volumes:
+      - ./docker/logstash/config/sync-es-user-index:/usr/share/logstash/config/sync-es-user-index:ro
+      - ./docker/logstash/config/mysql:/usr/share/logstash/config/mysql:ro
+      - logstash-state:/usr/share/logstash/data
+
   postgres:
     image: postgres:17
     container_name: xiaohongshu-legacy-postgres
@@ -273,4 +354,6 @@ volumes:
   cassandra-data:
   zookeeper-data:
   zookeeper-datalog:
+  xxl-job-logs:
   canal-data:
+  logstash-state:

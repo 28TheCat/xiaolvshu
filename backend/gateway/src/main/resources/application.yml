@@ -47,7 +47,7 @@ spring:
               order: -1
               uri: ${USER_SERVER:lb://user}
               predicates:
-                - Path=/api/user/me,/api/user/profile,/api/user/profile/{xiaohongshuId},/api/user/update
+                - Path=/api/user/me,/api/user/profile,/api/user/profile/{xiaohongshuId},/api/user/update,/api/user/findByIds
               filters:
                 - StripPrefix=1
             - id: search
@@ -61,14 +61,21 @@ spring:
               order: -1
               uri: ${NOTE_SERVER:lb://note}
               predicates:
-                - Path=/api/notes,/api/notes/**,/api/note/detail
+                - Path=/api/notes,/api/notes/**,/api/note/**,/api/visible/onlyme
+              filters:
+                - StripPrefix=1
+            - id: kv
+              order: -1
+              uri: ${KV_SERVER:lb://kv}
+              predicates:
+                - Path=/api/kv,/api/kv/**
               filters:
                 - StripPrefix=1
             - id: comment
               order: -1
               uri: ${COMMENT_SERVER:lb://comment}
               predicates:
-                - Path=/api/comment/publish
+                - Path=/api/comment/publish,/api/comment/child/list
                 - Method=POST
               filters:
                 - StripPrefix=1
@@ -85,6 +92,22 @@ spring:
               uri: ${USER_RELATION_SERVER:lb://user-relation}
               predicates:
                 - Path=/api/relation/unfollow
+                - Method=POST
+              filters:
+                - StripPrefix=1
+            - id: user-relation-following-list
+              order: -1
+              uri: ${USER_RELATION_SERVER:lb://user-relation}
+              predicates:
+                - Path=/api/relation/following/list
+                - Method=POST
+              filters:
+                - StripPrefix=1
+            - id: user-relation-fans-list
+              order: -1
+              uri: ${USER_RELATION_SERVER:lb://user-relation}
+              predicates:
+                - Path=/api/relation/fans/list
                 - Method=POST
               filters:
                 - StripPrefix=1

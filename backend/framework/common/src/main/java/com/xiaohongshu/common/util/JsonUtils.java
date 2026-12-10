@@ -1,6 +1,7 @@
 package com.xiaohongshu.common.util;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.SerializationFeature;
@@ -15,6 +16,7 @@ import com.fasterxml.jackson.datatype.jsr310.ser.LocalTimeSerializer;
 import com.fasterxml.jackson.datatype.jsr310.ser.YearMonthSerializer;
 import com.xiaohongshu.jackson.constant.DateConstants;
 
+import java.util.Map;
 import java.util.TimeZone;
 
 /** JSON serialization helpers using the project's shared Jackson settings. */
@@ -37,6 +39,15 @@ public final class JsonUtils {
             return OBJECT_MAPPER.readValue(json, valueType);
         } catch (JsonProcessingException exception) {
             throw new IllegalArgumentException("Failed to deserialize JSON", exception);
+        }
+    }
+
+    /** Converts a JSON object string to a map with string keys and Jackson-decoded values. */
+    public static Map<String, Object> fromJsonStringToMap(String json) {
+        try {
+            return OBJECT_MAPPER.readValue(json, new TypeReference<>() {});
+        } catch (JsonProcessingException exception) {
+            throw new IllegalArgumentException("Failed to deserialize JSON object as map", exception);
         }
     }
 

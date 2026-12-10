@@ -25,6 +25,7 @@
         <module>user-relation</module>
         <module>gateway</module>
         <module>comment</module>
+        <module>count</module>
         <module>note</module>
         <module>search</module>
         <module>data-align</module>
@@ -196,6 +197,21 @@
             <dependency>
                 <groupId>com.xiaohongshu</groupId>
                 <artifactId>comment</artifactId>
+                <version>${revision}</version>
+            </dependency>
+            <dependency>
+                <groupId>com.xiaohongshu</groupId>
+                <artifactId>count</artifactId>
+                <version>${revision}</version>
+            </dependency>
+            <dependency>
+                <groupId>com.xiaohongshu</groupId>
+                <artifactId>count-api</artifactId>
+                <version>${revision}</version>
+            </dependency>
+            <dependency>
+                <groupId>com.xiaohongshu</groupId>
+                <artifactId>count-biz</artifactId>
                 <version>${revision}</version>
             </dependency>
             <dependency>

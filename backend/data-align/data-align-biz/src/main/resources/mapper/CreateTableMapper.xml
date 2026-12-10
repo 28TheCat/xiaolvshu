@@ -1,0 +1,117 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.xiaohongshu.dataalign.domain.mapper.CreateTableMapper">
+    <insert id="reconcileUserRelationCounts">
+        INSERT INTO t_user_count (user_id, fans_total, following_total)
+        SELECT relation_counts.user_id,
+               relation_counts.fans_total,
+               relation_counts.following_total
+        FROM (
+            SELECT user_id,
+                   SUM(fans_total) AS fans_total,
+                   SUM(following_total) AS following_total
+            FROM (
+                SELECT following_user_id AS user_id, COUNT(*) AS fans_total, 0 AS following_total
+                FROM t_following
+                WHERE MOD(following_user_id, #{shardTotal}) = #{shardIndex}
+                GROUP BY following_user_id
+                UNION ALL
+                SELECT user_id, 0 AS fans_total, COUNT(*) AS following_total
+                FROM t_following
+                WHERE MOD(user_id, #{shardTotal}) = #{shardIndex}
+                GROUP BY user_id
+                UNION ALL
+                SELECT user_id, 0 AS fans_total, 0 AS following_total
+                FROM t_user_count
+                WHERE MOD(user_id, #{shardTotal}) = #{shardIndex}
+            ) AS relation_totals
+            GROUP BY user_id
+        ) AS relation_counts
+        ON DUPLICATE KEY UPDATE
+            fans_total = VALUES(fans_total),
+            following_total = VALUES(following_total)
+    </insert>
+
+    <insert id="reconcileFollowingCounts">
+        INSERT INTO t_user_count (user_id, following_total)
+        SELECT relation_counts.user_id, relation_counts.following_total
+        FROM (
+            SELECT user_id, SUM(following_total) AS following_total
+            FROM (
+                SELECT user_id, COUNT(*) AS following_total
+                FROM t_following
+                WHERE MOD(user_id, #{shardTotal}) = #{shardIndex}
+                GROUP BY user_id
+                UNION ALL
+                SELECT user_id, 0 AS following_total
+                FROM t_user_count
+                WHERE MOD(user_id, #{shardTotal}) = #{shardIndex}
+            ) AS following_totals
+            GROUP BY user_id
+        ) AS relation_counts
+        ON DUPLICATE KEY UPDATE following_total = VALUES(following_total)
+    </insert>
+
+    <insert id="createDataAlignFollowingCountTempTable" parameterType="map">
+        CREATE TABLE IF NOT EXISTS `t_data_align_following_count_temp_${tableNameSuffix}` (
+            `id` bigint unsigned NOT NULL AUTO_INCREMENT COMMENT '主键ID',
+            `user_id` bigint unsigned NOT NULL COMMENT '用户ID',
+            PRIMARY KEY (`id`) USING BTREE,
+            UNIQUE KEY `uk_user_id` (`user_id`)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='数据对齐日增量表：关注数'
+    </insert>
+
+    <update id="createDataAlignFansCountTempTable">
+        CREATE TABLE IF NOT EXISTS `t_data_align_fans_count_temp_${tableNameSuffix}` (
+            `id` bigint unsigned NOT NULL AUTO_INCREMENT COMMENT '主键ID',
+            `user_id` bigint unsigned NOT NULL COMMENT '用户ID',
+            PRIMARY KEY (`id`) USING BTREE,
+            UNIQUE KEY `uk_user_id` (`user_id`)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='数据对齐日增量表：粉丝数'
+    </update>
+
+    <update id="createDataAlignNoteCollectCountTempTable">
+        CREATE TABLE IF NOT EXISTS `t_data_align_note_collect_count_temp_${tableNameSuffix}` (
+            `id` bigint unsigned NOT NULL AUTO_INCREMENT COMMENT '主键ID',
+            `note_id` bigint unsigned NOT NULL COMMENT '笔记ID',
+            PRIMARY KEY (`id`) USING BTREE,
+            UNIQUE KEY `uk_note_id` (`note_id`)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='数据对齐日增量表：笔记获得收藏数'
+    </update>
+
+    <update id="createDataAlignUserCollectCountTempTable">
+        CREATE TABLE IF NOT EXISTS `t_data_align_user_collect_count_temp_${tableNameSuffix}` (
+            `id` bigint unsigned NOT NULL AUTO_INCREMENT COMMENT '主键ID',
+            `user_id` bigint unsigned NOT NULL COMMENT '用户ID',
+            PRIMARY KEY (`id`) USING BTREE,
+            UNIQUE KEY `uk_user_id` (`user_id`)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='数据对齐日增量表：用户获得收藏数'
+    </update>
+
+    <update id="createDataAlignUserLikeCountTempTable">
+        CREATE TABLE IF NOT EXISTS `t_data_align_user_like_count_temp_${tableNameSuffix}` (
+            `id` bigint unsigned NOT NULL AUTO_INCREMENT COMMENT '主键ID',
+            `user_id` bigint unsigned NOT NULL COMMENT '用户ID',
+            PRIMARY KEY (`id`) USING BTREE,
+            UNIQUE KEY `uk_user_id` (`user_id`)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='数据对齐日增量表：用户获得点赞数'
+    </update>
+
+    <update id="createDataAlignNoteLikeCountTempTable">
+        CREATE TABLE IF NOT EXISTS `t_data_align_note_like_count_temp_${tableNameSuffix}` (
+            `id` bigint unsigned NOT NULL AUTO_INCREMENT COMMENT '主键ID',
+            `note_id` bigint unsigned NOT NULL COMMENT '笔记ID',
+            PRIMARY KEY (`id`) USING BTREE,
+            UNIQUE KEY `uk_note_id` (`note_id`)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='数据对齐日增量表：笔记获得点赞数'
+    </update>
+
+    <update id="createDataAlignNotePublishCountTempTable">
+        CREATE TABLE IF NOT EXISTS `t_data_align_note_publish_count_temp_${tableNameSuffix}` (
+            `id` bigint unsigned NOT NULL AUTO_INCREMENT COMMENT '主键ID',
+            `user_id` bigint unsigned NOT NULL COMMENT '用户ID',
+            PRIMARY KEY (`id`) USING BTREE,
+            UNIQUE KEY `uk_user_id` (`user_id`)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='数据对齐日增量表：用户发布笔记数'
+    </update>
+</mapper>
