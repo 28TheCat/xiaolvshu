@@ -21,25 +21,43 @@ public class FollowRelationRedisCacheWriter {
         this.redis = redis;
     }
 
-    public void addFollow(String followerId, String followedId, long eventTime) {
+    public boolean addFollow(String followerId, String followedId, long eventTime) {
         Long result = redis.execute(ADD_FOLLOW_SCRIPT,
                 List.of(RedisKeyConstants.buildFollowingListKey(followerId),
-                        RedisKeyConstants.buildFollowersListKey(followedId)),
+                        RedisKeyConstants.buildFollowersListKey(followedId),
+                        RedisKeyConstants.buildRelationEventKey(followerId, followedId)),
                 Long.toString(eventTime), followedId, followerId,
+                Long.toString(RedisKeyConstants.RELATION_CACHE_TTL_SECONDS),
                 Long.toString(RedisKeyConstants.RELATION_CACHE_TTL_SECONDS));
         if (result == null) {
             throw new IllegalStateException("关注关系 Redis 缓存写入脚本未返回结果");
         }
+        return result == 1;
     }
 
-    public void removeFollow(String followerId, String followedId) {
+    public boolean removeFollow(String followerId, String followedId, long eventTime) {
         Long result = redis.execute(REMOVE_FOLLOW_SCRIPT,
                 List.of(RedisKeyConstants.buildFollowingListKey(followerId),
-                        RedisKeyConstants.buildFollowersListKey(followedId)),
-                followedId, followerId);
+                        RedisKeyConstants.buildFollowersListKey(followedId),
+                        RedisKeyConstants.buildRelationEventKey(followerId, followedId)),
+                Long.toString(eventTime), followedId, followerId,
+                Long.toString(RedisKeyConstants.RELATION_CACHE_TTL_SECONDS));
         if (result == null) {
             throw new IllegalStateException("关注关系 Redis 缓存删除脚本未返回结果");
         }
+        return result == 1;
+    }
+
+    /** 偶数次关注状态切换已回到原状态，只推进事件版本以拒绝迟到消息。 */
+    public boolean advanceEventVersion(String followerId, String followedId, long eventTime, boolean followed) {
+        Long result = redis.execute(ADVANCE_EVENT_VERSION_SCRIPT,
+                List.of(RedisKeyConstants.buildRelationEventKey(followerId, followedId)),
+                Long.toString(eventTime), followed ? "F" : "U",
+                Long.toString(RedisKeyConstants.RELATION_CACHE_TTL_SECONDS));
+        if (result == null) {
+            throw new IllegalStateException("关注关系 Redis 事件版本推进脚本未返回结果");
+        }
+        return result == 1;
     }
 
     private static DefaultRedisScript<Long> createScript(String path) {
@@ -48,4 +66,7 @@ public class FollowRelationRedisCacheWriter {
         script.setResultType(Long.class);
         return script;
     }
+
+    private static final DefaultRedisScript<Long> ADVANCE_EVENT_VERSION_SCRIPT =
+            createScript("lua/follow_event_version_advance.lua");
 }

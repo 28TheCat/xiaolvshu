@@ -13,6 +13,26 @@
     where user_id = #{userId,jdbcType=BIGINT}
     order by create_time asc, id asc
   </select>
+  <select id="selectPageByUserId" resultMap="FollowingResultMap">
+    select id, user_id, following_user_id, create_time
+    from t_following
+    where user_id = #{userId,jdbcType=BIGINT}
+    order by create_time desc, id desc
+    limit #{offset,jdbcType=BIGINT}, #{pageSize,jdbcType=BIGINT}
+  </select>
+  <select id="countByUserId" resultType="long">
+    select count(*) from t_following where user_id = #{userId,jdbcType=BIGINT}
+  </select>
+  <select id="selectPageByFansUserId" resultMap="FollowingResultMap">
+    select id, user_id, follower_user_id as following_user_id, create_time
+    from t_follower
+    where user_id = #{userId,jdbcType=BIGINT}
+    order by create_time desc, id desc
+    limit #{offset,jdbcType=BIGINT}, #{pageSize,jdbcType=BIGINT}
+  </select>
+  <select id="countByFansUserId" resultType="long">
+    select count(*) from t_follower where user_id = #{userId,jdbcType=BIGINT}
+  </select>
   <insert id="insertFollow" parameterType="com.xiaohongshu.userrelation.domain.dataobject.FollowingDO"
           useGeneratedKeys="true" keyProperty="id" keyColumn="id">
     insert into t_following (user_id, following_user_id, create_time)
@@ -22,6 +42,32 @@
     insert into t_follower (user_id, follower_user_id, create_time)
     values (#{followingUserId,jdbcType=BIGINT}, #{userId,jdbcType=BIGINT}, #{createTime,jdbcType=TIMESTAMP})
   </insert>
+  <insert id="insertFollowBatch">
+    insert ignore into t_following (user_id, following_user_id, create_time)
+    values
+    <foreach collection="events" item="e" separator=",">
+      (#{e.userId,jdbcType=BIGINT}, #{e.followingUserId,jdbcType=BIGINT}, #{e.createTime,jdbcType=TIMESTAMP})
+    </foreach>
+  </insert>
+  <insert id="insertFollowerBatch">
+    insert ignore into t_follower (user_id, follower_user_id, create_time)
+    values
+    <foreach collection="events" item="e" separator=",">
+      (#{e.followingUserId,jdbcType=BIGINT}, #{e.userId,jdbcType=BIGINT}, #{e.createTime,jdbcType=TIMESTAMP})
+    </foreach>
+  </insert>
+  <delete id="deleteFollowBatch">
+    delete from t_following where
+    <foreach collection="events" item="e" separator=" or ">
+      (user_id = #{e.userId,jdbcType=BIGINT} and following_user_id = #{e.followingUserId,jdbcType=BIGINT})
+    </foreach>
+  </delete>
+  <delete id="deleteFollowerBatch">
+    delete from t_follower where
+    <foreach collection="events" item="e" separator=" or ">
+      (user_id = #{e.followingUserId,jdbcType=BIGINT} and follower_user_id = #{e.userId,jdbcType=BIGINT})
+    </foreach>
+  </delete>
   <delete id="deleteFollow">
     delete from t_following
     where user_id = #{userId,jdbcType=BIGINT}

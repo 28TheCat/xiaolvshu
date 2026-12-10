@@ -4,6 +4,7 @@ server:
 
 user-relation:
   mq:
+    # 消费组共享总速率，由 Redis 原子限流；默认所有实例合计每秒 5000 条。
     consume-rate-per-second: ${USER_RELATION_MQ_CONSUME_RATE:5000}
 
 spring:

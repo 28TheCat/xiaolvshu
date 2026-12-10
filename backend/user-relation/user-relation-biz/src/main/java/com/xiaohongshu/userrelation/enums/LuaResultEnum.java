@@ -5,7 +5,9 @@ public enum LuaResultEnum {
     FOLLOWING_LIST_NOT_EXISTS(-1L),
     FOLLOW_ADDED(0L),
     FOLLOWING_COUNT_LIMIT(-2L),
-    FOLLOW_ALREADY_EXISTS(-3L);
+    FOLLOW_ALREADY_EXISTS(-3L),
+    NOT_FOLLOWED(-4L),
+    FOLLOW_EVENT_STALE(-5L);
 
     private final Long resultCode;
 
