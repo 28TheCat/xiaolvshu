@@ -6,6 +6,7 @@ import com.xiaohongshu.comment.mapper.TCommentMapper;
 import com.xiaohongshu.comment.model.dataobject.TComment;
 import com.xiaohongshu.comment.model.dto.CommentDTO;
 import com.xiaohongshu.comment.constant.MQConstants;
+import com.xiaohongshu.comment.constant.RedisKeyConstants;
 import com.xiaohongshu.comment.retry.SendMqRetryHelper;
 import com.xiaohongshu.comment.service.CommentService;
 import com.xiaohongshu.comment.model.vo.FindChildCommentItemRspVO;
@@ -28,10 +29,12 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.function.Function;
 import java.util.stream.Collectors;
+import java.util.concurrent.ThreadLocalRandom;
 import java.util.UUID;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionSynchronization;
@@ -45,15 +48,18 @@ public class CommentServiceImpl implements CommentService {
     private final ObjectProvider<SendMqRetryHelper> sendMqRetryHelperProvider;
     private final KeyValueFeignApi keyValueFeignApi;
     private final UserFeignApi userFeignApi;
+    private final StringRedisTemplate redisTemplate;
 
     public CommentServiceImpl(TCommentMapper commentMapper,
                               ObjectProvider<SendMqRetryHelper> sendMqRetryHelperProvider,
                               KeyValueFeignApi keyValueFeignApi,
-                              UserFeignApi userFeignApi) {
+                              UserFeignApi userFeignApi,
+                              StringRedisTemplate redisTemplate) {
         this.commentMapper = commentMapper;
         this.sendMqRetryHelperProvider = sendMqRetryHelperProvider;
         this.keyValueFeignApi = keyValueFeignApi;
         this.userFeignApi = userFeignApi;
+        this.redisTemplate = redisTemplate;
     }
 
     @Override
@@ -94,6 +100,24 @@ public class CommentServiceImpl implements CommentService {
         commentMapper.insertSelective(comment);
         if (comment.getLevel() != null && comment.getLevel() == 1) {
             commentMapper.incrementChildCommentTotal(comment.getParentId());
+            Long parentCommentId = comment.getParentId();
+            Runnable incrementCachedChildCount = () -> {
+                String key = RedisKeyConstants.buildCountCommentKey(parentCommentId);
+                if (Boolean.TRUE.equals(redisTemplate.hasKey(key))) {
+                    redisTemplate.opsForHash().increment(key,
+                            RedisKeyConstants.FIELD_CHILD_COMMENT_TOTAL, 1L);
+                }
+            };
+            if (TransactionSynchronizationManager.isSynchronizationActive()) {
+                TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+                    @Override
+                    public void afterCommit() {
+                        incrementCachedChildCount.run();
+                    }
+                });
+            } else {
+                incrementCachedChildCount.run();
+            }
         }
 
         CommentDTO publishCommentMqDTO = CommentDTO.builder()
@@ -129,7 +153,7 @@ public class CommentServiceImpl implements CommentService {
         long pageSize = 6L;
         long pageNo = request.pageNo();
         Long parentId = request.parentCommentId();
-        Long total = commentMapper.selectChildCommentTotalById(parentId);
+        Long total = readChildCommentTotal(parentId);
         if (total == null || total <= 0) {
             return PageResponse.success(List.of(), pageNo, 0, pageSize);
         }
@@ -198,6 +222,28 @@ public class CommentServiceImpl implements CommentService {
                     comment.getLikeTotal(), replyUserName, replyUserId));
         }
         return PageResponse.success(items, pageNo, total, pageSize);
+    }
+
+    private long readChildCommentTotal(Long parentId) {
+        String key = RedisKeyConstants.buildCountCommentKey(parentId);
+        Object cached = redisTemplate.opsForHash().get(key, RedisKeyConstants.FIELD_CHILD_COMMENT_TOTAL);
+        if (cached != null) {
+            return Long.parseLong(cached.toString());
+        }
+
+        Long total = commentMapper.selectChildCommentTotalById(parentId);
+        if (total == null) {
+            return 0L;
+        }
+        Boolean initialized = redisTemplate.opsForHash().putIfAbsent(
+                key, RedisKeyConstants.FIELD_CHILD_COMMENT_TOTAL, Long.toString(total));
+        if (Boolean.TRUE.equals(initialized)) {
+            redisTemplate.expire(key, ThreadLocalRandom.current().nextLong(1, 5 * 60 * 60 + 1),
+                    java.util.concurrent.TimeUnit.SECONDS);
+        }
+        // Concurrently published replies may have created or incremented the Hash during the DB read.
+        Object current = redisTemplate.opsForHash().get(key, RedisKeyConstants.FIELD_CHILD_COMMENT_TOTAL);
+        return current == null ? total : Long.parseLong(current.toString());
     }
 
     private static String formatRelativeTime(LocalDateTime createTime) {
