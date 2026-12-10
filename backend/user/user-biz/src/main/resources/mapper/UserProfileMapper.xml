@@ -8,9 +8,39 @@
     </select>
 
     <select id="findSummaryById" resultType="com.xiaohongshu.user.api.UserSummary">
-        SELECT id, nickname, avatar
+        SELECT id, nickname, avatar, introduction
         FROM t_user
         WHERE status = 0 AND is_deleted = 0 AND id = #{id}
+    </select>
+
+    <select id="findPublicProfileById" resultType="com.xiaohongshu.user.model.dto.rsp.FindUserProfileRspDTO">
+        SELECT id AS userId, avatar, nickname, xiaohongshu_id AS xiaohashuId, sex,
+               CASE WHEN birthday IS NULL THEN NULL
+                    ELSE TIMESTAMPDIFF(YEAR, birthday, CURDATE()) END AS age,
+               introduction,
+               CAST(COALESCE(c.following_total, 0) AS CHAR) AS followingTotal,
+               CAST(COALESCE(c.fans_total, 0) AS CHAR) AS fansTotal,
+               '0' AS likeAndCollectTotal,
+               CAST(COALESCE(n.note_total, 0) AS CHAR) AS noteTotal,
+               '0' AS likeTotal, '0' AS collectTotal
+        FROM t_user
+        LEFT JOIN t_user_count c ON c.user_id = t_user.id
+        LEFT JOIN (
+            SELECT creator_id, COUNT(*) AS note_total
+            FROM t_note
+            WHERE `status` = 1
+            GROUP BY creator_id
+        ) n ON n.creator_id = t_user.id
+        WHERE status = 0 AND is_deleted = 0 AND id = #{id}
+    </select>
+
+    <select id="findSummariesByIds" resultType="com.xiaohongshu.user.api.UserSummary">
+        SELECT id, nickname, avatar, introduction
+        FROM t_user
+        WHERE status = 0 AND is_deleted = 0 AND id IN
+        <foreach collection="ids" item="id" open="(" separator="," close=")">
+            #{id}
+        </foreach>
     </select>
 
     <select id="findByUserId" resultType="com.xiaohongshu.user.api.UserProfile">

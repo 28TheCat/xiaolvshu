@@ -4,7 +4,9 @@ import com.xiaohongshu.user.api.UpdateUserProfile;
 import com.xiaohongshu.user.api.UserProfile;
 import com.xiaohongshu.user.api.UserSummary;
 import com.xiaohongshu.user.model.dto.rsp.FindUserByIdRspDTO;
+import com.xiaohongshu.user.model.dto.rsp.FindUserProfileRspDTO;
 import com.xiaohongshu.user.model.vo.UpdateUserInfoReqVO;
+import java.util.List;
 
 /** 用户资料业务服务。 */
 public interface UserProfileService {
@@ -15,6 +17,10 @@ public interface UserProfileService {
     UserSummary findSummary(long viewerId, long userId);
 
     FindUserByIdRspDTO findById(long viewerId, long userId);
+
+    FindUserProfileRspDTO findPublicProfile(long viewerId, long userId);
+
+    List<FindUserByIdRspDTO> findByIds(long viewerId, List<Long> userIds);
 
     UserProfile update(long userId, UpdateUserProfile profile);
 

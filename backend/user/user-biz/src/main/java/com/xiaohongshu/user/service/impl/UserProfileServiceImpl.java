@@ -17,6 +17,7 @@ import com.xiaohongshu.user.enums.ResponseCodeEnum;
 import com.xiaohongshu.user.mapper.UserProfileMapper;
 import com.xiaohongshu.user.model.vo.UpdateUserInfoReqVO;
 import com.xiaohongshu.user.model.dto.rsp.FindUserByIdRspDTO;
+import com.xiaohongshu.user.model.dto.rsp.FindUserProfileRspDTO;
 import com.xiaohongshu.user.rpc.OssRpcService;
 import com.xiaohongshu.user.service.UserProfileService;
 import org.slf4j.Logger;
@@ -24,10 +25,17 @@ import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.data.redis.core.StringRedisTemplate;
+import org.springframework.data.redis.core.RedisCallback;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
 import org.springframework.web.server.ResponseStatusException;
 import java.util.concurrent.TimeUnit;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
 
 @Service
 public class UserProfileServiceImpl implements UserProfileService {
@@ -36,6 +44,11 @@ public class UserProfileServiceImpl implements UserProfileService {
             .initialCapacity(10_000)
             .maximumSize(10_000)
             .expireAfterWrite(1, TimeUnit.HOURS)
+            .build();
+    private final Cache<String, UserProfile> localPublicProfileCache = Caffeine.newBuilder()
+            .initialCapacity(10_000)
+            .maximumSize(10_000)
+            .expireAfterWrite(5, TimeUnit.MINUTES)
             .build();
     private final UserProfileMapper profiles;
     private final OssRpcService images;
@@ -65,10 +78,42 @@ public class UserProfileServiceImpl implements UserProfileService {
     public UserProfile find(long viewerId, String userId) {
         ParamUtils.validateUserId(userId);
         current(viewerId);
+        UserProfile localCached = localPublicProfileCache.getIfPresent(userId);
+        if (localCached != null) {
+            return localCached;
+        }
+        String key = RedisKeyConstants.buildUserProfileKey(userId);
+        try {
+            String cached = redis.opsForValue().get(key);
+            if (cached != null) {
+                if (cached.isEmpty()) {
+                    throw new BizException(ResponseCodeEnum.USER_NOT_FOUND);
+                }
+                try {
+                    UserProfile result = objectMapper.readValue(cached, UserProfile.class);
+                    localPublicProfileCache.put(userId, result);
+                    return result;
+                } catch (JsonProcessingException ex) {
+                    LOG.warn("用户主页资料缓存格式无效，将回源查询，xiaohongshuId={}", userId, ex);
+                    redis.delete(key);
+                }
+            }
+        } catch (BizException ex) {
+            throw ex;
+        } catch (RuntimeException ex) {
+            LOG.warn("读取用户主页资料缓存失败，将回源查询，xiaohongshuId={}", userId, ex);
+        }
         UserProfile profile = profiles.findByUserId(userId);
         if (profile == null) {
+            cacheWriter.cacheMissingPublicProfile(userId);
             throw new BizException(ResponseCodeEnum.USER_NOT_FOUND);
         }
+        try {
+            cacheWriter.cachePublicProfile(userId, objectMapper.writeValueAsString(profile));
+        } catch (JsonProcessingException ex) {
+            LOG.warn("用户主页资料缓存序列化失败，xiaohongshuId={}", userId, ex);
+        }
+        localPublicProfileCache.put(userId, profile);
         return profile;
     }
 
@@ -121,7 +166,7 @@ public class UserProfileServiceImpl implements UserProfileService {
             cacheWriter.cacheNotFound(userId);
             throw new BizException(ResponseCodeEnum.USER_NOT_FOUND);
         }
-        FindUserByIdRspDTO result = new FindUserByIdRspDTO(summary.id(), summary.nickname(), summary.avatar());
+        FindUserByIdRspDTO result = new FindUserByIdRspDTO(summary.id(), summary.nickname(), summary.avatar(), summary.introduction());
         try {
             cacheWriter.cacheUserInfo(userId, objectMapper.writeValueAsString(result));
         } catch (JsonProcessingException ex) {
@@ -131,9 +176,125 @@ public class UserProfileServiceImpl implements UserProfileService {
         return result;
     }
 
+    @Override
+    public FindUserProfileRspDTO findPublicProfile(long viewerId, long userId) {
+        ParamUtils.require(userId > 0, "用户 ID 必须大于 0");
+        current(viewerId);
+        FindUserProfileRspDTO profile = profiles.findPublicProfileById(userId);
+        if (profile == null) {
+            throw new BizException(ResponseCodeEnum.USER_NOT_FOUND);
+        }
+        return profile;
+    }
+
+    @Override
+    public List<FindUserByIdRspDTO> findByIds(long viewerId, List<Long> userIds) {
+        ParamUtils.require(userIds != null && !userIds.isEmpty(), "用户 ID 列表不能为空");
+        ParamUtils.require(userIds.size() <= 100, "单次最多查询 100 个用户");
+        current(viewerId);
+
+        Set<Long> ids = new LinkedHashSet<>(userIds);
+        for (Long id : ids) {
+            ParamUtils.require(id != null && id > 0, "用户 ID 必须大于 0");
+        }
+
+        Map<Long, FindUserByIdRspDTO> found = new LinkedHashMap<>();
+        List<Long> redisCandidates = new ArrayList<>();
+        for (Long id : ids) {
+            FindUserByIdRspDTO localCached = localUserInfoCache.getIfPresent(id);
+            if (localCached != null) {
+                found.put(id, localCached);
+            } else {
+                redisCandidates.add(id);
+            }
+        }
+
+        List<String> cacheKeys = redisCandidates.stream()
+                .map(RedisKeyConstants::buildUserInfoKey)
+                .toList();
+        List<Object> cachedValues = List.of();
+        if (!cacheKeys.isEmpty()) {
+            try {
+                cachedValues = redis.executePipelined((RedisCallback<Object>) connection -> {
+                    for (String key : cacheKeys) {
+                        connection.get(redis.getStringSerializer().serialize(key));
+                    }
+                    return null;
+                });
+            } catch (RuntimeException ex) {
+                LOG.warn("批量读取用户信息缓存失败，将回源查询，count={}", cacheKeys.size(), ex);
+            }
+        }
+
+        List<Long> databaseMisses = new ArrayList<>();
+        Map<String, String> cacheBackfill = new LinkedHashMap<>();
+        for (int index = 0; index < redisCandidates.size(); index++) {
+            Long id = redisCandidates.get(index);
+            Object raw = index < cachedValues.size() ? cachedValues.get(index) : null;
+            String cached = raw instanceof byte[] bytes
+                    ? new String(bytes, java.nio.charset.StandardCharsets.UTF_8)
+                    : raw == null ? null : raw.toString();
+            if (cached == null) {
+                databaseMisses.add(id);
+                continue;
+            }
+            if (cached.isEmpty()) {
+                continue;
+            }
+            try {
+                FindUserByIdRspDTO result = objectMapper.readValue(cached, FindUserByIdRspDTO.class);
+                found.put(id, result);
+                localUserInfoCache.put(id, result);
+            } catch (JsonProcessingException ex) {
+                LOG.warn("用户信息缓存格式无效，将回源查询，userId={}", id, ex);
+                databaseMisses.add(id);
+                cacheBackfill.put(RedisKeyConstants.buildUserInfoKey(id), "");
+            }
+        }
+
+        if (!databaseMisses.isEmpty()) {
+            List<UserSummary> summaries = profiles.findSummariesByIds(databaseMisses);
+            Map<Long, UserSummary> summariesById = new LinkedHashMap<>();
+            if (summaries != null) {
+                for (UserSummary summary : summaries) {
+                    summariesById.put(summary.id(), summary);
+                }
+            }
+            for (Long id : databaseMisses) {
+                UserSummary summary = summariesById.get(id);
+                String key = RedisKeyConstants.buildUserInfoKey(id);
+                if (summary == null) {
+                    cacheBackfill.put(key, "");
+                    continue;
+                }
+                FindUserByIdRspDTO result = new FindUserByIdRspDTO(
+                        summary.id(), summary.nickname(), summary.avatar(), summary.introduction());
+                found.put(id, result);
+                localUserInfoCache.put(id, result);
+                try {
+                    cacheBackfill.put(key, objectMapper.writeValueAsString(result));
+                } catch (JsonProcessingException ex) {
+                    LOG.warn("用户信息缓存序列化失败，userId={}", id, ex);
+                }
+            }
+        }
+
+        cacheWriter.cacheUsers(cacheBackfill);
+
+        List<FindUserByIdRspDTO> ordered = new ArrayList<>();
+        for (Long id : ids) {
+            FindUserByIdRspDTO result = found.get(id);
+            if (result != null) {
+                ordered.add(result);
+            }
+        }
+        return ordered;
+    }
+
     @Transactional
     @Override
     public UserProfile update(long userId, UpdateUserProfile profile) {
+        String xiaohongshuId = current(userId).userId();
         Preconditions.checkArgument(profile != null, "个人资料参数不能为空");
         ParamUtils.require(profile.nickname() != null || profile.avatar() != null
                 || profile.backgroundImg() != null || profile.introduction() != null, "至少提供一项要修改的资料");
@@ -143,6 +304,7 @@ public class UserProfileServiceImpl implements UserProfileService {
         profiles.update(userId, profile, null, null);
         localUserInfoCache.invalidate(userId);
         redis.delete(RedisKeyConstants.buildUserInfoKey(userId));
+        invalidatePublicProfile(xiaohongshuId);
         return current(userId);
     }
 
@@ -155,7 +317,7 @@ public class UserProfileServiceImpl implements UserProfileService {
         UserProfileValidator.validateText(request.nickname(), request.introduction());
         validateImageSize(request.avatar(), "头像");
         validateImageSize(request.backgroundImg(), "背景图");
-        current(userId);
+        String xiaohongshuId = current(userId).userId();
 
         String avatar = uploadImage(request.avatar(), ResponseCodeEnum.UPLOAD_AVATAR_FAIL);
         String background = uploadImage(request.backgroundImg(), ResponseCodeEnum.UPLOAD_BACKGROUND_IMG_FAIL);
@@ -165,6 +327,15 @@ public class UserProfileServiceImpl implements UserProfileService {
         }
         localUserInfoCache.invalidate(userId);
         redis.delete(RedisKeyConstants.buildUserInfoKey(userId));
+        invalidatePublicProfile(xiaohongshuId);
+    }
+
+    private void invalidatePublicProfile(String xiaohongshuId) {
+        if (xiaohongshuId == null || xiaohongshuId.isBlank()) {
+            return;
+        }
+        localPublicProfileCache.invalidate(xiaohongshuId);
+        redis.delete(RedisKeyConstants.buildUserProfileKey(xiaohongshuId));
     }
 
     private String uploadImage(MultipartFile file, ResponseCodeEnum failureCode) {

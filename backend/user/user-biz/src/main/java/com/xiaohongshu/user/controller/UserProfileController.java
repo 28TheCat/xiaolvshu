@@ -7,7 +7,10 @@ import com.xiaohongshu.user.api.CurrentUser;
 import com.xiaohongshu.user.api.UpdateUserProfile;
 import com.xiaohongshu.user.api.UserProfile;
 import com.xiaohongshu.user.model.dto.req.FindUserByIdReqDTO;
+import com.xiaohongshu.user.model.dto.req.FindUsersByIdsReqDTO;
 import com.xiaohongshu.user.model.dto.rsp.FindUserByIdRspDTO;
+import com.xiaohongshu.user.model.dto.req.FindUserProfileReqDTO;
+import com.xiaohongshu.user.model.dto.rsp.FindUserProfileRspDTO;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Size;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -17,6 +20,7 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
+import java.util.List;
 
 @RestController
 @RequestMapping("/user")
@@ -46,6 +50,16 @@ public class UserProfileController {
     @PostMapping("/findById")
     public Response<FindUserByIdRspDTO> findById(@Valid @RequestBody FindUserByIdReqDTO findUserByIdReqDTO) {
         return Response.success(profiles.findById(StpUtil.getLoginIdAsLong(), findUserByIdReqDTO.getId()));
+    }
+
+    @PostMapping("/findByIds")
+    public Response<List<FindUserByIdRspDTO>> findByIds(@Valid @RequestBody FindUsersByIdsReqDTO request) {
+        return Response.success(profiles.findByIds(StpUtil.getLoginIdAsLong(), request.ids()));
+    }
+
+    @PostMapping("/profile")
+    public Response<FindUserProfileRspDTO> findProfile(@Valid @RequestBody FindUserProfileReqDTO request) {
+        return Response.success(profiles.findPublicProfile(StpUtil.getLoginIdAsLong(), request.userId()));
     }
 
     @PatchMapping("/profile")
