@@ -1,4 +1,5 @@
 import request from './request.js'
+export { backendApi } from './backend.js'
 
 // 用户相关API
 export const userApi = {
@@ -36,12 +37,12 @@ export const userApi = {
 
   // 关注用户
   followUser(userId) {
-    return request.post(`/users/${userId}/follow`)
+    return request.post('/relation/follow', { followUserId: Number(userId) })
   },
 
   // 取消关注用户
   unfollowUser(userId) {
-    return request.delete(`/users/${userId}/follow`)
+    return request.post('/relation/unfollow', { unfollowUserId: Number(userId) })
   },
 
   // 搜索用户
@@ -56,12 +57,16 @@ export const userApi = {
 
   // 获取关注列表
   getFollowing(userId, params = {}) {
-    return request.get(`/users/${userId}/following`, { params })
+    return request.post('/relation/following/list', {
+      userId: Number(userId), pageNo: Number(params.pageNo || params.page || 1)
+    })
   },
 
   // 获取粉丝列表
   getFollowers(userId, params = {}) {
-    return request.get(`/users/${userId}/followers`, { params })
+    return request.post('/relation/fans/list', {
+      userId: Number(userId), pageNo: Number(params.pageNo || params.page || 1)
+    })
   },
 
   // 获取关注状态
@@ -76,7 +81,10 @@ export const userApi = {
 
   // 修改密码
   changePassword(userId, data) {
-    return request.put(`/users/${userId}/password`, data)
+    return request.post('/user/password/update', {
+      oldPassword: data.oldPassword,
+      newPassword: data.newPassword
+    })
   },
 
   // 删除账号
@@ -94,7 +102,9 @@ export const postApi = {
 
   // 获取笔记详情
   getPostDetail(postId) {
-    return request.get(`/notes/${postId}`)
+    return /^\d+$/.test(String(postId))
+      ? request.post('/note/detail', { id: Number(postId) })
+      : request.get(`/notes/${encodeURIComponent(postId)}`)
   },
 
   // 搜索笔记
@@ -114,22 +124,26 @@ export const postApi = {
 
   // 更新笔记
   updatePost(postId, data) {
-    return request.patch(`/notes/${postId}`, { content: data.content })
+    return /^\d+$/.test(String(postId))
+      ? request.post('/note/update', { ...data, id: Number(postId) })
+      : request.patch(`/notes/${encodeURIComponent(postId)}`, { content: data.content })
   },
 
   // 删除笔记
   deletePost(postId) {
-    return request.delete(`/notes/${postId}`)
+    return /^\d+$/.test(String(postId))
+      ? request.post('/note/delete', { id: Number(postId) })
+      : request.delete(`/notes/${encodeURIComponent(postId)}`)
   },
 
   // 点赞笔记
   likePost(postId) {
-    return request.post('/likes', { target_type: 1, target_id: postId })
+    return request.post('/note/like', { id: Number(postId) })
   },
 
   // 取消点赞笔记
   unlikePost(postId) {
-    return request.delete('/likes', { data: { target_type: 1, target_id: postId } })
+    return request.post('/note/unlike', { id: Number(postId) })
   },
 
   // 收藏笔记
@@ -208,7 +222,12 @@ export const commentApi = {
 
   // 创建评论
   createComment(data) {
-    return request.post('/comments', data)
+    return request.post('/comment/publish', {
+      noteId: Number(data.noteId ?? data.postId),
+      content: data.content,
+      imageUrl: data.imageUrl || null,
+      replyCommentId: data.replyCommentId ? Number(data.replyCommentId) : null
+    })
   },
 
   // 删除评论
@@ -236,10 +255,10 @@ export const commentApi = {
 export const authApi = {
   // 用户登录
   login({ phone, password, code }) {
-    const payload = code
-      ? { phone, code, type: 1 }
-      : { phone, password, type: 2 }
-    return request.post('/login', payload, { skipSessionExpiry: true })
+    if (code) {
+      return Promise.resolve({ success: false, data: null, message: '当前后端仅支持手机号和密码登录' })
+    }
+    return request.post('/user/doLogin', { phone, password }, { skipSessionExpiry: true })
   },
 
   sendPhoneCode(phone) {
@@ -264,7 +283,7 @@ export const authApi = {
   // 获取当前用户信息
   getCurrentUser(token) {
     return request.get('/user/profile', {
-      headers: token ? { Authorization: `Bearer ${token}` } : undefined,
+      headers: token ? { Authorization: token } : undefined,
       skipSessionExpiry: true
     }).then(response => {
       if (response?.success && response.data) {
@@ -276,7 +295,7 @@ export const authApi = {
 
   isLogin(token) {
     return request.get('/user/isLogin', {
-      headers: token ? { Authorization: `Bearer ${token}` } : undefined,
+      headers: token ? { Authorization: token } : undefined,
       skipSessionExpiry: true
     })
   },
@@ -303,7 +322,7 @@ export const authApi = {
 
   // 发送找回密码验证码
   sendResetCode(data) {
-    return request.post('/auth/send-reset-code', data)
+    return request.post('/verification/code/send', { phone: data.phone })
   },
 
   // 验证找回密码验证码
@@ -313,7 +332,7 @@ export const authApi = {
 
   // 重置密码
   resetPassword(data) {
-    return request.post('/auth/reset-password', data)
+    return request.post('/user/password/reset', data)
   }
 }
 

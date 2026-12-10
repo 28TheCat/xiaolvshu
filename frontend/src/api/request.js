@@ -22,13 +22,13 @@ request.interceptors.request.use(
       // admin相关请求或在admin页面时使用admin token
       const adminToken = localStorage.getItem('admin_token')
       if (adminToken) {
-        config.headers.Authorization = `Bearer ${adminToken}`
+        config.headers.Authorization = adminToken
       }
     } else {
       // 普通用户请求使用普通token
       const token = localStorage.getItem('token')
       if (token) {
-        config.headers.Authorization = `Bearer ${token}`
+        config.headers.Authorization = token
       }
     }
 
