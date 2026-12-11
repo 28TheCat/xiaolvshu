@@ -14,9 +14,7 @@ import org.springframework.stereotype.Component;
 
 import java.util.Map;
 import java.util.LinkedHashMap;
-import java.util.List;
 import java.math.BigDecimal;
-import org.springframework.transaction.annotation.Transactional;
 
 /** Consumes following events and applies their count delta to t_user_count. */
 @Component
@@ -42,7 +40,6 @@ public class CountFollowing2DBConsumer implements RocketMQListener<String> {
     }
 
     @Override
-    @Transactional(rollbackFor = Exception.class)
     public void onMessage(String body) {
         consumeRateLimiter.acquire();
 
@@ -59,7 +56,6 @@ public class CountFollowing2DBConsumer implements RocketMQListener<String> {
         }
         if (parsedDeltas.isEmpty()) return;
 
-        userCountDOMapper.insertMissingUsers(List.copyOf(parsedDeltas.keySet()));
         int affectedRows = userCountDOMapper.applyFollowingDeltas(parsedDeltas);
         log.info("关注数批量变更入库完成，userCount: {}, affectedRows: {}",
                 parsedDeltas.size(), affectedRows);

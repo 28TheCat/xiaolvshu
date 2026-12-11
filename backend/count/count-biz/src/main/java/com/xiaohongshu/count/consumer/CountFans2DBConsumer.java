@@ -14,9 +14,7 @@ import org.springframework.stereotype.Component;
 
 import java.util.Map;
 import java.util.LinkedHashMap;
-import java.util.List;
 import java.math.BigDecimal;
-import org.springframework.transaction.annotation.Transactional;
 
 /** Consumes aggregated fan-count deltas and upserts them into t_user_count. */
 @Component
@@ -42,7 +40,6 @@ public class CountFans2DBConsumer implements RocketMQListener<String> {
     }
 
     @Override
-    @Transactional(rollbackFor = Exception.class)
     public void onMessage(String body) {
         // Get a permit before parsing or writing the message.
         consumeRateLimiter.acquire();
@@ -61,7 +58,6 @@ public class CountFans2DBConsumer implements RocketMQListener<String> {
         }
         if (deltas.isEmpty()) return;
 
-        userCountDOMapper.insertMissingUsers(List.copyOf(deltas.keySet()));
         int affectedRows = userCountDOMapper.applyFansDeltas(deltas);
         log.info("粉丝数聚合变更批量入库完成，userCount: {}, affectedRows: {}",
                 deltas.size(), affectedRows);

@@ -1,28 +1,34 @@
 package com.xiaohongshu.count.service;
 
 import com.xiaohongshu.count.mapper.NoteCommentCountMapper;
+import com.xiaohongshu.count.constant.RedisKeyConstants;
+import java.util.concurrent.ThreadLocalRandom;
+import java.util.concurrent.TimeUnit;
+import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
 
-/** 幂等消费评论事件，并事务性递增 t_note 上的评论总数。 */
+/** 从 t_comment 读取一级评论总数，并刷新评论服务共用的 Redis 缓存。 */
 @Service
 public class NoteCommentCountService {
 
     private final NoteCommentCountMapper mapper;
+    private final StringRedisTemplate redis;
 
-    public NoteCommentCountService(NoteCommentCountMapper mapper) {
+    public NoteCommentCountService(NoteCommentCountMapper mapper, StringRedisTemplate redis) {
         this.mapper = mapper;
+        this.redis = redis;
     }
 
-    @Transactional(rollbackFor = Exception.class)
     public void applyComment(String commentId, long noteId) {
         if (commentId == null || commentId.isBlank() || noteId <= 0) {
             throw new IllegalArgumentException("评论计数事件字段无效");
         }
-        if (mapper.insertProcessedEvent(commentId, noteId) == 1) {
-            if (mapper.incrementCommentTotal(noteId) != 1) {
-                throw new IllegalStateException("评论计数对应的笔记不存在: " + noteId);
-            }
+        Long total = mapper.selectTopLevelCommentTotal(noteId);
+        if (total == null) {
+            throw new IllegalStateException("读取笔记评论总数失败, noteId: " + noteId);
         }
+        String key = RedisKeyConstants.buildNoteCommentTotalKey(noteId);
+        redis.opsForHash().put(key, RedisKeyConstants.FIELD_COMMENT_TOTAL, total.toString());
+        redis.expire(key, ThreadLocalRandom.current().nextLong(60 * 60, 5 * 60 * 60 + 1), TimeUnit.SECONDS);
     }
 }
