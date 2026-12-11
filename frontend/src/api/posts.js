@@ -103,12 +103,16 @@ export async function getPostList(params = {}) {
 
         if (response && (response.success === true || response.code === 200) && response.data && (response.data.items || response.data.collections)) {
           const items = response.data.items || response.data.collections
+          const pagination = response.data.pagination || {
+            page: response.data.page,
+            pages: response.data.pages,
+            total: response.data.total,
+            limit: response.data.limit
+          }
           return {
             posts: items.map(post => ({ ...transformPostData(post), collected: true })),
-            pagination: response.data.pagination,
-            hasMore: response.data.pagination
-              ? response.data.pagination.page < response.data.pagination.pages
-              : response.data.page < response.data.pages
+            pagination,
+            hasMore: pagination.page < pagination.pages
           }
         }
       } else if (type === 'likes') {
@@ -121,12 +125,16 @@ export async function getPostList(params = {}) {
 
         if (response && (response.success === true || response.code === 200) && response.data && (response.data.items || response.data.posts)) {
           const items = response.data.items || response.data.posts
+          const pagination = response.data.pagination || {
+            page: response.data.page,
+            pages: response.data.pages,
+            total: response.data.total,
+            limit: response.data.limit
+          }
           return {
             posts: items.map(post => ({ ...transformPostData(post), liked: true })),
-            pagination: response.data.pagination,
-            hasMore: response.data.pagination
-              ? response.data.pagination.page < response.data.pagination.pages
-              : response.data.page < response.data.pages
+            pagination,
+            hasMore: pagination.page < pagination.pages
           }
         }
       } else if (type === 'posts') {
