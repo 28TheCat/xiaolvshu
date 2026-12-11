@@ -1,17 +1,12 @@
 <script setup>
 import router from '@/router'
-import TabContainer from '@/components/TabContainer.vue'
-import { onMounted, watch, ref, computed } from 'vue'
+import { nextTick, onMounted, onUnmounted, watch, ref } from 'vue'
 import { useRoute } from 'vue-router'
-import { useScroll } from '@vueuse/core'
 import { useChannelStore } from '@/stores/channel'
 import { useNavigationStore } from '@/stores/navigation'
 
 // 获取当前路由
 const route = useRoute()
-
-// 获取滚动信息
-const { y: scrollY } = useScroll(window)
 
 // 使用频道 store 和导航 store
 const channelStore = useChannelStore()
@@ -26,18 +21,16 @@ const pendingChannelId = ref(null) // 等待切换的频道ID
 const currentRequestChannelId = ref(null) // 当前正在请求的频道ID
 const animationTimer = ref(null) // 动画计时器
 
-const savedScrollY = ref(0)
+const channelBar = ref(null)
 
-const shouldShowFixedTab = computed(() => {
-  if (scrollY.value >= 100) {
-    savedScrollY.value = scrollY.value
-    return true
-  }
-  if (savedScrollY.value >= 100 && scrollY.value === 0) {
-    return true
-  }
-  return scrollY.value >= 100
-})
+watch([() => channelStore.activeChannelId, () => channelStore.channels], async () => {
+    await nextTick()
+    channelBar.value?.querySelector('[aria-pressed="true"]')?.scrollIntoView({
+        block: 'nearest',
+        inline: 'nearest',
+        behavior: 'instant'
+    })
+}, { flush: 'post' })
 
 // 监听路由变化，更新活跃频道
 watch(() => route.path, (newPath) => {
@@ -125,7 +118,6 @@ onMounted(() => {
 })
 
 // 组件卸载时清理计时器
-import { onUnmounted } from 'vue'
 onUnmounted(() => {
     if (animationTimer.value) {
         clearTimeout(animationTimer.value)
@@ -134,52 +126,62 @@ onUnmounted(() => {
 </script>
 
 <template>
-
-    <div class="channel-container">
-        <TabContainer :tabs="channelStore.channels" :activeTab="channelStore.activeChannelId" :enableDrag="true"
-            @tab-change="handleTabChange" />
-    </div>
-
-
-    <div class="fixed-channel-container" :class="{ hidden: !shouldShowFixedTab }">
-        <TabContainer :tabs="channelStore.channels" :activeTab="channelStore.activeChannelId" :enableDrag="true"
-            @tab-change="handleTabChange" />
-    </div>
+    <nav ref="channelBar" class="channel-container" aria-label="发现频道">
+        <button v-for="item in channelStore.channels" :key="item.id" type="button"
+            class="channel-button" :aria-pressed="channelStore.activeChannelId === item.id"
+            @click="handleTabChange(item)">
+            {{ item.label }}
+        </button>
+    </nav>
 </template>
 
 <style scoped>
-* {
-    transition: border-color 0.2s ease, background-color 0.2s ease;
-}
-
-/* 普通的频道容器 */
 .channel-container {
-    width: 100%;
-    background: var(--bg-color-primary);
-}
-
-/* 固定的频道容器 - 吸顶效果 */
-.fixed-channel-container {
-    position: fixed;
+    position: sticky;
     top: 72px;
-    left: 50%;
-    transform: translateX(-50%);
-    width: 100%;
-    max-width: 1200px;
-    padding: 0 10px;
-    background: var(--bg-color-primary);
     z-index: 50;
-    transition: background-color 0.2s ease;
+    display: flex;
+    align-items: center;
+    gap: 2px;
+    padding: 18px var(--community-gutter);
+    overflow-x: auto;
+    scroll-padding-inline: var(--community-gutter);
+    scrollbar-width: thin;
+    scrollbar-color: var(--bg-color-tertiary) transparent;
+    background: var(--bg-color-primary);
 }
 
-.hidden {
-    display: none;
+.channel-button {
+    flex: 0 0 auto;
+    padding: 10px 16px;
+    border: 0;
+    border-radius: 999px;
+    background: transparent;
+    color: var(--text-color-secondary);
+    font-size: 16px;
+    line-height: 20px;
+    cursor: pointer;
 }
 
-@media (min-width: 961px) {
-    .fixed-channel-container {
-        left: calc(50% + 114px);
-        width: calc(100% - 228px);
+.channel-button:hover {
+    background: var(--bg-color-secondary);
+    color: var(--text-color-primary);
+}
+
+.channel-button[aria-pressed='true'] {
+    color: var(--text-color-primary);
+    background: var(--bg-color-secondary);
+    font-weight: 700;
+}
+
+.channel-button:focus-visible {
+    outline: 2px solid var(--primary-color);
+    outline-offset: -2px;
+}
+
+@media (max-width: 960px) {
+    .channel-container {
+        scrollbar-width: none;
     }
 }
 </style>

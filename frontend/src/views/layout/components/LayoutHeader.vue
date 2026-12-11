@@ -1,7 +1,9 @@
 <script setup>
-import { ref, computed, onMounted, onUnmounted, watch, nextTick } from 'vue'
+import { computed, ref, onMounted, onUnmounted, watch, nextTick } from 'vue'
 import { useRoute } from 'vue-router'
+import { useMediaQuery } from '@vueuse/core'
 import SvgIcon from '@/components/SvgIcon.vue'
+import wordmark from '@/assets/imgs/xiaohongshu-wordmark.png'
 import DropdownMenu from '@/components/menu/DropdownMenu.vue'
 import CommonMenu from '@/components/menu/CommonMenu.vue'
 import SearchDropdown from './SearchDropdown.vue'
@@ -11,37 +13,25 @@ import router from '@/router'
 const route = useRoute()
 const searchHistoryStore = useSearchHistoryStore()
 
-// 静态资源URL
-const logoUrl = new URL('@/assets/imgs/xiaohongshu-wordmark.png', import.meta.url).href
+const isCompact = useMediaQuery('(max-width: 695px)')
+const showSidebar = useMediaQuery('(min-width: 961px)')
+const isSearchPage = computed(() => route.path.startsWith('/search_result'))
+const mobileSearchOpen = ref(false)
+const showSearch = computed(() => !isCompact.value || mobileSearchOpen.value || isSearchPage.value)
 
-const isLargeScreen = ref(window.innerWidth > 695)
-const showSidebar = ref(window.innerWidth > 960)
-
-const showSearch = ref(false)
 const searchText = ref('')
 const showSearchDropdown = ref(false)
 const isSearchEditMode = ref(false)
 const searchDropdownRef = ref(null)
+const searchInput = ref(null)
+const searchTrigger = ref(null)
 
-watch(() => route.path, (newPath, oldPath) => {
-    const isInSearchPage = newPath.startsWith('/search_result')
-    const wasInSearchPage = oldPath?.startsWith('/search_result')
-
-    if (isInSearchPage && !wasInSearchPage) {
-        const keyword = route.query.keyword
-        if (keyword) {
-            searchText.value = keyword
-        }
-    } else if (!isInSearchPage && wasInSearchPage) {
-        searchText.value = ''
+watch([isSearchPage, () => route.query.keyword], ([searchPage, keyword]) => {
+    searchText.value = searchPage && typeof keyword === 'string' ? keyword : ''
+    if (searchPage) {
+        mobileSearchOpen.value = false
     }
 }, { immediate: true })
-
-watch(() => route.query.keyword, (newKeyword) => {
-    if (route.path.startsWith('/search_result')) {
-        searchText.value = newKeyword || ''
-    }
-})
 
 function handleSearchFocus() {
     showSearchDropdown.value = true
@@ -53,43 +43,29 @@ function handleSearchBlur() {
     }
 
     setTimeout(() => {
-        if (!isSearchEditMode.value) {
+        if (!isSearchEditMode.value && document.activeElement !== searchInput.value) {
             showSearchDropdown.value = false
         }
     }, 200)
 }
 
-function handleResize() {
-    isLargeScreen.value = window.innerWidth > 695
-    showSidebar.value = window.innerWidth > 960
+function openMobileSearch() {
+    mobileSearchOpen.value = true
+    nextTick(() => searchInput.value?.focus())
 }
 
-// 搜索结果页在移动端也常驻搜索框，不收起成图标
-const isSearchResultPage = computed(() => route.path.startsWith('/search_result'))
-
-const displaySearch = computed(() => {
-    return isLargeScreen.value || showSearch.value || isSearchResultPage.value
-})
-
-function openSearch() {
-    showSearch.value = true
-}
-function closeSearch() {
-    showSearch.value = false
-    showSearchDropdown.value = false
+function closeMobileSearch() {
+    mobileSearchOpen.value = false
     searchText.value = ''
+    showSearchDropdown.value = false
+    isSearchEditMode.value = false
+    nextTick(() => searchTrigger.value?.focus())
 }
+
 function clearInput() {
     searchText.value = ''
-    // 点击清除图标时也显示下拉菜单
     showSearchDropdown.value = true
-    // 聚焦到输入框
-    nextTick(() => {
-        const input = document.querySelector('.search-bar input')
-        if (input) {
-            input.focus()
-        }
-    })
+    searchInput.value?.focus()
 }
 
 // 搜索功能
@@ -114,11 +90,7 @@ function handleSearch(keyword = null) {
     // 隐藏下拉菜单
     showSearchDropdown.value = false
 
-    // 小屏搜索完收起输入态；搜索结果页保持展开并回填刚搜的关键词
-    if (!isLargeScreen.value) {
-        showSearch.value = false
-        showSearchDropdown.value = false
-    }
+    searchInput.value?.blur()
 }
 
 // 处理搜索下拉菜单的搜索事件
@@ -133,12 +105,7 @@ function handleEditModeChange(isEditMode) {
 
 // 处理聚焦搜索框事件
 function handleFocusSearch() {
-    nextTick(() => {
-        const input = document.querySelector('.search-bar input')
-        if (input) {
-            input.focus()
-        }
-    })
+    nextTick(() => searchInput.value?.focus())
 }
 
 // 处理搜索框键盘操作
@@ -160,7 +127,11 @@ function handleKeyDown(event) {
     }
 
     if (event.key === 'Escape') {
-        showSearchDropdown.value = false
+        if (isCompact.value && mobileSearchOpen.value && !isSearchPage.value) {
+            closeMobileSearch()
+        } else {
+            showSearchDropdown.value = false
+        }
     }
 }
 
@@ -180,286 +151,191 @@ function handleClickOutside(event) {
 
 // 生命周期钩子
 onMounted(() => {
-    window.addEventListener('resize', handleResize)
     document.addEventListener('click', handleClickOutside)
 })
 onUnmounted(() => {
-    window.removeEventListener('resize', handleResize)
     document.removeEventListener('click', handleClickOutside)
 })
 </script>
 
 <template>
-    <header>
+    <header class="layout-header">
         <div class="header-container">
-            <template v-if="displaySearch">
-                <div v-if="isLargeScreen" class="logo" @click="router.push('/')">
-                    <img :src="logoUrl" alt="小红书" />
-                </div>
-                <div class="search-row" :class="{ 'large-screen': isLargeScreen, 'small-screen': !isLargeScreen }">
-                    <div class="search-bar-container">
-                        <div class="search-bar">
-                            <input v-model="searchText" type="text" placeholder="搜索小红书" @keydown="handleKeyDown"
-                                @focus="handleSearchFocus" @blur="handleSearchBlur" />
-                            <div class="input-controls">
-                                <div class="clear-btn" @click="clearInput"
-                                    :style="{ visibility: searchText ? 'visible' : 'hidden' }">
-                                    <SvgIcon name="close" class="btn-icon" height="20" width="20" />
-                                </div>
-                                <div class="search-btn" @click="handleSearch">
-                                    <SvgIcon name="search" class="btn-icon" height="20" width="20" />
-                                </div>
-                            </div>
-                        </div>
-                        <SearchDropdown ref="searchDropdownRef" :visible="showSearchDropdown" :searchText="searchText"
-                            @search="handleDropdownSearch" @edit-mode-change="handleEditModeChange"
-                            @focus-search="handleFocusSearch" @close="showSearchDropdown = false" />
-                    </div>
-                    <div v-if="!isLargeScreen && !isSearchResultPage" class="cancel-btn" @click="closeSearch">取消</div>
-                </div>
-                <div v-if="isLargeScreen && !showSidebar" class="header-right">
-                    <DropdownMenu direction="down" menuClass="header-dropdown">
-                        <template #trigger>
-                            <div class="circle-btn">
-                                <SvgIcon name="menu" class="btn-icon" height="20" width="20" />
-                            </div>
-                        </template>
-                        <template #menu>
-                            <CommonMenu />
-                        </template>
-                    </DropdownMenu>
-                </div>
+            <RouterLink v-if="!isCompact || !showSearch" to="/" class="brand" aria-label="小红书首页">
+                <img :src="wordmark" alt="小红书" width="68" height="32" />
+            </RouterLink>
 
-            </template>
+            <div v-if="showSearch" class="search-bar-container" role="search">
+                <div class="search-bar">
+                    <input ref="searchInput" v-model="searchText" type="search"
+                        aria-label="搜索笔记或用户" placeholder="搜索小红书"
+                        @keydown="handleKeyDown" @focus="handleSearchFocus" @blur="handleSearchBlur" />
+                    <button v-if="searchText" type="button" class="icon-btn" aria-label="清除搜索"
+                        @click="clearInput">
+                        <SvgIcon name="close" width="16" height="16" />
+                    </button>
+                    <button type="button" class="icon-btn" aria-label="搜索" @click="handleSearch">
+                        <SvgIcon name="search" width="20" height="20" />
+                    </button>
+                </div>
+                <SearchDropdown ref="searchDropdownRef" :visible="showSearchDropdown" :searchText="searchText"
+                    @search="handleDropdownSearch" @edit-mode-change="handleEditModeChange"
+                    @focus-search="handleFocusSearch" @close="showSearchDropdown = false" />
+            </div>
 
-            <template v-else>
-                <div class="logo" @click="router.push('/')">
-                    <img :src="logoUrl" alt="小红书" />
-                </div>
-                <div class="header-right">
-                    <div @click="openSearch" class="circle-btn">
-                        <SvgIcon name="search" class="btn-icon" height="20" width="20" />
-                    </div>
-                    <DropdownMenu v-if="!showSidebar" direction="down" menuClass="header-dropdown">
-                        <template #trigger>
-                            <div class="circle-btn">
-                                <SvgIcon name="menu" class="btn-icon" height="20" width="20" />
-                            </div>
-                        </template>
-                        <template #menu>
-                            <CommonMenu />
-                        </template>
-                    </DropdownMenu>
-                </div>
-            </template>
+            <button v-if="isCompact && mobileSearchOpen && !isSearchPage" type="button"
+                class="cancel-btn" @click="closeMobileSearch">取消</button>
+
+            <div v-if="!showSidebar && (!isCompact || !showSearch)" class="header-actions">
+                <button v-if="isCompact" ref="searchTrigger" type="button" class="icon-btn"
+                    aria-label="打开搜索" @click="openMobileSearch">
+                    <SvgIcon name="search" width="22" height="22" />
+                </button>
+                <DropdownMenu direction="down" menuClass="header-dropdown">
+                    <template #trigger>
+                        <button type="button" class="icon-btn" aria-label="更多菜单">
+                            <SvgIcon name="menu" width="24" height="24" />
+                        </button>
+                    </template>
+                    <template #menu>
+                        <CommonMenu />
+                    </template>
+                </DropdownMenu>
+            </div>
         </div>
     </header>
 </template>
 
 <style scoped>
-header {
+.layout-header {
     height: 72px;
     background: var(--bg-color-primary);
     position: fixed;
-    top: 0;
-    left: 0;
-    right: 0;
+    inset: 0 0 auto;
     z-index: 1000;
-    width: 100%;
-    transition: border-color 0.2s ease, background-color 0.2s ease;
+    box-sizing: border-box;
 }
 
 .header-container {
-    max-width: 1500px;
+    max-width: var(--community-width);
     margin: 0 auto;
     height: 100%;
-    padding: 0 24px;
-    display: flex;
+    padding: 0 var(--community-gutter);
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 465px) minmax(0, 1fr);
     align-items: center;
-    justify-content: space-between;
-    box-sizing: border-box;
-    width: 100%;
+    gap: 18px;
 }
 
-.logo {
-    width: 68.32px;
-    height: 32px;
-    display: flex;
+.brand {
+    display: inline-flex;
     align-items: center;
-    justify-content: center;
+    width: fit-content;
 }
 
-img {
-    width: 68.32px;
-    height: 32px;
-}
-
-.header-right {
-    display: flex;
-    align-items: center;
-}
-
-/* 按钮基础样式 */
-.btn-base,
-.circle-btn,
-.cancel-btn {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    cursor: pointer;
-    background: transparent;
-}
-
-.btn-base:hover,
-.circle-btn:hover,
-.cancel-btn:hover {
-    background: var(--bg-color-secondary);
-}
-
-.circle-btn {
-    border-radius: 50%;
-    width: 40px;
-    height: 40px;
-    border: none;
-}
-
-/* 通用的图标颜色样式 */
-.btn-icon {
-    color: var(--text-color-secondary);
-}
-
-.btn-icon:hover,
-.circle-btn:hover .btn-icon {
-    color: var(--text-color-primary);
-}
-
-.search-row {
-    display: flex;
-    align-items: center;
-    flex: 1;
-    min-width: 0;
-    height: 40px;
-}
-
-.search-row.large-screen {
-    width: 465px;
-    max-width: 500px;
-    margin: 0 auto;
-    flex-grow: 0;
-}
-
-
-@media (min-width: 696px) {
-    .header-container {
-        justify-content: space-between;
-        position: relative;
-    }
-
-    .header-right {
-        margin-left: auto;
-    }
-
-    /* 大屏模式下搜索栏居中 */
-    .search-row.large-screen {
-        position: absolute;
-        left: 50%;
-        transform: translateX(-50%);
-        z-index: 1;
-    }
+.brand img {
+    display: block;
+    width: 68px;
+    height: auto;
 }
 
 .search-bar-container {
-    flex: 1;
     min-width: 0;
     position: relative;
+}
+
+.header-actions {
+    display: flex;
+    align-items: center;
+    justify-self: end;
+    gap: 2px;
 }
 
 .search-bar {
     display: flex;
     align-items: center;
+    gap: 4px;
+    height: 42px;
+    padding: 0 10px 0 16px;
     background: var(--bg-color-secondary);
+    border: 1px solid transparent;
     border-radius: 999px;
-    height: 40px;
-    padding: 0 15px;
-    position: relative;
     box-sizing: border-box;
-    transition: background-color 0.2s ease;
+}
+
+.search-bar:focus-within {
+    border-color: var(--primary-color);
 }
 
 .search-bar input {
-    border: none;
-    outline: none;
-    background: transparent;
-    flex: 1 1 0%;
-    font-size: 16px;
+    flex: 1;
+    width: 100%;
     min-width: 0;
+    padding: 0;
+    border: 0;
+    outline: 0;
+    background: transparent;
+    font-size: 16px;
     color: var(--text-color-primary);
     caret-color: var(--primary-color);
-    padding-right: 80px;
+}
+
+.search-bar input::-webkit-search-cancel-button {
+    display: none;
 }
 
 .search-bar input::placeholder {
-    color: var(--text-color-quaternary);
+    color: var(--text-color-tertiary);
 }
 
-.input-controls {
-    position: absolute;
-    right: 12px;
-    display: flex;
-    align-items: center;
-    width: 60px;
-}
-
-/* 通用的图标按钮样式 */
-.icon-btn,
-.clear-btn,
-.search-btn {
-    width: 24px;
-    height: 24px;
-    display: flex;
-    align-items: center;
-    justify-content: center;
+.icon-btn {
+    display: grid;
+    place-items: center;
+    flex-shrink: 0;
+    width: 32px;
+    height: 32px;
+    padding: 0;
+    border: 0;
+    border-radius: 50%;
+    background: transparent;
+    color: var(--text-color-secondary);
     cursor: pointer;
 }
 
-.clear-btn {
-    visibility: hidden;
-    margin-right: 8px;
-}
-
-.search-btn {
-    margin-left: auto;
+.header-actions .icon-btn {
+    width: 40px;
+    height: 40px;
 }
 
 .cancel-btn {
-    text-align: center;
-    width: 64px;
-    height: 40px;
-    font-size: 16px;
-    color: var(--text-color-secondary);
-    margin-left: 12px;
-    border-radius: 999px;
-    flex-shrink: 0;
-}
-
-.cancel-btn:hover {
+    min-height: 40px;
+    padding: 0 4px;
+    border: 0;
+    background: transparent;
     color: var(--text-color-primary);
+    font-size: 15px;
+    cursor: pointer;
 }
 
-/* 主题切换器容器样式 */
-.theme-switcher-container {
-    padding: 0;
-}
-
-.theme-label {
-    font-size: 14px;
+.icon-btn:hover {
     color: var(--text-color-primary);
-    font-weight: 500;
+    background: var(--bg-color-hover, var(--border-color-secondary));
 }
 
-/* 头部下拉菜单右对齐 */
 :deep(.header-dropdown) {
     right: 0;
     left: auto;
+}
+
+@media (max-width: 695px) {
+    .header-container {
+        display: flex;
+        justify-content: space-between;
+        gap: 12px;
+    }
+
+    .search-bar-container {
+        flex: 1;
+    }
 }
 </style>

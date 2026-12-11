@@ -264,6 +264,13 @@ public class NoteServiceImpl implements NoteService {
         return new NoteCursorPage<>(items, nextCursor, hasMore);
     }
 
+    @Override
+    public boolean isOwner(long ownerId, long noteId) {
+        if (ownerId <= 0 || noteId <= 0) return false;
+        NoteDO note = notes.selectByPrimaryKey(noteId);
+        return note != null && Objects.equals(note.getCreatorId(), ownerId);
+    }
+
     /** 并发读取作者资料和笔记计数，组装个人主页已发布笔记列表。 */
     @Override
     public NoteCursorPage<NoteCardDTO> findPublishedNotes(FindPublishedNoteListReqVO request,

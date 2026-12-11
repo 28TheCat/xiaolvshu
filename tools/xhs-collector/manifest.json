@@ -1,0 +1,19 @@
+{
+  "manifest_version": 3,
+  "name": "小红书内容采集器",
+  "version": "3.0.0",
+  "description": "采集当前小红书页面已加载的笔记内容、评论和图片。",
+  "permissions": [
+    "activeTab",
+    "scripting",
+    "notifications"
+  ],
+  "host_permissions": ["http://127.0.0.1:8765/*"],
+  "background": {
+    "service_worker": "background.js"
+  },
+  "action": {
+    "default_title": "小红书图片下载器",
+    "default_popup": "popup.html"
+  }
+}

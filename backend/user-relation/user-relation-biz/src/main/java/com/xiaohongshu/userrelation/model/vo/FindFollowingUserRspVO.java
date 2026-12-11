@@ -19,4 +19,10 @@ public class FindFollowingUserRspVO {
 
     private String introduction;
 
+    private Boolean isFollowing;
+
+    private Boolean isMutual;
+
+    private String buttonType;
+
 }

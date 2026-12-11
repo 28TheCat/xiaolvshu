@@ -8,6 +8,8 @@ import java.util.List;
 
 /** 笔记元数据的数据访问接口。 */
 public interface NoteDOMapper {
+    List<NoteDO> selectPublicCoversBefore(@Param("beforeId") long beforeId, @Param("limit") int limit);
+
     /** 按主键删除笔记元数据。 */
     int deleteByPrimaryKey(Long id);
 
@@ -33,6 +35,13 @@ public interface NoteDOMapper {
 
     /** 按发布时间查询公开、已审核通过的推荐候选笔记。 */
     List<NoteDO> selectFeedCandidates(@Param("limit") int limit);
+
+    List<NoteDO> selectFollowingFeed(@Param("creatorIds") List<Long> creatorIds,
+            @Param("offset") long offset, @Param("limit") int limit);
+
+    long countFollowingFeed(@Param("creatorIds") List<Long> creatorIds);
+
+    long countPublicEngagementForCreator(@Param("creatorId") long creatorId);
 
     /** 重新校验推荐快照中的笔记当前仍然公开且审核通过。 */
     List<Long> selectVisibleFeedCandidateIds(@Param("ids") List<Long> ids);

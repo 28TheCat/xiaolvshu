@@ -4,7 +4,6 @@ import java.util.UUID;
 import java.util.List;
 
 import org.springframework.stereotype.Service;
-import org.springframework.data.cassandra.core.CassandraTemplate;
 
 import com.datastax.oss.driver.api.core.CqlSession;
 import com.datastax.oss.driver.api.core.cql.SimpleStatement;
@@ -12,7 +11,7 @@ import com.xiaohongshu.common.Response;
 import com.xiaohongshu.common.BizException;
 import com.xiaohongshu.kv.domain.dataobject.NoteContentDO;
 import com.xiaohongshu.kv.domain.dataobject.CommentContentDO;
-import com.xiaohongshu.kv.domain.dataobject.CommentContentKey;
+
 import com.xiaohongshu.kv.domain.repository.NoteContentRepository;
 import com.xiaohongshu.kv.domain.repository.CommentContentRepository;
 import com.xiaohongshu.kv.dto.req.AddCommentContentReqDTO;
@@ -34,14 +33,14 @@ public class NoteContentServiceImpl implements NoteContentService {
     private final NoteContentRepository repository;
     private final CqlSession cqlSession;
     private final CommentContentRepository commentContentRepository;
-    private final CassandraTemplate cassandraTemplate;
+    private final CommentContentService commentContentService;
 
     public NoteContentServiceImpl(NoteContentRepository repository, CqlSession cqlSession,
-            CommentContentRepository commentContentRepository, CassandraTemplate cassandraTemplate) {
+            CommentContentRepository commentContentRepository, CommentContentService commentContentService) {
         this.repository = repository;
         this.cqlSession = cqlSession;
         this.commentContentRepository = commentContentRepository;
-        this.cassandraTemplate = cassandraTemplate;
+        this.commentContentService = commentContentService;
     }
 
     @Override
@@ -54,38 +53,12 @@ public class NoteContentServiceImpl implements NoteContentService {
 
     @Override
     public Response<Void> batchAddCommentContent(List<AddCommentContentReqDTO> requests) {
-        if (requests == null || requests.isEmpty()) {
-            throw new IllegalArgumentException("评论内容列表不能为空");
-        }
-        List<CommentContentDO> contents = requests.stream()
-                .map(request -> new CommentContentDO(
-                        new CommentContentKey(
-                                request.noteId(), request.yearMonth(), UUID.fromString(request.contentId())),
-                        request.content()))
-                .toList();
-        cassandraTemplate.batchOps().insert(contents).execute();
-        return Response.success(null);
+        return commentContentService.batchAddCommentContent(requests);
     }
 
     @Override
     public Response<List<FindCommentContentRspDTO>> batchFindCommentContent(BatchFindCommentContentReqDTO request) {
-        if (request == null || request.commentContentKeys() == null || request.commentContentKeys().isEmpty()) {
-            return Response.success(List.of());
-        }
-        List<FindCommentContentReqDTO> keys = request.commentContentKeys();
-        List<String> yearMonths = keys.stream().map(FindCommentContentReqDTO::yearMonth).distinct().toList();
-        List<UUID> contentIds = keys.stream().map(key -> UUID.fromString(key.contentId())).distinct().toList();
-        java.util.Set<String> requestedKeys = keys.stream()
-                .map(key -> key.yearMonth() + ":" + key.contentId().toLowerCase(java.util.Locale.ROOT))
-                .collect(java.util.stream.Collectors.toSet());
-        List<FindCommentContentRspDTO> contents = commentContentRepository
-                .findByKeyNoteIdAndKeyYearMonthInAndKeyContentIdIn(request.noteId(), yearMonths, contentIds).stream()
-                .filter(content -> requestedKeys.contains(content.getKey().getYearMonth() + ":"
-                        + content.getKey().getContentId().toString().toLowerCase(java.util.Locale.ROOT)))
-                .map(content -> new FindCommentContentRspDTO(
-                        content.getKey().getContentId().toString(), content.getContent()))
-                .toList();
-        return Response.success(contents);
+        return commentContentService.batchFindCommentContent(request);
     }
 
     @Override

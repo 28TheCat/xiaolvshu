@@ -7,6 +7,7 @@ import com.xiaohongshu.storage.dto.UploadedImage;
 import org.springframework.cloud.openfeign.FeignClient;
 import org.springframework.http.MediaType;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestPart;
 import org.springframework.web.multipart.MultipartFile;
 
@@ -18,6 +19,10 @@ public interface FileFeignApi {
 
     /** 文件服务接口的基础路径前缀。 */
     String PREFIX = "/file";
+    String PREPARE_COVER = "/internal/media/cover-v1";
+
+    @PostMapping(value = PREPARE_COVER, consumes = MediaType.TEXT_PLAIN_VALUE)
+    Response<String> prepareCover(@RequestBody String source);
 
     /**
      * 调用文件服务连通性检查接口。

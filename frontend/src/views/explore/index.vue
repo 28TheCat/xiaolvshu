@@ -38,6 +38,7 @@ onUnmounted(() => {
 
 <template>
   <div class="explore-container">
+    <h1 class="explore-title">发现</h1>
     <ChannelContainer @channel-reload="handleChannelReload" />
     <LoadingSpinner v-if="isChannelLoading" />
     <div class="explore-main" :class="{ 'with-loading': isChannelLoading }">
@@ -54,9 +55,17 @@ onUnmounted(() => {
   transition: background-color 0.2s ease;
 }
 
+.explore-title {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
 .explore-main {
-  padding: 0px 10px calc(48px + constant(safe-area-inset-bottom)) 10px;
-  padding: 0px 10px calc(48px + env(safe-area-inset-bottom)) 10px;
+  padding: 6px 0 24px;
   width: 100%;
   box-sizing: border-box;
   overflow-x: hidden;

@@ -27,6 +27,15 @@ public interface TCommentMapper {
     /** 将一级评论回复计数校准为表内实际数量。 */
     int setChildCommentTotal(@Param("commentId") Long commentId, @Param("count") long count);
 
+    /** 更新一级评论置顶状态；置顶时同时取消该笔记其他一级评论的置顶。 */
+    int setTopLevelCommentStatus(@Param("noteId") Long noteId, @Param("commentId") Long commentId,
+            @Param("isTop") boolean isTop);
+
+    /** 更新评论正文是否为空、图片和更新时间。 */
+    int updateCommentContentFields(@Param("commentId") Long commentId,
+            @Param("contentUuid") String contentUuid, @Param("contentEmpty") boolean contentEmpty,
+            @Param("imageUrl") String imageUrl, @Param("updateTime") java.time.LocalDateTime updateTime);
+
     @Generated(value="org.mybatis.generator.api.MyBatisGenerator", comments="Source Table: t_comment")
     int insert(TComment row);
 

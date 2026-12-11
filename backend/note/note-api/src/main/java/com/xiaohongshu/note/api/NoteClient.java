@@ -44,6 +44,11 @@ public interface NoteClient {
     Response<NoteView> find(@RequestHeader(GlobalConstants.USER_ID_HEADER) long userId,
             @PathVariable("noteId") UUID noteId);
 
+    /** 查询指定用户是否为某个笔记的作者。 */
+    @GetMapping(PREFIX + "/{noteId}/owner")
+    Response<Boolean> isOwner(@RequestHeader(GlobalConstants.USER_ID_HEADER) long userId,
+            @PathVariable("noteId") long noteId);
+
     /** 更新当前用户拥有的笔记正文。 */
     @PatchMapping(PREFIX + "/{noteId}")
     Response<NoteView> update(@RequestHeader(GlobalConstants.USER_ID_HEADER) long userId,

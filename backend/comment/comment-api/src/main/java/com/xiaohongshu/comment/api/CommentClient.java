@@ -22,4 +22,8 @@ public interface CommentClient {
      */
     @PostMapping("/comment/publish")
     Response<Void> publish(@RequestBody PublishCommentRequest request);
+
+    /** 回复指定评论。 */
+    @PostMapping("/comment/reply")
+    Response<Void> reply(@RequestBody ReplyCommentRequest request);
 }

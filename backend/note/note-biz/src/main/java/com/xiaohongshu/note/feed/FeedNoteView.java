@@ -11,6 +11,7 @@ public record FeedNoteView(
         Integer type,
         List<String> images,
         String cover,
+        String coverThumbnail,
         String videoUri,
         String topicName,
         LocalDateTime createTime,

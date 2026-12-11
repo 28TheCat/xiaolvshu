@@ -6,19 +6,25 @@ export const useChannelStore = defineStore('channel', () => {
   // 频道列表
   const channels = ref(getChannels())
   const isLoading = ref(false)
+  let channelRequest
 
   // 当前活跃的频道ID
   const activeChannelId = ref('recommend')
 
   // 动态加载频道数据
-  const loadChannels = async () => {
+  const loadChannels = () => {
+    if (channelRequest) return channelRequest
     isLoading.value = true
-    try {
-      await loadChannelsFromAPI()
-      channels.value = getChannels()
-    } finally {
-      isLoading.value = false
-    }
+    channelRequest = loadChannelsFromAPI()
+      .then(() => {
+        channels.value = getChannels()
+        return channels.value
+      })
+      .finally(() => {
+        channelRequest = undefined
+        isLoading.value = false
+      })
+    return channelRequest
   }
 
   // 设置活跃频道

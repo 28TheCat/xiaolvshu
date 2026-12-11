@@ -52,7 +52,9 @@ export const userApi = {
 
   // 获取互相关注列表
   getMutualFollows(userId, params = {}) {
-    return Promise.resolve({ success: false, data: null, message: '后端暂未提供互相关注列表接口' })
+    return request.get(`/users/${userId}/mutual-follows`, {
+      params: { pageNo: Number(params.pageNo || params.page || 1) }
+    })
   },
 
   // 获取关注列表
@@ -98,6 +100,14 @@ export const postApi = {
   // 获取笔记列表
   getPosts(params = {}) {
     return request.get('/posts', { params })
+  },
+
+  // 获取当前登录用户的笔记（包含草稿和待审核内容）
+  getMine(params = {}) {
+    return request.post('/notes/mine', {
+      cursor: params.cursor ? Number(params.cursor) : null,
+      size: params.size || params.limit || 20
+    })
   },
 
   // 获取笔记详情
@@ -266,7 +276,10 @@ export const commentApi = {
 
   // 置顶/取消置顶评论
   pinComment(commentId, pinned) {
-    return Promise.resolve({ success: false, data: null, message: '后端暂未提供评论置顶接口' })
+    return request.post('/comment/top', {
+      commentId: Number(commentId),
+      isTop: Boolean(pinned)
+    })
   },
 
   // 点赞评论
@@ -312,7 +325,7 @@ export const authApi = {
   // 获取当前用户信息
   getCurrentUser(token) {
     return request.get('/user/profile', {
-      headers: token ? { Authorization: token } : undefined,
+      headers: token ? { Authorization: `Bearer ${token}` } : undefined,
       skipSessionExpiry: true
     }).then(response => {
       if (response?.success && response.data) {
@@ -324,7 +337,7 @@ export const authApi = {
 
   isLogin(token) {
     return request.get('/user/isLogin', {
-      headers: token ? { Authorization: token } : undefined,
+      headers: token ? { Authorization: `Bearer ${token}` } : undefined,
       skipSessionExpiry: true
     })
   },

@@ -22,6 +22,7 @@ function transformPostData(backendPost) {
   const transformedData = {
     id: backendPost.id || backendPost.noteId,
     image: images[0] || new URL('@/assets/imgs/未加载.png', import.meta.url).href,
+    coverThumbnail: backendPost.coverThumbnail || null,
     title: backendPost.title,
     content: backendPost.content,
     images,
@@ -138,42 +139,18 @@ export async function getPostList(params = {}) {
           }
         }
       } else if (type === 'posts') {
-        // 获取用户自己发布的笔记
-        const searchParams = new URLSearchParams({
-          page: page.toString(),
-          limit: limit.toString()
-        })
+        // 管理页读取当前用户全部笔记；个人页读取指定用户已发布笔记。
+        response = status === 'all'
+          ? await postApi.getMine({ size: limit, cursor })
+          : await postApi.getUserPosts(userId, { page, limit, cursor })
 
-        if (category) {
-          searchParams.append('category', category)
-        }
-
-        if (searchKeyword && searchKeyword.trim()) {
-          searchParams.append('keyword', searchKeyword.trim())
-        }
-
-        if (sort) {
-          searchParams.append('sort', sort)
-        }
-
-        // 传递状态筛选参数
-        // status=all: 查询已发布(0)和待审核(2) - 用于笔记管理
-        // 不传或status=published: 只查询已发布(0) - 用于个人主页
-        if (status) {
-          searchParams.append('status', status)
-        }
-
-        response = await fetch(`${apiConfig.baseURL}/users/${userId}/posts?${searchParams.toString()}`, {
-          headers: {
-            'Authorization': `Bearer ${localStorage.getItem('token')}`
-          }
-        }).then(res => res.json())
-
-        if (response && response.code === 200 && response.data && response.data.posts) {
+        if (response?.success && (response.data?.posts || response.data?.items)) {
+          const posts = (response.data.posts || response.data.items).map(transformPostData)
+          const visiblePosts = status === 'all' ? posts : posts.filter(post => Number(post.status) === 0)
           return {
-            posts: response.data.posts.map(transformPostData),
+            posts: visiblePosts,
             pagination: response.data.pagination,
-            hasMore: response.data.pagination.page < response.data.pagination.pages
+            hasMore: Boolean(response.data.nextCursor)
           }
         }
       }
@@ -465,42 +442,21 @@ export async function deletePost(postId) {
 // 获取草稿列表
 export async function getDraftPosts(params = {}) {
   try {
-    const {
-      page = 1,
-      limit = 10,
-      keyword = '',
-      category = '',
-      sort = 'created_at',
-      user_id
-    } = params
+    const { page = 1, limit = 10 } = params
 
-    const queryParams = {
-      page,
-      limit,
-      keyword,
-      category,
-      sort,
-      user_id,
-      status: 1 // 只获取草稿
-    }
+    const response = await postApi.getMine({ cursor: params.cursor, size: limit })
 
-    // 过滤空值参数
-    Object.keys(queryParams).forEach(key => {
-      if (queryParams[key] === '' || queryParams[key] === null || queryParams[key] === undefined) {
-        delete queryParams[key]
-      }
-    })
-
-    const response = await request.get('/posts', { params: queryParams })
-
-    if (response.success && response.data && response.data.posts) {
-      const transformedPosts = response.data.posts.map(transformPostData)
+    if (response.success && response.data?.items) {
+      const drafts = response.data.items
+        .map(transformPostData)
+        .filter(post => Number(post.status) === 1)
+      const transformedPosts = drafts
 
       return {
         success: true,
         data: {
           posts: transformedPosts,
-          pagination: response.data.pagination
+          pagination: { page, limit, pages: response.data.hasMore ? page + 1 : page, nextCursor: response.data.nextCursor }
         }
       }
     } else {

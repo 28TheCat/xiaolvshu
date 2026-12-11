@@ -45,6 +45,9 @@ public interface NoteService {
      */
     NoteCursorPage<NoteCardDTO> findMine(long ownerId, Long cursor, int size);
 
+    /** 校验指定用户是否为笔记作者。 */
+    boolean isOwner(long ownerId, long noteId);
+
     /** 查询指定作者已发布笔记及主页展示数据。 */
     NoteCursorPage<NoteCardDTO> findPublishedNotes(FindPublishedNoteListReqVO request, String authorization);
 

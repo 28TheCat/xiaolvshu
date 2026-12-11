@@ -80,7 +80,8 @@ public class NoteUnlikePersistence {
         Set<UUID> seenEventIds = new HashSet<>();
         for (NoteUnlikeEvent event : events) {
             if (seenEventIds.add(event.eventId())) {
-                UserNoteKey key = new UserNoteKey(event.userId(), event.noteId());
+                // Like and collection are independent relations for the same user-note pair.
+                UserNoteKey key = new UserNoteKey(event.userId(), event.noteId(), isCollection(event));
                 NoteUnlikeEvent previous = latestByPair.get(key);
                 if (previous == null || event.orderingVersion() >= previous.orderingVersion()) {
                     latestByPair.put(key, event);
@@ -123,6 +124,6 @@ public class NoteUnlikePersistence {
         });
     }
 
-    private record UserNoteKey(long userId, long noteId) {
+    private record UserNoteKey(long userId, long noteId, boolean collection) {
     }
 }

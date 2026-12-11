@@ -5,7 +5,6 @@ import com.xiaohongshu.search.api.IkDictionaryRequest;
 import com.xiaohongshu.search.api.IkDictionaryView;
 import com.xiaohongshu.search.service.IkDictionaryService;
 import jakarta.validation.Valid;
-import java.util.List;
 import org.springframework.http.CacheControl;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;

@@ -19,6 +19,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Sort;
 import org.springframework.data.elasticsearch.core.ElasticsearchOperations;
 import org.springframework.data.elasticsearch.core.SearchHit;
 import org.springframework.data.elasticsearch.core.SearchHits;
@@ -79,9 +80,10 @@ public class SearchServiceImpl implements SearchService {
         if (keyword == null && normalizedTopic == null) {
             throw new IllegalArgumentException("q or topic is required");
         }
-        SearchHits<NoteSearchDocument> hits = operations.search(
-                new StringQuery(buildNoteQuery(keyword, normalizedTopic, type), PageRequest.of(page - 1, size)),
-                NoteSearchDocument.class);
+        StringQuery query = new StringQuery(buildNoteQuery(keyword, normalizedTopic, type),
+                PageRequest.of(page - 1, size));
+        query.addSort(Sort.by(Sort.Order.desc("_score")));
+        SearchHits<NoteSearchDocument> hits = operations.search(query, NoteSearchDocument.class);
         List<NoteSearchPage.Item> items = hits.getSearchHits().stream().map(this::toNoteItem).toList();
         return new NoteSearchPage(items, new NoteSearchPage.Pagination(page, size, hits.getTotalHits(),
                 (int) Math.ceil((double) hits.getTotalHits() / size)));
@@ -94,8 +96,9 @@ public class SearchServiceImpl implements SearchService {
         if (keyword == null) {
             throw new IllegalArgumentException("q is required");
         }
-        SearchHits<UserSearchDocument> hits = operations.search(
-                new StringQuery(buildUserQuery(keyword), PageRequest.of(page - 1, size)), UserSearchDocument.class);
+        StringQuery query = new StringQuery(buildUserQuery(keyword), PageRequest.of(page - 1, size));
+        query.addSort(Sort.by(Sort.Order.desc("fans_total")));
+        SearchHits<UserSearchDocument> hits = operations.search(query, UserSearchDocument.class);
         List<UserSearchPage.Item> items = hits.getSearchHits().stream().map(this::toUserItem).toList();
         return new UserSearchPage(items, new UserSearchPage.Pagination(page, size, hits.getTotalHits(),
                 (int) Math.ceil((double) hits.getTotalHits() / size)));
@@ -280,8 +283,7 @@ public class SearchServiceImpl implements SearchService {
                         fieldValueFactor("comment_total", 0.2)),
                 "score_mode", "sum",
                 "boost_mode", "sum");
-        return serialize(Map.of("query", Map.of("function_score", functionScore),
-                "sort", List.of(Map.of("_score", Map.of("order", "desc")))));
+        return serialize(Map.of("function_score", functionScore));
     }
 
     private Map<String, Object> fieldValueFactor(String field, double factor) {
@@ -290,8 +292,7 @@ public class SearchServiceImpl implements SearchService {
     }
 
     private String buildUserQuery(String keyword) {
-        return serialize(Map.of("query", Map.of("match", Map.of("nickname", keyword)),
-                "sort", List.of(Map.of("fans_total", Map.of("order", "desc")))));
+        return serialize(Map.of("match", Map.of("nickname", keyword)));
     }
 
     private String serialize(Map<String, Object> query) {

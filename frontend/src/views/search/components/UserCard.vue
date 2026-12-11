@@ -148,9 +148,9 @@ const userHoverConfig = computed(() => ({
 
         // 获取真实的用户统计数据
         let userStats = {
-            follow_count: 0,
-            fans_count: 0,
-            likes_and_collects: 0
+            followingTotal: 0,
+            fansTotal: 0,
+            likeAndCollectTotal: 0
         }
 
         try {
@@ -212,9 +212,9 @@ const userHoverConfig = computed(() => ({
             nickname: props.user.nickname || `用户${userId}`,
             bio: props.user.bio || '还没有简介',
             verified: props.user.verified || false,
-            followCount: userStats.follow_count || 0,
-            fansCount: userStats.fans_count || 0,
-            likeAndCollectCount: userStats.likes_and_collects || 0,
+            followCount: userStats.followingTotal || 0,
+            fansCount: userStats.fansTotal || 0,
+            likeAndCollectCount: userStats.likeAndCollectTotal || 0,
             isFollowing: followStatus.followed,
             isMutual: followStatus.isMutual,
             buttonType: followStatus.buttonType,

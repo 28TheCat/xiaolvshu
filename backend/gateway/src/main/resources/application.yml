@@ -3,7 +3,7 @@ server:
 
 logging:
   file:
-    name: ${LOG_DIR:./backend/logs}/${spring.application.name}.log
+    name: ${LOG_DIR:./logs}/${spring.application.name}.log
 spring:
   application:
     name: gateway
@@ -33,7 +33,7 @@ spring:
               order: -1
               uri: ${STORAGE_SERVER:lb://object-storage}
               predicates:
-                - Path=/api/media/{id}
+                - Path=/api/media/{id},/api/media/cover-v1/{thumbnail}
                 - Method=GET,HEAD
               filters:
                 - StripPrefix=1
@@ -75,7 +75,7 @@ spring:
               order: -1
               uri: ${NOTE_SERVER:lb://note}
               predicates:
-                - Path=/api/users/{userId}/likes,/api/users/{userId}/collections
+                - Path=/api/users/{userId}/likes,/api/users/{userId}/collections,/api/users/{userId}/stats
                 - Method=GET
               filters:
                 - StripPrefix=1
@@ -90,7 +90,7 @@ spring:
               order: -1
               uri: ${COMMENT_SERVER:lb://comment}
               predicates:
-                - Path=/api/comment/publish,/api/comment/child/list,/api/comment/like,/api/comment/unlike
+                - Path=/api/comment/publish,/api/comment/list,/api/comment/child/list,/api/comment/top,/api/comment/like,/api/comment/unlike
                 - Method=POST
               filters:
                 - StripPrefix=1
@@ -100,6 +100,14 @@ spring:
               predicates:
                 - Path=/api/relation/follow
                 - Method=POST
+              filters:
+                - StripPrefix=1
+            - id: user-relation-query
+              order: -1
+              uri: ${USER_RELATION_SERVER:lb://user-relation}
+              predicates:
+                - Path=/api/users/{userId}/follow-status,/api/users/{userId}/mutual-follows
+                - Method=GET
               filters:
                 - StripPrefix=1
             - id: user-relation-unfollow
@@ -116,6 +124,14 @@ spring:
               predicates:
                 - Path=/api/relation/following/list
                 - Method=POST
+              filters:
+                - StripPrefix=1
+            - id: user-relation-following-ids
+              order: -1
+              uri: ${USER_RELATION_SERVER:lb://user-relation}
+              predicates:
+                - Path=/api/relation/following/ids
+                - Method=GET
               filters:
                 - StripPrefix=1
             - id: user-relation-fans-list

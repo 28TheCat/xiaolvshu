@@ -22,6 +22,8 @@ public interface FollowingDOMapper {
 
     long countByFansUserId(@Param("userId") Long userId);
 
+    long countFollowingTarget(@Param("userId") Long userId, @Param("followingUserId") Long followingUserId);
+
     int insertFollow(FollowingDO following);
 
     int insertFollower(FollowingDO follower);

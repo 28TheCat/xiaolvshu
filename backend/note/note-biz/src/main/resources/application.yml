@@ -56,5 +56,9 @@ id-generator:
   url: ${ID_GENERATOR_URL:}
 
 note:
+  cover-thumbnail:
+    enabled: ${NOTE_COVER_THUMBNAIL_ENABLED:true}
+    scan-delay-ms: ${NOTE_COVER_THUMBNAIL_SCAN_DELAY_MS:30000}
+    public-base: ${NOTE_COVER_THUMBNAIL_PUBLIC_BASE:}
   detail:
     timeout-ms: ${NOTE_DETAIL_TIMEOUT_MS:3000}

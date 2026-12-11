@@ -197,7 +197,7 @@
             </dependency>
             <dependency>
                 <groupId>com.xiaohongshu</groupId>
-                <artifactId>auth</artifactId>
+                <artifactId>auth-biz</artifactId>
                 <version>${revision}</version>
             </dependency>
             <dependency>

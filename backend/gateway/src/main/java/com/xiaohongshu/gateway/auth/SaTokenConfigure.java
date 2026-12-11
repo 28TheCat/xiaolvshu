@@ -24,7 +24,7 @@ import reactor.core.scheduler.Schedulers;
 public class SaTokenConfigure {
     /** 允许匿名读取的媒体资源路径，仅匹配 UUID 格式的资源 ID。 */
     private static final Pattern PUBLIC_MEDIA_PATH = Pattern.compile(
-            "/media/[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}");
+            "/media/(?:[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}|cover-v1/[0-9a-f]{64}\\.jpg)");
 
     /** 校验 Token 对应会话的版本，支持密码变更或全端登出后使旧 Token 失效。 */
     private final SessionVersionGuard sessions;

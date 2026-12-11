@@ -1,19 +1,19 @@
 <script setup>
-import BaseSkeleton from './skeleton/BaseSkeleton.vue'
 import SkeletonList from './skeleton/SkeletonList.vue'
 import SimpleSpinner from './spinner/SimpleSpinner.vue'
-import DetailCard from './DetailCard.vue'
 import LikeButton from './LikeButton.vue'
 import SvgIcon from './SvgIcon.vue'
-import { ref, computed, nextTick, watch, onMounted, onUnmounted } from 'vue'
+import { defineAsyncComponent, ref, computed, nextTick, watch, onMounted, onUnmounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { useUserStore } from '@/stores/user'
 import { useLikeStore } from '@/stores/like.js'
 import { useCollectStore } from '@/stores/collect.js'
 import { useAuthStore } from '@/stores/auth'
 import { getPostList } from '@/api/posts.js'
-import { stuckItemManager, retryFailedImage } from '@/directives/index.js'
+import { retryFailedImage } from '@/directives/index.js'
 import { getThumbnailUrl } from '@/utils/imageUtils.js'
+
+const DetailCard = defineAsyncComponent(() => import('./DetailCard.vue'))
 
 const props = defineProps({
     refreshKey: {
@@ -84,51 +84,39 @@ const clickPosition = ref({ x: 0, y: 0 })
 
 // 瀑布流相关状态
 const containerRef = ref(null)
+const loadMoreSentinelRef = ref(null)
 const columnCount = ref(2) // 当前列数
 const columnGap = ref(10) // 列间距
+let columnWidth = 0
+let containerObserver
+let loadMoreObserver
 const columns = ref([]) // 每列的内容数组
 const columnHeights = ref([]) // 每列的高度
 const itemHeights = ref({}) // 每个item的高度缓存
 
-// 分批加载控制
-const batchSize = ref(8) // 每批加载的数量
-const loadedItemCount = ref(0) // 已加载的item数量
-
-// 性能优化相关
-
-// 简化的监控状态
-const imageMonitorTimer = ref(null)
 // 定义数据数组
 const contentList = ref([])
-// 每个item的加载状态
-const itemLoadingStates = ref({})
 // 新加载内容的动画状态
 const newItemAnimStates = ref({})
 
-// 计算当前应该使用的列数
-const updateColumnCount = () => {
-    const width = window.innerWidth
-    if (width >= 1420) {
-        columnCount.value = 5
-        columnGap.value = 16
-        batchSize.value = 15 // 超大屏增加批次大小
-    } else if (width >= 1200) {
-        columnCount.value = 4
-        columnGap.value = 16
-        batchSize.value = 12 // 大屏增加批次大小
-    } else if (width >= 900) {
-        columnCount.value = 4
-        columnGap.value = 15
-        batchSize.value = 10
-    } else if (width >= 600) {
-        columnCount.value = 3
-        columnGap.value = 12
-        batchSize.value = 8
-    } else {
-        columnCount.value = 2
-        columnGap.value = 10
-        batchSize.value = 6
+// 按信息流实际可用宽度分列，侧栏和嵌入式页面都计入布局。
+function updateColumnCount() {
+    const container = containerRef.value
+    if (!container?.clientWidth) return
+
+    const { paddingLeft, paddingRight } = getComputedStyle(container)
+    const width = container.clientWidth - parseFloat(paddingLeft) - parseFloat(paddingRight)
+    const gap = width < 540 ? 10 : 16
+    const count = Math.max(2, Math.min(5, Math.floor((width + gap) / (192 + gap))))
+    const nextColumnWidth = (width - (count - 1) * gap) / count
+
+    if (count !== columnCount.value) {
+        itemHeights.value = {}
     }
+
+    columnWidth = nextColumnWidth
+    columnCount.value = count
+    columnGap.value = gap
 }
 
 // 初始化列数组
@@ -150,18 +138,13 @@ const estimateItemHeight = (item) => {
     const bottomHeight = 50 // 底部信息区域高度
 
     // 根据标题长度调整高度
-    const titleLines = Math.ceil(item.title.length / 20) // 估算标题行数
+    const titleLines = Math.ceil((item.title?.length || 0) / 20) // 估算标题行数
     const adjustedTitleHeight = Math.min(titleLines * 20, 40) // 最多2行
 
     // 根据图片比例调整高度（如果有的话）
-    let imageHeight = baseHeight
-    if (item.aspectRatio) {
-        // 假设容器宽度，计算图片高度
-        const containerWidth = window.innerWidth >= 900 ?
-            (window.innerWidth - 60) / 4 : // 4列布局
-            (window.innerWidth - 30) / 2   // 2列布局
-        imageHeight = Math.min(containerWidth / item.aspectRatio, 400)
-    }
+    const imageHeight = columnWidth
+        ? columnWidth / Math.max(0.66, Math.min(item.aspectRatio || 0.8, 1.8))
+        : baseHeight
 
     return imageHeight + adjustedTitleHeight + bottomHeight
 }
@@ -195,19 +178,13 @@ const distributeItemsToColumns = (items) => {
         initColumns()
     }
 
-    items.forEach((item, index) => {
+    items.forEach(item => {
         const shortestColumnIndex = getShortestColumnIndex()
         columns.value[shortestColumnIndex].push(item)
 
         // 优化的高度估算和缓存
         const estimatedHeight = getOrEstimateItemHeight(item)
         columnHeights.value[shortestColumnIndex] += estimatedHeight
-
-        // 分批加载控制：大屏四列时的优化
-        if (columnCount.value >= 4 && index > 0 && index % batchSize.value === 0) {
-            // 每处理一批后稍作停顿，避免主线程阻塞
-            setTimeout(() => { }, 0)
-        }
     })
 }
 
@@ -228,7 +205,7 @@ const getOrEstimateItemHeight = (item) => {
 const updateItemHeight = (itemId) => {
     // 使用 requestAnimationFrame 避免频繁的重排
     requestAnimationFrame(() => {
-        const itemElement = document.querySelector(`[data-item-id="${itemId}"]`)
+        const itemElement = containerRef.value?.querySelector(`[data-item-id="${itemId}"]`)
         if (!itemElement) return
 
         const actualHeight = itemElement.offsetHeight
@@ -251,9 +228,6 @@ const updateItemHeight = (itemId) => {
                 break
             }
         }
-
-        // 增加已加载计数
-        loadedItemCount.value++
     })
 }
 
@@ -328,17 +302,6 @@ async function initContent() {
         // 初始化收藏状态到全局store
         collectStore.initPostsCollectStates(content)
 
-        // 初始化每个item的加载状态（保留已有的加载状态）
-        const loadingStates = {}
-        content.forEach(item => {
-            // 如果该item已经有加载状态，保留它；否则初始化为false
-            loadingStates[item.id] = itemLoadingStates.value[item.id] || {
-                imageLoaded: false,
-                avatarLoaded: false
-            }
-        })
-        itemLoadingStates.value = loadingStates
-
         // 如果是初次加载，清空新内容动画状态
         if (isInitialLoad.value) {
             newItemAnimStates.value = {}
@@ -379,15 +342,6 @@ function appendPosts(items) {
     contentList.value = [...contentList.value, ...items]
     likeStore.initPostsLikeStates(items)
     collectStore.initPostsCollectStates(items)
-
-    const states = {}
-    items.forEach(item => {
-        states[item.id] = itemLoadingStates.value[item.id] || {
-            imageLoaded: false,
-            avatarLoaded: false
-        }
-    })
-    Object.assign(itemLoadingStates.value, states)
 
     distributeContent(items)
 }
@@ -445,16 +399,6 @@ async function loadMoreContent() {
         // 初始化新内容的收藏状态到全局store
         collectStore.initPostsCollectStates(newContent)
 
-        // 初始化新内容的加载状态
-        const newLoadingStates = {}
-        newContent.forEach(item => {
-            newLoadingStates[item.id] = {
-                imageLoaded: false,
-                avatarLoaded: false
-            }
-        })
-        Object.assign(itemLoadingStates.value, newLoadingStates)
-
         // 为新内容添加淡入动画状态
         const newAnimStates = {}
         newContent.forEach(item => {
@@ -490,8 +434,6 @@ async function loadMoreContent() {
     }
 }
 
-// 防抖定时器
-let scrollTimer = null
 let resizeTimer = null
 // 是否正在处理滚动事件
 let isScrollHandling = ref(false)
@@ -516,34 +458,33 @@ function handleScroll() {
         }
     }
 
-    // 如果正在加载更多、没有更多数据或正在处理滚动事件，直接返回
-    if (loadingMore.value || !canLoadMore.value || isScrollHandling.value) return
-
-    // 清除之前的定时器
-    if (scrollTimer) {
-        clearTimeout(scrollTimer)
-    }
-
-    // 设置防抖，200ms 内只执行一次（减少延迟）
-    scrollTimer = setTimeout(() => {
-        // 再次检查状态，确保不会重复执行
-        if (loadingMore.value || !canLoadMore.value || isScrollHandling.value) return
-
-        const currentScrollTop = window.pageYOffset || document.documentElement.scrollTop
-        const currentWindowHeight = window.innerHeight
-        const currentDocumentHeight = document.documentElement.scrollHeight
-
-        // 当滚动到距离底部200px时开始加载
-        if (currentScrollTop + currentWindowHeight >= currentDocumentHeight - 200) {
-            if (canLoadMore.value) {
-                isScrollHandling.value = true
-                loadMoreContent().finally(() => {
-                    isScrollHandling.value = false
-                })
-            }
-        }
-    }, 200)
 }
+
+function observeLoadMoreSentinel() {
+    loadMoreObserver?.disconnect()
+    const sentinel = loadMoreSentinelRef.value
+    if (!sentinel || loading.value || !canLoadMore.value) return
+
+    loadMoreObserver = new IntersectionObserver(entries => {
+        if (!entries.some(entry => entry.isIntersecting) ||
+            loadingMore.value || isScrollHandling.value || !canLoadMore.value) return
+
+        isScrollHandling.value = true
+        loadMoreContent().finally(() => {
+            isScrollHandling.value = false
+        })
+    }, {
+        root: null,
+        rootMargin: '0px 0px 160px 0px',
+        threshold: 0
+    })
+    loadMoreObserver.observe(sentinel)
+}
+
+watch([loading, canLoadMore], async () => {
+    await nextTick()
+    observeLoadMoreSentinel()
+}, { flush: 'post' })
 
 // 窗口大小变化监听
 function handleResize() {
@@ -564,13 +505,11 @@ function handleResize() {
 
 // 刷新时重新生成内容
 watch(() => props.refreshKey, async () => {
-    stuckItemManager.clearAll()
     await initContent()
 })
 
 // 监听分类变化
 watch(() => props.category, async () => {
-    stuckItemManager.clearAll()
     await initContent()
 })
 
@@ -639,158 +578,28 @@ const handlePopState = (event) => {
 }
 
 // 初始加载
-onMounted(async () => {
-    await initContent()
-
-    // 等待DOM渲染完成后强制检查首屏图片
-    nextTick(() => {
-        setTimeout(() => {
-            forceCheckFirstScreenImages()
-        }, 100) // 稍微延迟确保DOM完全渲染
-    })
-
-    // 添加滚动监听
+onMounted(() => {
+    updateColumnCount()
+    containerObserver = new ResizeObserver(handleResize)
+    containerObserver.observe(containerRef.value)
+    observeLoadMoreSentinel()
+    initContent()
     window.addEventListener('scroll', handleScroll, { passive: true })
-    // 添加窗口大小变化监听
-    window.addEventListener('resize', handleResize, { passive: true })
-    // 添加浏览器后退/前进监听
     window.addEventListener('popstate', handlePopState)
-
-    // 启动图片加载监控
-    startImageLoadingMonitor()
-
-    // 添加强制检查事件监听器
-    document.addEventListener('force-recheck', handleForceRecheck)
 })
-
-// 简化的图片加载监控
-const startImageLoadingMonitor = () => {
-    if (imageMonitorTimer.value) {
-        clearInterval(imageMonitorTimer.value)
-    }
-
-    // 统一的监控定时器，每15秒检查一次
-    imageMonitorTimer.value = setInterval(() => {
-        checkImageLoadingStatus()
-    }, 15000)
-}
-
-// 统一的图片加载状态检查
-const checkImageLoadingStatus = () => {
-    const allItems = document.querySelectorAll('.waterfall-item')
-    let stuckCount = 0
-
-    allItems.forEach((item, index) => {
-        const rect = item.getBoundingClientRect()
-        const img = item.querySelector('.lazy-image')
-
-        // 检查是否在视口内或首屏
-        const isInViewport = rect.top < window.innerHeight + 200 && rect.bottom > -200
-        const isFirstScreen = index < columnCount.value * 2
-
-        if ((isInViewport || isFirstScreen) && img) {
-            const isStuck = !img.src || img.src === 'data:' || img.style.opacity === '0'
-
-            if (isStuck) {
-                stuckCount++
-                const imgSrc = img.getAttribute('v-img-lazy') || img.dataset.src
-                if (imgSrc) {
-                    loadImageDirectly(img, imgSrc)
-                }
-            }
-        }
-    })
-
-}
-
-
-
-// 简化的布局恢复
-const triggerLayoutRecovery = () => {
-    // 直接调用统一的检查函数
-    checkImageLoadingStatus()
-}
-
-// 处理强制重新检查事件
-const handleForceRecheck = () => {
-    checkImageLoadingStatus()
-}
-
-// 简化的首屏图片检查
-const forceCheckFirstScreenImages = () => {
-    const allItems = document.querySelectorAll('.waterfall-item')
-    let checkedCount = 0
-
-    allItems.forEach((item, index) => {
-        // 只检查前两行的图片
-        if (index >= columnCount.value * 2) return
-
-        const img = item.querySelector('.lazy-image')
-        if (img && (!img.src || img.src === 'data:' || img.style.opacity === '0')) {
-            const imgSrc = img.getAttribute('v-img-lazy') || img.dataset.src
-            if (imgSrc) {
-                loadImageDirectly(img, imgSrc)
-                checkedCount++
-            }
-        }
-    })
-
-}
-
-// 直接加载图片（绕过队列机制）
-const loadImageDirectly = (imgElement, src) => {
-    const img = new Image()
-
-    // 失败时统一交由指令层的指数退避重试机制处理
-    const timeout = setTimeout(() => {
-        img.onload = null
-        img.onerror = null
-        retryFailedImage(imgElement)
-    }, 5000)
-
-    img.onload = () => {
-        clearTimeout(timeout)
-        imgElement.src = src
-        imgElement.style.opacity = '1'
-        imgElement.style.visibility = 'visible'
-        imgElement.classList.add('fade-in')
-        imgElement.dispatchEvent(new Event('load'))
-    }
-
-    img.onerror = () => {
-        clearTimeout(timeout)
-        img.onload = null
-        img.onerror = null
-        retryFailedImage(imgElement)
-    }
-
-    img.src = src
-}
-
-
 
 // 组件卸载时移除监听
 const cleanup = () => {
     window.removeEventListener('scroll', handleScroll)
-    window.removeEventListener('resize', handleResize)
+    containerObserver?.disconnect()
+    loadMoreObserver?.disconnect()
     window.removeEventListener('popstate', handlePopState)
-    document.removeEventListener('force-recheck', handleForceRecheck)
 
-    // 清理防抖定时器
-    if (scrollTimer) {
-        clearTimeout(scrollTimer)
-        scrollTimer = null
-    }
     if (resizeTimer) {
         clearTimeout(resizeTimer)
         resizeTimer = null
     }
 
-    // 清理图片监控定时器
-    if (imageMonitorTimer.value) {
-        clearInterval(imageMonitorTimer.value)
-        imageMonitorTimer.value = null
-    }
 }
 
 onUnmounted(cleanup)
@@ -904,25 +713,6 @@ async function onLikeClick(item, willBeLiked, e) {
     }
 }
 
-// 图片加载完成回调
-function onImageLoaded(itemId, type) {
-    if (itemLoadingStates.value[itemId]) {
-        itemLoadingStates.value[itemId][type] = true
-
-        // 如果是主图片加载完成，更新实际高度
-        if (type === 'imageLoaded') {
-            updateItemHeight(itemId)
-        }
-    }
-}
-
-// 检查item是否完全加载完成 - 只需要主图片加载完成即可
-function isItemFullyLoaded(itemId) {
-    const state = itemLoadingStates.value[itemId]
-    // 只要主图片加载完成就显示内容，头像可以后续加载
-    return state && state.imageLoaded
-}
-
 // 淡入动画结束处理
 function onFadeInEnd(item) {
     if (newItemAnimStates.value[item.id]) {
@@ -939,23 +729,27 @@ function handleAvatarError(event) {
 }
 
 // 处理封面图加载失败：交由指令层做指数退避重试
-function handleImageError(event) {
-    if (event.target) {
-        retryFailedImage(event.target)
+function handleImageError(event, item) {
+    const image = event.target
+    if (item.coverThumbnail && image.dataset.src === item.coverThumbnail) {
+        const original = getThumbnailUrl(item.image, 480)
+        image.dataset.src = original
+        image.src = original
+        return
     }
+    retryFailedImage(image)
 }
 
 
 </script>
 <template>
 
-    <SkeletonList v-if="loading" :count="8" type="image-card" layout="waterfall" image-height="random"
-        :show-stats="false" :show-button="false" list-class="waterfall-layout" />
+    <div ref="containerRef" class="waterfall-container" :style="{ '--feed-gap': columnGap + 'px' }">
+        <SkeletonList v-if="loading" :count="columnCount * 3" type="image-card" layout="waterfall" image-height="random"
+            :show-stats="false" :show-button="false" list-class="waterfall-layout feed-skeleton"
+            :style="{ columnCount, columnGap: 'var(--feed-gap)' }" />
 
-
-    <div v-else ref="containerRef" class="waterfall-container">
-
-        <div v-if="contentList.length === 0 && !loadingMore" class="empty-state">
+        <div v-else-if="contentList.length === 0 && !loadingMore" class="empty-state">
             <div class="empty-text">
                 <template v-if="props.type === 'posts'">
                     还没有发布任何内容
@@ -975,24 +769,22 @@ function handleImageError(event) {
             </div>
         </div>
 
-        <div v-else class="waterfall-columns" :style="{ gap: columnGap + 'px' }">
+        <div v-else class="waterfall-columns">
 
             <div v-for="(column, columnIndex) in columns" :key="columnIndex" class="waterfall-column">
 
-                <div v-for="item in column" :key="item.id" :data-item-id="item.id" class="waterfall-item" :class="{
+                <div v-for="(item, rowIndex) in column" :key="item.id" :data-item-id="item.id" class="waterfall-item" :class="{
                     'new-item': newItemAnimStates[item.id]?.isNew,
                     'fade-in': newItemAnimStates[item.id]?.fadeIn
                 }" @animationend="onFadeInEnd(item)">
 
-                    <BaseSkeleton v-if="!isItemFullyLoaded(item.id)" type="image-card" image-height="random"
-                        :show-stats="false" :show-button="false" />
-
-
-                    <div class="item-content" :class="{ 'content-hidden': !isItemFullyLoaded(item.id) }">
-                        <a class="content-img" :href="postUrl(item)" @click="onCardClick(item, $event)">
-                            <img v-img-lazy="getThumbnailUrl(item.image, 480)" alt="" class="lazy-image"
-                                draggable="false" @error="handleImageError"
-                                @load="onImageLoaded(item.id, 'imageLoaded')">
+                    <div class="item-content">
+                        <a class="content-img" :href="postUrl(item)" :aria-label="item.title || '查看笔记'"
+                            @click="onCardClick(item, $event)">
+                            <img v-img-lazy.native="item.coverThumbnail || getThumbnailUrl(item.image, 480)" alt="" decoding="async"
+                                :loading="rowIndex === 0 ? 'eager' : 'lazy'"
+                                :fetchpriority="rowIndex === 0 ? 'high' : 'auto'"
+                                draggable="false" @error="handleImageError($event, item)" @load="updateItemHeight(item.id)">
                             <!-- 视频笔记标志 -->
                             <div v-if="item.type === 2" class="video-indicator">
                                 <SvgIcon name="play" width="12" height="12" />
@@ -1002,7 +794,7 @@ function handleImageError(event) {
                             @click="onCardClick(item, $event)">{{ item.title }}</a>
                         <div class="contentlist">
                             <img v-img-lazy="getThumbnailUrl(item.avatar, 120)" alt="" class="lazy-avatar clickable-avatar"
-                                @error="handleAvatarError" @load="onImageLoaded(item.id, 'avatarLoaded')"
+                                @error="handleAvatarError"
                                 @click="onUserClick(item.author_account, $event)">
                             <div class="contentlist-name clickable-name"
                                 @click="onUserClick(item.author_account, $event)">
@@ -1010,6 +802,7 @@ function handleImageError(event) {
                             <div class="action-wrapper">
                                 <div class="like-num-wrapper">
                                     <LikeButton :is-liked="likeStore.getPostLikeState(item.id).liked"
+                                        :aria-pressed="likeStore.getPostLikeState(item.id).liked" aria-label="点赞"
                                         @click="(willBeLiked, event) => onLikeClick(item, willBeLiked, event)" />
                                     <span class="like-num">{{ likeStore.getPostLikeState(item.id).likeCount }}</span>
                                 </div>
@@ -1021,7 +814,8 @@ function handleImageError(event) {
         </div>
 
 
-        <div class="load-more-indicator" :class="{ 'no-more-content': !canLoadMore && contentList.length > 0 }">
+        <div v-if="!loading" ref="loadMoreSentinelRef" class="load-more-indicator"
+            :class="{ 'no-more-content': !canLoadMore && contentList.length > 0 }">
             <div v-if="loadingMore" class="loading-more">
                 <SimpleSpinner size="24" />
                 <span class="loading-text">加载中...</span>
@@ -1046,7 +840,7 @@ function handleImageError(event) {
 .waterfall-container {
     width: 100%;
     position: relative;
-    padding: 0 16px;
+    padding: 0 var(--community-gutter, 16px);
     box-sizing: border-box;
     /* 确保容器有正确的层级和渲染上下文 */
     isolation: isolate;
@@ -1057,7 +851,7 @@ function handleImageError(event) {
     display: flex;
     align-items: flex-start;
     width: 100%;
-    gap: 16px;
+    gap: var(--feed-gap);
     /* 优化大屏多列布局的渲染性能 */
     contain: layout style;
     /* 禁用硬件加速可能导致的渲染问题 */
@@ -1070,7 +864,7 @@ function handleImageError(event) {
     flex: 1;
     display: flex;
     flex-direction: column;
-    gap: 16px;
+    gap: calc(var(--feed-gap) + 10px);
     /* 确保列有正确的最小宽度 */
     min-width: 0;
     /* 优化列的渲染 */
@@ -1131,19 +925,6 @@ function handleImageError(event) {
     line-height: 1.5;
 }
 
-/* 隐藏未加载完成的真实内容 */
-.content-hidden {
-    position: absolute;
-    top: 0;
-    left: 0;
-    width: 100%;
-    opacity: 0;
-    pointer-events: none;
-    z-index: -1;
-    /* 确保隐藏内容不影响布局 */
-    visibility: hidden;
-}
-
 .content-img {
     cursor: pointer;
     display: block;
@@ -1152,6 +933,9 @@ function handleImageError(event) {
     /* 优化图片容器的渲染 */
     position: relative;
     overflow: hidden;
+    border-radius: 10px;
+    background: var(--bg-color-secondary);
+    container-type: inline-size;
     /* 确保图片容器有正确的层级 */
     z-index: 1;
 }
@@ -1179,7 +963,9 @@ function handleImageError(event) {
     width: 100%;
     height: auto;
     object-fit: cover;
-    border-radius: 10px;
+    aspect-ratio: auto 4 / 5;
+    min-height: 56cqi;
+    max-height: 152cqi;
     display: block;
     max-width: 100%;
     opacity: 1;
@@ -1188,20 +974,10 @@ function handleImageError(event) {
     transition: filter 0.8s ease;
 }
 
-.content-img img:hover {
-    filter: brightness(0.7);
-}
-
-/* 懒加载图片样式 */
-.lazy-image {
-    transition: opacity 0.5s ease, filter 0.3s ease !important;
-    opacity: 0;
-    visibility: hidden;
-}
-
-.lazy-image.fade-in {
-    opacity: 1 !important;
-    visibility: visible !important;
+@media (hover: hover) {
+    .content-img:hover img {
+        filter: brightness(0.94);
+    }
 }
 
 /* 重试占位图：封面图可点击重新加载 */
@@ -1211,12 +987,6 @@ function handleImageError(event) {
 
 .img-retryable {
     filter: none !important;
-}
-
-/* 加载完成的图片确保显示 */
-.lazy-image[src]:not([src=""]):not([src="data:"]) {
-    opacity: 1;
-    visibility: visible;
 }
 
 /* 懒加载头像样式 */
@@ -1232,8 +1002,11 @@ function handleImageError(event) {
 }
 
 .content-title {
-    margin: 5px 10px;
+    margin: 6px 10px 0;
     font-size: 14px;
+    font-weight: 500;
+    line-height: 1.45;
+    overflow-wrap: anywhere;
     text-decoration: none;
     color: inherit;
     display: -webkit-box;
@@ -1246,14 +1019,16 @@ function handleImageError(event) {
 .contentlist {
     display: flex;
     align-items: center;
-    padding: 10px;
+    padding: 12px 10px 2px;
+    gap: 6px;
 }
 
 .contentlist img {
     width: 20px;
     height: 20px;
     border-radius: 50%;
-    margin-right: 5px;
+    flex-shrink: 0;
+    object-fit: cover;
 }
 
 .clickable-avatar {
@@ -1282,6 +1057,8 @@ function handleImageError(event) {
     display: flex;
     align-items: center;
     margin-left: auto;
+    flex-shrink: 0;
+    font-variant-numeric: tabular-nums;
 }
 
 .like-num-wrapper {
@@ -1358,38 +1135,9 @@ function handleImageError(event) {
 
 
 
-/* 响应式设计优化 */
-@media (min-width: 1420px) {
-    .waterfall-columns {
-        gap: 20px;
-    }
-
-    .waterfall-column {
-        gap: 20px;
-    }
-}
-
-@media (min-width: 1200px) {
-    .waterfall-columns {
-        gap: 18px;
-    }
-
-    .waterfall-column {
-        gap: 18px;
-    }
-}
-
-@media (max-width: 600px) {
+@media (max-width: 540px) {
     .waterfall-container {
-        padding: 0 12px;
-    }
-
-    .waterfall-columns {
-        gap: 12px;
-    }
-
-    .waterfall-column {
-        gap: 12px;
+        padding-inline: var(--community-gutter, 12px);
     }
 }
 </style>

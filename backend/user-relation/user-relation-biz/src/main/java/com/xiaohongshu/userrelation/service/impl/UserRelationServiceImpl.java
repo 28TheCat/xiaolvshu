@@ -452,6 +452,42 @@ public class UserRelationServiceImpl implements UserRelationService {
         return PageResponse.success(data, pageNo, total, pageSize);
     }
 
+    @Override
+    public boolean isFollowing(Long userId, Long targetUserId) {
+        if (userId == null || targetUserId == null || userId <= 0 || targetUserId <= 0) return false;
+        Double cached = redis.opsForZSet().score(followingKey(userId.toString()), targetUserId.toString());
+        return cached != null || followingDOMapper.countFollowingTarget(userId, targetUserId) > 0;
+    }
+
+    @Override
+    public long countFollowers(String userId) {
+        String validUserId = requireUserId(userId);
+        String key = followersKey(validUserId);
+        if (Boolean.FALSE.equals(redis.hasKey(key))) {
+            return followingDOMapper.countByFansUserId(Long.parseLong(validUserId));
+        }
+        Long count = redis.opsForZSet().zCard(key);
+        return count == null ? 0L : count;
+    }
+
+    @Override
+    public PageResponse<FindFollowingUserRspVO> findMutualFollows(Long userId, long pageNo) {
+        if (userId == null || userId <= 0 || pageNo <= 0) {
+            throw new IllegalArgumentException("用户 ID 和页码必须为正数");
+        }
+        List<Long> mutual = new ArrayList<>();
+        for (long offset = 0; ; offset += 100) {
+            List<Long> page = getFollowing(userId.toString(), offset, 100).stream().map(Long::valueOf).toList();
+            mutual.addAll(page.stream().filter(id -> isFollowing(id, userId)).toList());
+            if (page.size() < 100) break;
+        }
+        long pageSize = 10;
+        long offset = PageResponse.getOffset(pageNo, pageSize);
+        List<FindFollowingUserRspVO> users = offset >= mutual.size() ? List.of()
+                : mapFollowingUsers(mutual.subList((int) offset, (int) Math.min(offset + pageSize, mutual.size())));
+        return PageResponse.success(users, pageNo, mutual.size(), pageSize);
+    }
+
     private List<FindFansUserRspVO> mapFansUsers(List<Long> userIds) {
         if (userIds.isEmpty()) {
             return List.of();

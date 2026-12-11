@@ -149,12 +149,12 @@ $env:SEARCH_BIND_ADDRESS = '0.0.0.0'
 `PUT /api/search/ik/dictionary` 全量替换词典，`GET /api/search/ik/dictionary` 查看当前词条。请求示例：
 
 ```powershell
-curl.exe -X PUT http://127.0.0.1:8080/api/search/ik/dictionary `
+curl.exe -X PUT http://127.0.0.1:8081/api/search/ik/dictionary `
   -H "Content-Type: application/json" `
   -d '{"words":["小红书","热重载词条"]}'
 ```
 
-将 `8080` 替换为本地网关端口；直接访问 Search 时使用 `http://127.0.0.1:8086/search/ik/dictionary`。发送 `{"words":[]}` 可清空自定义词典。ES 容器请求的纯文本源为 `http://host.docker.internal:8086/search/ik/dictionary/remote`，由 `docker/elasticsearch/IKAnalyzer.cfg.xml` 配置。IK 依据 `Last-Modified` 和 `ETag` 轮询词典并热加载；生效时间由插件轮询周期决定。词典保存在 `backend/data/ik/custom.dic`，也可通过 `IK_DICTIONARY_PATH` 指定其他持久化路径。
+默认本地网关端口是 `8081`；直接访问 Search 时使用 `http://127.0.0.1:8086/search/ik/dictionary`。发送 `{"words":[]}` 可清空自定义词典。ES 容器请求的纯文本源为 `http://host.docker.internal:8086/search/ik/dictionary/remote`，由 `docker/elasticsearch/IKAnalyzer.cfg.xml` 配置。IK 依据 `Last-Modified` 和 `ETag` 轮询词典并热加载；生效时间由插件轮询周期决定。词典默认保存在 Search 进程工作目录下的 `backend/data/ik/custom.dic`，也可通过 `IK_DICTIONARY_PATH` 指定其他持久化路径。
 
 ## Canal 笔记增量索引
 
@@ -398,8 +398,8 @@ auth:
 从 `backend` 目录构建并分别启动认证服务和网关：
 
 ```powershell
-mvn -pl auth,gateway -am package -DskipTests
-java -jar auth/target/auth-0.0.1-SNAPSHOT.jar
+mvn -pl auth/auth-biz,gateway -am package -DskipTests
+java -jar auth/auth-biz/target/auth-biz-0.0.1-SNAPSHOT.jar
 # 在另一个终端运行
 java -jar gateway/target/gateway-0.0.1-SNAPSHOT.jar
 ```
@@ -482,7 +482,7 @@ Broker 默认关闭自动创建 Topic，因此评论点赞消费者和缓存广�
 
 密码接口均为 JSON POST：`/user/password/set`（已登录，提交 `code`、`password`，验证码发往账号绑定手机号，仅允许首次设置）、`/user/password/change`（已登录，提交 `oldPassword`、`password`）、`/user/password/reset`（无需登录，提交 `phone`、`code`、`password`）。验证码通过现有发送接口获取，只能使用一次；找回不会自动创建账号。新密码长度为 8–72 个字符且 UTF-8 不超过 72 字节。密码事务提交后，所有旧版本会话（包括当前会话）均失效，须重新登录。网关地址须加 `/api` 前缀。
 
-上线前先在认证 MySQL 主库执行一次 `backend/auth/src/main/resources/db/session_version.sql`，再一起更新认证服务和网关。两者都通过 `DB_URL`、`DB_USERNAME`、`DB_PASSWORD` 连接同一主库，网关只需读取 `t_user` 的 `id` 和 `session_version`。升级前签发且没有版本的会话需要重新登录。
+上线前先在认证 MySQL 主库执行一次 `backend/auth/auth-biz/src/main/resources/db/session_version.sql`，再一起更新认证服务和网关。两者都通过 `DB_URL`、`DB_USERNAME`、`DB_PASSWORD` 连接同一主库，网关只需读取 `t_user` 的 `id` 和 `session_version`。升级前签发且没有版本的会话需要重新登录。
 
 密码哈希和会话版本在同一个 MySQL 事务中更新，回滚时原密码和会话继续有效。认证服务与网关逐次从主库校验版本，版本不符返回 401，版本查询失败返回 503。Redis 中的旧会话按原 TTL 自然过期，密码更新不批量注销 Redis 会话。
 
@@ -490,7 +490,7 @@ Broker 默认关闭自动创建 Topic，因此评论点赞消费者和缓存广�
 
 `user` 为普通用户，初始化权限包括 `note:publish`、`comment:publish`；笔记及评论发布接口尚未实现，权限码本身不会创建功能。`admin` 为管理员，初始化拥有上述权限和 `admin:diagnostics`，后者限制认证服务现有的 `GET /test2`、`POST /test2` 诊断接口；`GET /test` 只要求登录。没有自动赋予管理员角色的注册流程，也没有管理员账号管理接口。角色及权限由数据库查询，权限撤销后下一次权限检查即生效。Token 身份校验不会自动查询账号是否被禁用；禁用账号时应同时使其现有会话失效。
 
-数据库初始化脚本见 `backend/auth/src/main/resources/db/permissions.sql`，可重复执行，但它会补回脚本定义的角色权限，若有意撤销过这些权限请勿直接重跑。脚本只创建角色及权限，不会指定管理员账号；请先确认具体用户，再由受信任的数据库管理员分配 `admin` 角色。认证服务即使经网关保护，也应限制直接网络访问；网关只检查登录，细粒度权限由业务服务执行。
+数据库初始化脚本见 `backend/auth/auth-biz/src/main/resources/db/permissions.sql`，可重复执行，但它会补回脚本定义的角色权限，若有意撤销过这些权限请勿直接重跑。脚本只创建角色及权限，不会指定管理员账号；请先确认具体用户，再由受信任的数据库管理员分配 `admin` 角色。认证服务即使经网关保护，也应限制直接网络访问；网关只检查登录，细粒度权限由业务服务执行。
 
 ### 当前版本的刷新兼容修复
 

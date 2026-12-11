@@ -36,6 +36,11 @@ const userLists = ref({
   following: [],
   followers: []
 })
+const listPages = ref({
+  mutual: { pageNo: 0, totalPage: 0 },
+  following: { pageNo: 0, totalPage: 0 },
+  followers: { pageNo: 0, totalPage: 0 }
+})
 const loading = ref(false)
 
 const sliderStyle = computed(() => {
@@ -70,7 +75,7 @@ const fixedSliderStyle = computed(() => {
 
 
 
-async function loadUserList(type) {
+async function loadUserList(type, append = false) {
   loading.value = true
   try {
     const currentUserId = userStore.userInfo?.user_id
@@ -81,56 +86,38 @@ async function loadUserList(type) {
       return
     }
 
+    const pageNo = append ? listPages.value[type].pageNo + 1 : 1
     let response
     switch (type) {
       case 'mutual':
-        response = await userApi.getMutualFollows(currentUserId)
+        response = await userApi.getMutualFollows(currentUserId, { pageNo })
         break
       case 'following':
-        response = await userApi.getFollowing(currentUserId)
+        response = await userApi.getFollowing(currentUserId, { pageNo })
         break
       case 'followers':
-        response = await userApi.getFollowers(currentUserId)
+        response = await userApi.getFollowers(currentUserId, { pageNo })
         break
     }
 
-    if (response.success && response.data) {
-      let users = []
-
-      switch (type) {
-        case 'mutual':
-          users = response.data.mutualFollows || []
-          break
-        case 'following':
-          users = response.data.following || []
-          break
-        case 'followers':
-          users = response.data.followers || []
-          break
-      }
-
-      userLists.value[type] = users.map(user => {
-        const transformedUser = {
-          id: user.id,
-          nickname: user.nickname,
-          userId: user.user_id,
-          user_id: user.user_id,
-          avatar: user.avatar,
-          followers: user.fans_count || 0,
-          post_count: user.post_count || 0,
-          isFollowing: user.isFollowing || false,
-          isMutual: user.isMutual || false,
-          buttonType: user.buttonType || 'follow',
-          bio: user.bio,
-          followCount: user.follow_count || 0,
-          fansCount: user.fans_count || 0,
-          followedAt: user.followed_at
-        }
-
-        return transformedUser
-      })
+    if (response.success && Array.isArray(response.data)) {
+      const users = response.data.map(user => ({
+        id: user.userId,
+        userId: user.userId,
+        nickname: user.nickname,
+        avatar: user.avatar,
+        bio: user.introduction,
+        followers: 0,
+        post_count: 0,
+        isFollowing: user.isFollowing === true,
+        isMutual: user.isMutual === true,
+        buttonType: user.buttonType
+      }))
+      userLists.value[type] = append ? [...userLists.value[type], ...users] : users
+      listPages.value[type] = { pageNo: response.pageNo, totalPage: response.totalPage }
     } else {
       userLists.value[type] = []
+      listPages.value[type] = { pageNo: 0, totalPage: 0 }
     }
   } catch (error) {
     console.error(`加载${type}列表失败:`, error)
@@ -165,17 +152,22 @@ function onTabClick(tabName) {
   }
 }
 
-
-
-function handleUnfollow(user) {
-  const listName = activeTab.value === 'following' ? 'following' : 'followers'
-  const userIndex = userLists.value[listName].findIndex(u => u.userId === user.userId)
-  if (userIndex !== -1) {
+async function reloadLoadedLists() {
+  for (const type of tabs.value.map(tab => tab.name)) {
+    if (listPages.value[type].pageNo > 0) await loadUserList(type)
   }
 }
 
+async function handleFollow() {
+  await reloadLoadedLists()
+}
+
+async function handleUnfollow() {
+  await reloadLoadedLists()
+}
+
 function handleUserClick(user) {
-  const userUrl = `${window.location.origin}/user/${user.user_id}`
+  const userUrl = `${window.location.origin}/user/${user.userId}`
   window.open(userUrl, '_blank')
 }
 
@@ -232,6 +224,8 @@ onMounted(() => {
         <div class="user-list-container">
           <UserList :users="userLists.mutual" :loading="loading && activeTab === 'mutual'" @follow="handleFollow"
             @unfollow="handleUnfollow" @userClick="handleUserClick" />
+          <button v-if="listPages.mutual.pageNo < listPages.mutual.totalPage" class="load-more"
+            :disabled="loading" @click="loadUserList('mutual', true)">加载更多</button>
         </div>
       </div>
 
@@ -241,6 +235,8 @@ onMounted(() => {
         <div class="user-list-container">
           <UserList :users="userLists.following" :loading="loading && activeTab === 'following'" @follow="handleFollow"
             @unfollow="handleUnfollow" @userClick="handleUserClick" />
+          <button v-if="listPages.following.pageNo < listPages.following.totalPage" class="load-more"
+            :disabled="loading" @click="loadUserList('following', true)">加载更多</button>
         </div>
       </div>
 
@@ -250,6 +246,8 @@ onMounted(() => {
         <div class="user-list-container">
           <UserList :users="userLists.followers" :loading="loading && activeTab === 'followers'" @follow="handleFollow"
             @unfollow="handleUnfollow" @userClick="handleUserClick" />
+          <button v-if="listPages.followers.pageNo < listPages.followers.totalPage" class="load-more"
+            :disabled="loading" @click="loadUserList('followers', true)">加载更多</button>
         </div>
       </div>
     </div>
@@ -260,6 +258,22 @@ onMounted(() => {
 </template>
 
 <style scoped>
+.load-more {
+  display: block;
+  margin: 16px auto 24px;
+  padding: 9px 24px;
+  border: 1px solid var(--border-color-primary);
+  border-radius: 18px;
+  color: var(--text-color-primary);
+  background: var(--bg-color-primary);
+  cursor: pointer;
+}
+
+.load-more:disabled {
+  cursor: wait;
+  opacity: 0.6;
+}
+
 /* ---------- 1. 全局样式设置 ---------- */
 * {
   box-sizing: border-box;

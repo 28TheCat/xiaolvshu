@@ -158,6 +158,20 @@ export function supportsThumbnail(url) {
  * @returns {string} 缩略图 URL
  */
 export function getThumbnailUrl(url, width = 480, options = {}) {
+  if (typeof url === 'string' && url.startsWith('https://images.unsplash.com/')) {
+    const thumbnail = new URL(url)
+    if (thumbnail.searchParams.has('s')) return url
+
+    const originalWidth = Number(thumbnail.searchParams.get('w'))
+    const originalQuality = Number(thumbnail.searchParams.get('q'))
+    const { quality = 75 } = options
+    thumbnail.searchParams.set('w', originalWidth > 0 ? Math.min(originalWidth, width) : width)
+    if (quality) {
+      thumbnail.searchParams.set('q', originalQuality > 0 ? Math.min(originalQuality, quality) : quality)
+    }
+    return thumbnail.href
+  }
+
   if (!url || typeof url !== 'string' || !supportsThumbnail(url)) {
     return url
   }

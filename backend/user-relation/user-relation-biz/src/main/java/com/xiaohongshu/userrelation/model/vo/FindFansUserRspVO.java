@@ -18,4 +18,10 @@ public class FindFansUserRspVO {
     private String nickname;
 
     private String introduction;
+
+    private Boolean isFollowing;
+
+    private Boolean isMutual;
+
+    private String buttonType;
 }

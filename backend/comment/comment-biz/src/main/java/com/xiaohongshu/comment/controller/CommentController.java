@@ -1,6 +1,7 @@
 package com.xiaohongshu.comment.controller;
 
 import com.xiaohongshu.comment.api.PublishCommentRequest;
+import com.xiaohongshu.comment.api.ReplyCommentRequest;
 import com.xiaohongshu.comment.service.CommentService;
 import com.xiaohongshu.common.Response;
 import com.xiaohongshu.common.response.PageResponse;
@@ -10,6 +11,8 @@ import com.xiaohongshu.comment.model.vo.FindCommentPageListReqVO;
 import com.xiaohongshu.comment.model.vo.FindCommentItemRspVO;
 import com.xiaohongshu.comment.model.vo.CommentLikeReqVO;
 import com.xiaohongshu.comment.model.vo.DeleteCommentReqVO;
+import com.xiaohongshu.comment.model.vo.EditCommentReqVO;
+import com.xiaohongshu.comment.model.vo.TopCommentReqVO;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpHeaders;
 import org.springframework.validation.annotation.Validated;
@@ -48,6 +51,27 @@ public class CommentController {
     @PostMapping("/publish")
     public Response<Void> publishComment(@Valid @RequestBody PublishCommentRequest request) {
         commentService.publishComment(request);
+        return Response.success();
+    }
+
+    /** 回复评论。 */
+    @PostMapping("/reply")
+    public Response<Void> replyComment(@Valid @RequestBody ReplyCommentRequest request) {
+        commentService.replyComment(request);
+        return Response.success();
+    }
+
+    /** 编辑当前用户自己的评论。 */
+    @PostMapping("/edit")
+    public Response<Void> editComment(@Valid @RequestBody EditCommentReqVO request) {
+        commentService.editComment(request);
+        return Response.success();
+    }
+
+    /** 笔记作者置顶或取消置顶一级评论。 */
+    @PostMapping("/top")
+    public Response<Void> topComment(@Valid @RequestBody TopCommentReqVO request) {
+        commentService.topComment(request);
         return Response.success();
     }
 

@@ -1895,9 +1895,9 @@ const getCommentUserHoverConfig = (comment) => {
 
       // 获取用户统计数据
       let userStats = {
-        follow_count: 0,
-        fans_count: 0,
-        likes_and_collects: 0
+        followingTotal: 0,
+        fansTotal: 0,
+        likeAndCollectTotal: 0
       }
 
       try {
@@ -1992,9 +1992,9 @@ const getCommentUserHoverConfig = (comment) => {
         nickname: userInfo.nickname,
         bio: userInfo.bio,
         verified: comment.verified || false,
-        followCount: userStats.follow_count || 0,
-        fansCount: userStats.fans_count || 0,
-        likeAndCollectCount: userStats.likes_and_collects || 0,
+        followCount: userStats.followingTotal || 0,
+        fansCount: userStats.fansTotal || 0,
+        likeAndCollectCount: userStats.likeAndCollectTotal || 0,
         isFollowing: followStatus.followed,
         isMutual: followStatus.isMutual,
         buttonType: followStatus.buttonType,
@@ -2059,9 +2059,9 @@ const getAuthorUserHoverConfig = () => {
 
       // 获取用户统计数据
       let userStats = {
-        follow_count: 0,
-        fans_count: 0,
-        likes_and_collects: 0
+        followingTotal: 0,
+        fansTotal: 0,
+        likeAndCollectTotal: 0
       }
 
       try {
@@ -2147,9 +2147,9 @@ const getAuthorUserHoverConfig = () => {
         nickname: userInfo.nickname,
         bio: userInfo.bio,
         verified: authorData.value.verified || false,
-        followCount: userStats.follow_count || 0,
-        fansCount: userStats.fans_count || 0,
-        likeAndCollectCount: userStats.likes_and_collects || 0,
+        followCount: userStats.followingTotal || 0,
+        fansCount: userStats.fansTotal || 0,
+        likeAndCollectCount: userStats.likeAndCollectTotal || 0,
         isFollowing: followStatus.followed,
         isMutual: followStatus.isMutual,
         buttonType: followStatus.buttonType,
@@ -2884,6 +2884,8 @@ onMounted(async () => {
     isAnimating.value = false
   }, 400)
 
+  // 图片加载失败或过慢时，用默认宽度显示弹窗，避免一直等待。
+
   if (userStore.isLoggedIn && !userStore.userInfo) {
     userStore.initUserInfo()
   }
@@ -3070,7 +3072,7 @@ function handleAvatarError(event) {
   height: 90vh;
   max-height: 1020px;
   background: var(--bg-color-primary);
-  border-radius: 12px;
+  border-radius: 20px;
   overflow: hidden;
   position: relative;
   display: flex;

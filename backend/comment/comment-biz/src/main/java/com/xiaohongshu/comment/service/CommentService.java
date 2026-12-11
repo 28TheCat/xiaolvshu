@@ -1,11 +1,14 @@
 package com.xiaohongshu.comment.service;
 
 import com.xiaohongshu.comment.api.PublishCommentRequest;
+import com.xiaohongshu.comment.api.ReplyCommentRequest;
 import com.xiaohongshu.comment.model.vo.FindChildCommentItemRspVO;
 import com.xiaohongshu.comment.model.vo.FindChildCommentPageListReqVO;
 import com.xiaohongshu.comment.model.vo.FindCommentPageListReqVO;
 import com.xiaohongshu.comment.model.vo.FindCommentItemRspVO;
 import com.xiaohongshu.comment.model.vo.DeleteCommentReqVO;
+import com.xiaohongshu.comment.model.vo.EditCommentReqVO;
+import com.xiaohongshu.comment.model.vo.TopCommentReqVO;
 import com.xiaohongshu.common.response.PageResponse;
 import java.util.List;
 
@@ -14,6 +17,15 @@ public interface CommentService {
 
     /** 发布评论。 */
     void publishComment(PublishCommentRequest request);
+
+    /** 回复指定评论。 */
+    void replyComment(ReplyCommentRequest request);
+
+    /** 编辑当前用户自己的评论。 */
+    void editComment(EditCommentReqVO request);
+
+    /** 由笔记作者置顶或取消置顶一级评论。 */
+    void topComment(TopCommentReqVO request);
 
     /** 为指定评论添加当前用户的点赞。 */
     void likeComment(long commentId);

@@ -3,6 +3,10 @@ package com.xiaohongshu.storage;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.xiaohongshu.storage.api.FileFeignApi;
 import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
+import java.io.FileNotFoundException;
+import java.awt.image.BufferedImage;
+import javax.imageio.ImageIO;
 import java.io.IOException;
 import java.io.InputStream;
 import java.util.Map;
@@ -27,6 +31,9 @@ import org.springframework.test.web.servlet.MockMvc;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.asyncDispatch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.head;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.hamcrest.Matchers.containsString;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
@@ -129,8 +136,9 @@ class ObjectStorageIntegrationTest {
                 }
 
                 @Override
-                public Metadata stat(String key) {
+                public Metadata stat(String key) throws FileNotFoundException {
                     var file = files.get(key);
+                    if (file == null) throw new FileNotFoundException();
                     return new Metadata(file.bytes().length, file.contentType());
                 }
 
@@ -149,5 +157,36 @@ class ObjectStorageIntegrationTest {
         }
 
         private record StoredFile(byte[] bytes, String contentType) {}
+    }
+
+    @Test
+    void preparesImmutableCoverAndKeepsOriginalMedia() throws Exception {
+        var buffer = new ByteArrayOutputStream();
+        ImageIO.write(new BufferedImage(900, 1200, BufferedImage.TYPE_INT_RGB), "png", buffer);
+        byte[] original = buffer.toByteArray();
+        var upload = mvc.perform(multipart("/upload/single")
+                        .file(new MockMultipartFile("file", "original.png", "image/png", original)))
+                .andExpect(status().isOk()).andReturn();
+        String url = json.readTree(upload.getResponse().getContentAsString()).path("data").path("url").asText();
+        var prepare = post(FileFeignApi.PREPARE_COVER).contentType(MediaType.TEXT_PLAIN).content(url);
+        var first = mvc.perform(prepare).andExpect(status().isOk()).andReturn();
+        String id = json.readTree(first.getResponse().getContentAsString()).path("data").asText();
+        assertThat(id).matches("[0-9a-f]{64}");
+        mvc.perform(prepare).andExpect(jsonPath("$.data").value(id));
+
+        String thumbnail = "/media/cover-v1/" + id + ".jpg";
+        mvc.perform(head(thumbnail)).andExpect(status().isOk())
+                .andExpect(header().string(HttpHeaders.CACHE_CONTROL, containsString("immutable")));
+        var download = mvc.perform(get(thumbnail)).andExpect(request().asyncStarted()).andReturn();
+        var image = mvc.perform(asyncDispatch(download)).andExpect(content().contentType(MediaType.IMAGE_JPEG))
+                .andReturn().getResponse().getContentAsByteArray();
+        BufferedImage cover = ImageIO.read(new ByteArrayInputStream(image));
+        assertThat(cover.getWidth()).isEqualTo(480);
+        assertThat(cover.getHeight()).isEqualTo(640);
+
+        var originalDownload = mvc.perform(get(url.substring("/api".length()))).andReturn();
+        mvc.perform(asyncDispatch(originalDownload)).andExpect(content().bytes(original));
+        mvc.perform(post(FileFeignApi.PREPARE_COVER).contentType(MediaType.TEXT_PLAIN)
+                .content("http://127.0.0.1/image")).andExpect(jsonPath("$.data").doesNotExist());
     }
 }

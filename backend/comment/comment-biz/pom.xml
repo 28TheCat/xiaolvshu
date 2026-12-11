@@ -40,6 +40,11 @@
         </dependency>
         <dependency>
             <groupId>com.xiaohongshu</groupId>
+            <artifactId>note-api</artifactId>
+            <version>${project.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>com.xiaohongshu</groupId>
             <artifactId>kv-api</artifactId>
             <version>${project.version}</version>
         </dependency>

@@ -72,18 +72,19 @@ onMounted(() => {
 </script>
 
 <template>
-  <nav class="sidebar">
+  <nav class="sidebar" aria-label="主导航">
     <ul class="sidebar-menu">
 
       <li>
-        <div class="sidebar-link" @click="handleExploreClick"
+        <a href="/explore" class="sidebar-link" @click="handleExploreClick"
+          :aria-current="route.path.startsWith('/explore') ? 'page' : undefined"
           :class="{ 'active-link': route.path.startsWith('/explore') }">
           <span class="sidebar-icon">
             <SvgIcon :name="menuItems[0].icon" width="24px" height="24px"
               :class="{ active: route.path.startsWith('/explore') }" />
           </span>
           <span class="sidebar-label">{{ menuItems[0].label }}</span>
-        </div>
+        </a>
       </li>
 
       <li v-for="item in menuItems.slice(1, 3)" :key="item.label"
@@ -124,14 +125,12 @@ onMounted(() => {
     <div class="sidebar-footer">
       <DropdownMenu direction="up">
         <template #trigger>
-          <li class="sidebar-footer-item">
-            <div class="sidebar-link">
+          <button type="button" class="sidebar-link sidebar-footer-item">
               <span class="sidebar-icon">
                 <SvgIcon :name="menuItems[4].icon" width="24px" height="24px" />
               </span>
               <span class="sidebar-label">{{ menuItems[4].label }}</span>
-            </div>
-          </li>
+          </button>
         </template>
         <template #menu>
           <CommonMenu />
@@ -147,15 +146,16 @@ onMounted(() => {
 .sidebar {
   display: flex;
   flex-direction: column;
-  width: 228px;
+  width: var(--community-sidebar);
+  box-sizing: border-box;
   background: var(--bg-color-primary);
   position: fixed;
   z-index: 100;
-  left: max(calc(50% - 750px), 0px);
+  left: max(calc((100% - var(--community-width)) / 2), 0px);
   top: 72px;
   height: calc(100vh - 72px);
-  overflow-y: auto;
-  padding: 12px;
+  overflow: visible;
+  padding: 12px 20px 12px 4px;
   justify-content: space-between;
   transition: border-color 0.2s ease, background-color 0.2s ease;
 }
@@ -183,9 +183,11 @@ onMounted(() => {
   font-size: 16px;
   font-weight: 700;
   height: 48px;
-  margin-bottom: 8px;
+  margin-bottom: 6px;
   border-radius: 999px;
   list-style: none;
+  border: 0;
+  background: transparent;
   cursor: pointer;
 }
 
@@ -198,7 +200,7 @@ onMounted(() => {
   align-items: center;
   width: 100%;
   height: 100%;
-  padding: 0px 16px;
+  padding: 0 16px;
   color: var(--text-color-primary);
   text-decoration: none;
   border-radius: 999px;
@@ -215,16 +217,12 @@ onMounted(() => {
   transition: border-color 0.2s ease, background-color 0.2s ease;
 }
 
-.sidebar-footer-item .sidebar-link:hover {
-  background: transparent;
-}
-
 .icon {
   color: var(--text-color-tertiary);
 }
 
 .active {
-  color: var(--text-color-primary);
+  color: inherit;
 }
 
 .sidebar-icon {
@@ -245,6 +243,11 @@ onMounted(() => {
   margin-bottom: 20px;
 }
 
+.sidebar-footer :deep(.dropdown-up) {
+  left: 0;
+  right: auto;
+}
+
 .theme-switcher-container {
   padding: 0;
 }
@@ -256,13 +259,13 @@ onMounted(() => {
   justify-content: center;
   width: 100%;
   height: 100%;
-  padding: 0px 16px;
+  padding: 0 12px;
   background: var(--primary-color);
   color: white;
   border: none;
   border-radius: 999px;
   font-size: 16px;
-  font-weight: 700;
+  font-weight: 600;
   cursor: pointer;
 }
 
@@ -283,8 +286,8 @@ onMounted(() => {
   align-items: center;
   justify-content: center;
   z-index: 1000;
-  top: 15px;
-  left: 100px;
+  top: 12px;
+  right: 10px;
 }
 
 /* 移动端隐藏侧边栏 */

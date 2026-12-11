@@ -50,19 +50,19 @@ const userInfo = ref({
   avatar: '',
   bio: '',
   location: '',
-  follow_count: 0,
-  fans_count: 0,
+  followingTotal: 0,
+  fansTotal: 0,
   like_count: 0
 })
 
 // 用户统计信息
 const userStats = ref({
-  follow_count: 0,
-  fans_count: 0,
+  followingTotal: 0,
+  fansTotal: 0,
   post_count: 0,
   like_count: 0,
   collect_count: 0,
-  likes_and_collects: 0
+  likeAndCollectTotal: 0
 })
 
 // 关注状态
@@ -296,15 +296,15 @@ onMounted(async () => {
       <UserPersonalityTags :user-info="userInfo" />
       <div class="user-interactions">
         <div class="interaction-item">
-          <span class="count">{{ userStats.follow_count || 0 }}</span>
+          <span class="count">{{ userStats.followingTotal || 0 }}</span>
           <span class="shows">关注</span>
         </div>
         <div class="interaction-item">
-          <span class="count">{{ userStats.fans_count || 0 }}</span>
+          <span class="count">{{ userStats.fansTotal || 0 }}</span>
           <span class="shows">粉丝</span>
         </div>
         <div class="interaction-item">
-          <span class="count">{{ userStats.likes_and_collects || 0 }}</span>
+          <span class="count">{{ userStats.likeAndCollectTotal || 0 }}</span>
           <span class="shows">获赞与收藏</span>
         </div>
       </div>

@@ -137,7 +137,7 @@
   <select id="selectTopLevelPageList" resultMap="BaseResultMap">
     select <include refid="Base_Column_List" /> from t_comment
     where note_id = #{noteId} and `level` = 0
-    order by heat desc, id desc limit #{offset}, #{pageSize}
+    order by is_top desc, heat desc, id desc limit #{offset}, #{pageSize}
   </select>
   <select id="selectTopLevelByIds" resultMap="BaseResultMap">
     select <include refid="Base_Column_List" /> from t_comment
@@ -173,6 +173,20 @@
       #{commentId}
     </foreach>
   </select>
+  <update id="setTopLevelCommentStatus">
+    update t_comment
+    set is_top = case when id = #{commentId} then #{isTop} else 0 end,
+        update_time = now()
+    where note_id = #{noteId} and `level` = 0 and (id = #{commentId} or #{isTop} = 1)
+  </update>
+  <update id="updateCommentContentFields">
+    update t_comment
+    set content_uuid = #{contentUuid,jdbcType=VARCHAR},
+        is_content_empty = #{contentEmpty,jdbcType=BIT},
+        image_url = #{imageUrl,jdbcType=VARCHAR},
+        update_time = #{updateTime,jdbcType=TIMESTAMP}
+    where id = #{commentId,jdbcType=BIGINT}
+  </update>
   <delete id="deleteByPrimaryKey" parameterType="java.lang.Long">
     <!--
       Generated Code - @mbg.generated

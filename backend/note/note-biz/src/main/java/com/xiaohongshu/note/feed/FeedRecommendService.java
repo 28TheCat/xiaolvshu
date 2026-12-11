@@ -28,6 +28,7 @@ import java.util.Objects;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 import org.springframework.data.redis.core.StringRedisTemplate;
+import org.springframework.dao.DataAccessException;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.web.server.ResponseStatusException;
@@ -44,14 +45,49 @@ public class FeedRecommendService {
     private final StringRedisTemplate redis;
     private final ObjectMapper objectMapper;
     private final UserFeignApi users;
+    private final CoverThumbnailIndex thumbnails;
+    private final FollowingRelationClient relations;
 
     public FeedRecommendService(NoteDOMapper notes, NoteLikeMapper interactions, StringRedisTemplate redis,
-            ObjectMapper objectMapper, UserFeignApi users) {
+            ObjectMapper objectMapper, UserFeignApi users, FollowingRelationClient relations, CoverThumbnailIndex thumbnails) {
         this.notes = notes;
         this.interactions = interactions;
         this.redis = redis;
         this.objectMapper = objectMapper;
         this.users = users;
+        this.thumbnails = thumbnails;
+        this.relations = relations;
+    }
+
+    public FollowingFeedPage following(long userId, int page, int size) {
+        if (userId <= 0 || page <= 0 || size < 1 || size > 50) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "用户 ID、页码或每页数量无效");
+        }
+        List<Long> creatorIds = new ArrayList<>();
+        for (long offset = 0; ; offset += 100) {
+            Response<List<Long>> response = relations.followingIds(userId, offset, 100);
+            if (response == null || !response.isSuccess() || response.getData() == null) {
+                throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "无法读取关注列表");
+            }
+            creatorIds.addAll(response.getData());
+            if (response.getData().size() < 100) break;
+        }
+        long total = creatorIds.isEmpty() ? 0 : notes.countFollowingFeed(creatorIds);
+        long offset = (long) (page - 1) * size;
+        List<FeedNoteView> posts = List.of();
+        if (offset < total) {
+            List<NoteDO> rows = notes.selectFollowingFeed(creatorIds, offset, size + 1);
+            List<NoteDO> pageRows = rows.size() > size ? rows.subList(0, size) : rows;
+            if (!pageRows.isEmpty()) {
+                List<Long> noteIds = pageRows.stream().map(NoteDO::getId).toList();
+                Map<Long, FeedEngagementRow> engagement = notes.selectFeedEngagement(noteIds).stream()
+                        .collect(Collectors.toMap(FeedEngagementRow::getNoteId, Function.identity(), (a, b) -> a));
+                posts = enrichCardState(pageRows.stream().map(note -> toView(note, engagement.get(note.getId())))
+                        .toList(), userId);
+            }
+        }
+        long pages = total == 0 ? 0 : (total + size - 1) / size;
+        return new FollowingFeedPage(posts, new FollowingFeedPage.Pagination(page, size, total, pages));
     }
 
     public FeedRecommendRsp recommend(FeedRecommendReq request, Long userId) {
@@ -114,14 +150,24 @@ public class FeedRecommendService {
         Map<Long, FindUserByIdRspDTO> authorMap = authors;
         Set<Long> likedIds = liked;
         Set<Long> collectedIds = collected;
+        Map<String, String> coverUrls = findCoverUrls(page);
         return page.stream().map(item -> {
             FindUserByIdRspDTO author = authorMap.get(item.creatorId());
             return new FeedNoteView(item.noteId(), item.title(), item.creatorId(), item.type(), item.images(),
-                    item.cover(), item.videoUri(), item.topicName(), item.createTime(),
+                    item.cover(), item.cover() == null ? null : coverUrls.get(item.cover()),
+                    item.videoUri(), item.topicName(), item.createTime(),
                     author == null ? null : author.nickName(), author == null ? null : author.avatar(),
                     item.likeTotal(), item.collectTotal(), item.commentTotal(), likedIds.contains(item.noteId()),
                     collectedIds.contains(item.noteId()), item.isTop(), item.visible(), item.status());
         }).toList();
+    }
+
+    private Map<String, String> findCoverUrls(List<FeedNoteView> page) {
+        try {
+            return thumbnails.findReady(page.stream().map(FeedNoteView::cover).toList());
+        } catch (DataAccessException unavailable) {
+            return Map.of();
+        }
     }
 
     private Set<Long> findCurrentlyVisibleIds(List<FeedNoteView> snapshot) {
@@ -236,7 +282,7 @@ public class FeedRecommendService {
                         .map(String::trim).filter(value -> !value.isBlank()).toList();
         String cover = images.isEmpty() ? note.getVideoUri() : images.get(0);
         return new FeedNoteView(note.getId(), note.getTitle(), note.getCreatorId(), note.getType(), images,
-                cover, note.getVideoUri(), note.getTopicName(), note.getCreateTime(), null, null,
+                cover, null, note.getVideoUri(), note.getTopicName(), note.getCreateTime(), null, null,
                 engagement == null ? 0L : engagement.getLikeTotal(),
                 engagement == null ? 0L : engagement.getCollectTotal(),
                 engagement == null ? 0L : engagement.getCommentTotal(), false, false,

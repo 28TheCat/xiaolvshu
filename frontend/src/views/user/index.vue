@@ -25,12 +25,12 @@ const defaultBackground = new URL('@/assets/imgs/default-background.png', import
 
 // 用户统计信息
 const userStats = ref({
-  follow_count: 0,
-  fans_count: 0,
+  followingTotal: 0,
+  fansTotal: 0,
   post_count: 0,
   like_count: 0,
   collect_count: 0,
-  likes_and_collects: 0
+  likeAndCollectTotal: 0
 })
 
 // 编辑资料模态框
@@ -348,15 +348,15 @@ function handleCollect(data) {
       <UserPersonalityTags :user-info="userStore.userInfo" />
       <div class="user-interactions">
         <div class="interaction-item" @click="goToFollowList('following')">
-          <span class="count">{{ formatNumber(userStats.follow_count) }}</span>
+          <span class="count">{{ formatNumber(userStats.followingTotal) }}</span>
           <span class="shows">关注</span>
         </div>
         <div class="interaction-item" @click="goToFollowList('followers')">
-          <span class="count">{{ formatNumber(userStats.fans_count) }}</span>
+          <span class="count">{{ formatNumber(userStats.fansTotal) }}</span>
           <span class="shows">粉丝</span>
         </div>
         <div class="interaction-item">
-          <span class="count">{{ formatNumber(userStats.likes_and_collects) }}</span>
+          <span class="count">{{ formatNumber(userStats.likeAndCollectTotal) }}</span>
           <span class="shows">获赞与收藏</span>
         </div>
       </div>

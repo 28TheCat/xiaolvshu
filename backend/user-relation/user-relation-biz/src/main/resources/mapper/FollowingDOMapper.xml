@@ -33,6 +33,10 @@
   <select id="countByFansUserId" resultType="long">
     select count(*) from t_follower where user_id = #{userId,jdbcType=BIGINT}
   </select>
+  <select id="countFollowingTarget" resultType="long">
+    select count(*) from t_following where user_id = #{userId,jdbcType=BIGINT}
+      and following_user_id = #{followingUserId,jdbcType=BIGINT}
+  </select>
   <insert id="insertFollow" parameterType="com.xiaohongshu.userrelation.domain.dataobject.FollowingDO"
           useGeneratedKeys="true" keyProperty="id" keyColumn="id">
     insert into t_following (user_id, following_user_id, create_time)

@@ -12,95 +12,56 @@
 </template>
 
 <script setup>
-import { ref, onMounted, onUnmounted } from 'vue'
+import { useMediaQuery } from '@vueuse/core'
 import Sidebar from './components/Sidebar.vue'
 import LayoutHeader from './components/LayoutHeader.vue'
 import LayoutFooter from './components/LayoutFooter.vue'
 
-const showSidebar = ref(window.innerWidth > 960)
-const handleResize = () => {
-  showSidebar.value = window.innerWidth > 960
-}
-onMounted(() => {
-  window.addEventListener('resize', handleResize)
-})
-onUnmounted(() => {
-  window.removeEventListener('resize', handleResize)
-})
+const showSidebar = useMediaQuery('(min-width: 961px)')
 </script>
 
 <style scoped>
 .layout-container {
-  display: flex;
+  --community-width: 1500px;
+  --community-sidebar: 250px;
+  --community-gutter: 26px;
+  width: min(100%, var(--community-width));
   min-height: 100vh;
-  background-color: var(--bg-color-primary);
-  min-width: 320px;
-  margin: 0;
-  width: 100%;
-  overflow-x: hidden;
-  position: relative;
+  margin: 0 auto;
   box-sizing: border-box;
-  transition: background-color 0.2s ease;
-
 }
 
 .main-content {
-  flex: 1;
-  display: flex;
-  flex-direction: column;
   min-width: 0;
   min-height: 100vh;
-  transition: margin-left 0.3s;
-  width: 100%;
-  overflow-x: hidden;
 }
 
-/* 大屏模式下主内容区域留出侧边栏空间 */
 .main-content.with-sidebar {
-  margin-left: 228px;
-  width: calc(100% - 228px);
+  margin-left: var(--community-sidebar);
 }
 
 .content-wrapper {
-  flex: 1;
-  margin: 0 auto;
-  width: 100%;
-  max-width: 1200px;
-  padding: 0;
-  box-sizing: border-box;
-  padding-bottom: 48px;
   display: flex;
   flex-direction: column;
-  justify-content: flex-start;
-  background-color: var(--bg-color-primary);
-  transition: background-color 0.2s ease;
+  width: 100%;
+  max-width: 1200px;
+  margin: 0 auto;
+  box-sizing: border-box;
 }
 
 @media (max-width: 960px) {
-  .main-content {
-    margin-left: 0;
+  .layout-container {
+    --community-gutter: 22px;
   }
 
   .content-wrapper {
-    padding-bottom: 48px;
-  }
-}
-
-@media (max-width: 768px) {
-  .content-wrapper {
-    padding-bottom: 48px;
+    padding-bottom: calc(48px + env(safe-area-inset-bottom));
   }
 }
 
-@media (max-width: 480px) {
-  .content-wrapper {
-    padding-bottom: 48px;
-  }
-}
-
-@media (min-width: 961px) {
-  .content-wrapper {
-    padding-bottom: 0;
+@media (max-width: 540px) {
+  .layout-container {
+    --community-gutter: clamp(14px, 5.35vw, 22px);
   }
 }
 </style>

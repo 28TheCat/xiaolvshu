@@ -119,6 +119,14 @@ public class NoteController {
         return Response.success(toView(notes.find(requireUser(userId), noteId)));
     }
 
+    /** 校验当前用户是否为指定笔记作者，供内部业务权限检查使用。 */
+    @GetMapping("/{noteId}/owner")
+    public Response<Boolean> isOwner(
+            @RequestHeader(value = GlobalConstants.USER_ID_HEADER, required = false) Long userId,
+            @PathVariable long noteId) {
+        return Response.success(notes.isOwner(requireUser(userId), noteId));
+    }
+
     /** 更新当前用户笔记的正文。 */
     @PatchMapping("/{noteId}")
     public Response<NoteView> update(

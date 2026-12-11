@@ -14,11 +14,11 @@ import java.util.List;
 @Component
 public class UserCountRedisWriter {
 
-    private static final DefaultRedisScript<Long> APPLY_RELATION_EVENT = new DefaultRedisScript<>();
+    private static final DefaultRedisScript<String> APPLY_RELATION_EVENT = new DefaultRedisScript<>();
 
     static {
         APPLY_RELATION_EVENT.setLocation(new ClassPathResource("lua/update_user_count.lua"));
-        APPLY_RELATION_EVENT.setResultType(Long.class);
+        APPLY_RELATION_EVENT.setResultType(String.class);
     }
 
     private final StringRedisTemplate redis;
@@ -57,20 +57,20 @@ public class UserCountRedisWriter {
         Assert.isTrue(event.getType() != null && (event.getType() == 0 || event.getType() == 1), "type 只支持 0 或 1");
         Assert.isTrue(event.getEventTime() != null && event.getEventTime() > 0, "eventTime 必须为正数");
 
-        Long delta = redis.execute(APPLY_RELATION_EVENT,
+        String result = redis.execute(APPLY_RELATION_EVENT,
                 List.of(RedisKeyConstants.buildCountUserKey(countOwnerId)),
                 countField,
                 RedisKeyConstants.buildRelationEventField(relationUserId),
                 Long.toString(event.getEventTime()),
                 Integer.toString(event.getType()));
-        if (delta == null) {
+        if (result == null) {
             throw new IllegalStateException("Redis 用户计数脚本未返回结果");
         }
-        Object totalValue = redis.opsForHash().get(RedisKeyConstants.buildCountUserKey(countOwnerId), countField);
-        if (totalValue == null) {
-            throw new IllegalStateException("Redis 用户计数写入后读取失败");
+        String[] values = result.split(":", -1);
+        if (values.length != 2) {
+            throw new IllegalStateException("Redis 用户计数脚本返回格式错误");
         }
-        return new CountUpdateResult(Long.parseLong(totalValue.toString()), delta);
+        return new CountUpdateResult(Long.parseLong(values[1]), Long.parseLong(values[0]));
     }
 
     public record CountUpdateResult(Long total, Long delta) {

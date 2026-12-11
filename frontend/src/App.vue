@@ -1,6 +1,6 @@
 <script setup>
 import { RouterView } from 'vue-router'
-import { onMounted } from 'vue'
+import { defineAsyncComponent, onMounted, ref } from 'vue'
 import { useUserStore } from '@/stores/user'
 import { useAuthStore } from '@/stores/auth'
 import { useAboutStore } from '@/stores/about'
@@ -8,15 +8,16 @@ import { useChangePasswordStore } from '@/stores/changePassword'
 import { useKeyboardShortcutsStore } from '@/stores/keyboardShortcuts'
 import { useAccountSecurityStore } from '@/stores/accountSecurity'
 import { useVerifiedStore } from '@/stores/verified'
-import AuthModal from '@/components/modals/AuthModal.vue'
-import ResetPasswordModal from '@/components/modals/ResetPasswordModal.vue'
-import AboutModal from '@/components/modals/AboutModal.vue'
-import ChangePasswordModal from '@/components/modals/ChangePasswordModal.vue'
-import KeyboardShortcutsModal from '@/components/modals/KeyboardShortcutsModal.vue'
-import AccountSecurityModal from '@/components/modals/AccountSecurityModal.vue'
-import VerifiedModal from '@/components/modals/VerifiedModal.vue'
 import ConfirmDialog from '@/components/ConfirmDialog.vue'
 import { useConfirm } from '@/views/admin/composables/useConfirm'
+
+const AuthModal = defineAsyncComponent(() => import('@/components/modals/AuthModal.vue'))
+const ResetPasswordModal = defineAsyncComponent(() => import('@/components/modals/ResetPasswordModal.vue'))
+const AboutModal = defineAsyncComponent(() => import('@/components/modals/AboutModal.vue'))
+const ChangePasswordModal = defineAsyncComponent(() => import('@/components/modals/ChangePasswordModal.vue'))
+const KeyboardShortcutsModal = defineAsyncComponent(() => import('@/components/modals/KeyboardShortcutsModal.vue'))
+const AccountSecurityModal = defineAsyncComponent(() => import('@/components/modals/AccountSecurityModal.vue'))
+const VerifiedModal = defineAsyncComponent(() => import('@/components/modals/VerifiedModal.vue'))
 
 const userStore = useUserStore()
 const authStore = useAuthStore()
@@ -28,7 +29,6 @@ const verifiedStore = useVerifiedStore()
 const { confirmState, handleConfirm, handleCancel } = useConfirm()
 
 // 找回密码模态框状态
-import { ref } from 'vue'
 const showResetPasswordModal = ref(false)
 
 const openResetPassword = () => {
@@ -97,7 +97,7 @@ const restoreThemeColor = () => {
     const root = document.documentElement
     root.style.setProperty('--primary-color', '#ff2442')
     root.style.setProperty('--primary-color-dark', '#b31f35')
-    root.style.setProperty('--primary-color-shadow', 'rgba(254, 40, 67, 0.3)')
+    root.style.setProperty('--primary-color-shadow', 'rgba(255, 36, 66, 0.3)')
   }
 }
 
@@ -120,7 +120,8 @@ onMounted(() => {
       @close="changePasswordStore.closeChangePasswordModal" />
     <KeyboardShortcutsModal v-if="keyboardShortcutsStore.showKeyboardShortcutsModal"
       @close="keyboardShortcutsStore.closeKeyboardShortcutsModal" />
-    <AccountSecurityModal v-model:visible="accountSecurityStore.showAccountSecurityModal"
+    <AccountSecurityModal v-if="accountSecurityStore.showAccountSecurityModal"
+      v-model:visible="accountSecurityStore.showAccountSecurityModal"
       @close="accountSecurityStore.closeAccountSecurityModal" />
     <VerifiedModal v-if="verifiedStore.showVerifiedModal" @close="verifiedStore.closeVerifiedModal" />
     <ConfirmDialog v-model:visible="confirmState.visible" :title="confirmState.title" :message="confirmState.message"
@@ -140,7 +141,7 @@ onMounted(() => {
   background-color: var(--bg-color-primary);
   box-sizing: border-box;
   position: relative;
-  overflow-x: hidden;
+  overflow-x: clip;
   transition: background 0.2s ease;
 }
 

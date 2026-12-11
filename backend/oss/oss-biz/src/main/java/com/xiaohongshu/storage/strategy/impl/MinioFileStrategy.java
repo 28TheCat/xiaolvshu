@@ -22,6 +22,7 @@ import org.springframework.util.Assert;
 /** 基于 MinIO Java SDK 实现对象存储操作。 */
 @Component
 @RefreshScope
+@ConditionalOnProperty(name = "storage.type", havingValue = "minio")
 class MinioFileStrategy implements FileStorageStrategy {
     private static final Logger log = LoggerFactory.getLogger(MinioFileStrategy.class);
     private final MinioClient client;

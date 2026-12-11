@@ -14,7 +14,7 @@ const DraftBoxPage = () => import('@/views/draft-box/index.vue')
 const NotFound = () => import('@/views/NotFound.vue')
 const Download = () => import('@/views/download/index.vue')
 const Doc = () => import('@/views/doc/index.vue')
-import { getValidChannelPaths } from '@/config/channels'
+import { useChannelStore } from '@/stores/channel'
 
 // 后台管理系统组件
 const AdminLogin = () => import('@/views/admin/AdminLogin.vue')
@@ -64,16 +64,13 @@ const router = createRouter({
               path: '/explore/:channel',
               name: 'channel',
               component: ChannelPage,
-              beforeEnter: (to, from, next) => {
-                // 验证频道是否有效
-                const validChannelPaths = getValidChannelPaths()
-                if (validChannelPaths.includes(to.params.channel)) {
-                  to.name = to.params.channel
-                  next()
-                } else {
-                  // 无效频道重定向到推荐页
-                  next('/explore')
-                }
+              beforeEnter: async to => {
+                const channelStore = useChannelStore()
+                const path = '/' + to.params.channel
+                if (channelStore.channels.some(channel => channel.path === path)) return
+
+                await channelStore.loadChannels()
+                if (!channelStore.channels.some(channel => channel.path === path)) return '/explore'
               }
             }
           ]

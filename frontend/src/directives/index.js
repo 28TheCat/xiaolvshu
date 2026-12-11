@@ -243,11 +243,12 @@ const retryImageLoad = (el, src) => {
   const timeout = setTimeout(() => {
     img.onload = null
     img.onerror = null
-    handleImageLoadFailure(el, targetSrc)
+    if (el.isConnected && el.dataset.src === targetSrc) handleImageLoadFailure(el, targetSrc)
   }, 8000)
 
   img.onload = () => {
     clearTimeout(timeout)
+    if (!el.isConnected || el.dataset.src !== targetSrc) return
     resetRetryState(el)
     el.classList.remove('img-retryable')
     el.removeAttribute('img-retryable')
@@ -261,7 +262,7 @@ const retryImageLoad = (el, src) => {
     clearTimeout(timeout)
     img.onload = null
     img.onerror = null
-    handleImageLoadFailure(el, targetSrc)
+    if (el.isConnected && el.dataset.src === targetSrc) handleImageLoadFailure(el, targetSrc)
   }
 
   img.src = targetSrc
@@ -309,6 +310,12 @@ export const lazyPlugin = {
   install(app) {
     app.directive('img-lazy', {
       mounted(el, binding) {
+        if (binding.modifiers.native) {
+          el.dataset.src = binding.value || ''
+          el.src = binding.value || getPlaceholderImage(el)
+          return
+        }
+
         // 检查图片是否已经正确加载
         if (el.src === binding.value && el.complete && el.naturalWidth > 0) {
           return
@@ -398,6 +405,17 @@ export const lazyPlugin = {
       },
 
       updated(el, binding) {
+        if (binding.modifiers.native) {
+          if (binding.value !== binding.oldValue) {
+            resetRetryState(el)
+            el.dataset.src = binding.value || ''
+            el.classList.remove('img-retryable')
+            el.setAttribute('alt', '')
+            el.src = binding.value || getPlaceholderImage(el)
+          }
+          return
+        }
+
         // 处理更新时的情况
         if (binding.value !== binding.oldValue) {
           if (el.src !== binding.value) {

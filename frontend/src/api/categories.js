@@ -3,7 +3,7 @@ import request from './request.js'
 // 获取所有分类
 export async function getCategories(params = {}) {
   try {
-    const response = await request.get('/categories', { params })
+    const response = await request.post('/categories/list', params)
     return response
   } catch (error) {
     console.error('获取分类失败:', error)

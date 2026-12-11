@@ -123,4 +123,10 @@ public interface UserRelationService {
      * @return 包含粉丝用户视图对象的分页结果
      */
     PageResponse<FindFansUserRspVO> findFansList(FindFansListReqVO request);
+
+    boolean isFollowing(Long userId, Long targetUserId);
+
+    long countFollowers(String userId);
+
+    PageResponse<FindFollowingUserRspVO> findMutualFollows(Long userId, long pageNo);
 }

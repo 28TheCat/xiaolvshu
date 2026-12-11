@@ -64,6 +64,43 @@
     order by create_time desc, id desc
     limit #{limit,jdbcType=INTEGER}
   </select>
+  <select id="selectFollowingFeed" resultMap="BaseResultMap">
+    select <include refid="Base_Column_List" />
+    from t_note
+    where creator_id in
+    <foreach collection="creatorIds" item="creatorId" open="(" separator="," close=")">
+      #{creatorId,jdbcType=BIGINT}
+    </foreach>
+      and `status` = 1 and visible = 0
+    order by create_time desc, id desc
+    limit #{offset,jdbcType=BIGINT}, #{limit,jdbcType=INTEGER}
+  </select>
+  <select id="countFollowingFeed" resultType="long">
+    select count(*) from t_note
+    where creator_id in
+    <foreach collection="creatorIds" item="creatorId" open="(" separator="," close=")">
+      #{creatorId,jdbcType=BIGINT}
+    </foreach>
+      and `status` = 1 and visible = 0
+  </select>
+  <select id="countPublicEngagementForCreator" resultType="long">
+    select coalesce(sum(
+      (select count(*) from t_note_like l where l.note_id = n.id)
+      + (select count(*) from t_note_collection c where c.note_id = n.id and c.status = 0)
+    ), 0)
+    from t_note n
+    where n.creator_id = #{creatorId,jdbcType=BIGINT}
+      and n.`status` = 1 and n.visible = 0
+  </select>
+  <select id="selectPublicCoversBefore" resultMap="BaseResultMap">
+    select id, img_uris
+    from t_note
+    where id &lt; #{beforeId}
+      and `status` = 1 and visible = 0
+      and img_uris is not null and img_uris != ''
+    order by id desc
+    limit #{limit}
+  </select>
   <select id="selectVisibleFeedCandidateIds" resultType="java.lang.Long">
     select id
     from t_note

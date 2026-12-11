@@ -2,6 +2,7 @@ package com.xiaohongshu.comment.service.impl;
 
 import com.xiaohongshu.comment.enums.ResponseCodeEnum;
 import com.xiaohongshu.comment.api.PublishCommentRequest;
+import com.xiaohongshu.comment.api.ReplyCommentRequest;
 import com.xiaohongshu.comment.mapper.TCommentMapper;
 import com.xiaohongshu.comment.mapper.TCommentLikeMapper;
 import com.xiaohongshu.comment.model.dataobject.TComment;
@@ -17,6 +18,8 @@ import com.xiaohongshu.comment.model.vo.FindChildCommentPageListReqVO;
 import com.xiaohongshu.comment.model.vo.FindCommentPageListReqVO;
 import com.xiaohongshu.comment.model.vo.FindCommentItemRspVO;
 import com.xiaohongshu.comment.model.vo.DeleteCommentReqVO;
+import com.xiaohongshu.comment.model.vo.EditCommentReqVO;
+import com.xiaohongshu.comment.model.vo.TopCommentReqVO;
 import com.github.benmanes.caffeine.cache.Cache;
 import com.github.benmanes.caffeine.cache.Caffeine;
 import com.xiaohongshu.common.BizException;
@@ -28,10 +31,13 @@ import com.xiaohongshu.kv.api.KeyValueFeignApi;
 import com.xiaohongshu.kv.dto.req.FindCommentContentReqDTO;
 import com.xiaohongshu.kv.dto.req.BatchFindCommentContentReqDTO;
 import com.xiaohongshu.kv.dto.req.DeleteCommentContentReqDTO;
+import com.xiaohongshu.kv.dto.req.AddCommentContentReqDTO;
+import com.xiaohongshu.kv.dto.req.BatchAddCommentContentReqDTO;
 import com.xiaohongshu.kv.dto.rsp.FindCommentContentRspDTO;
 import com.xiaohongshu.user.api.UserFeignApi;
 import com.xiaohongshu.user.model.dto.req.FindUsersByIdsReqDTO;
 import com.xiaohongshu.user.model.dto.rsp.FindUserByIdRspDTO;
+import com.xiaohongshu.note.api.NoteClient;
 import java.time.YearMonth;
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
@@ -79,6 +85,7 @@ public class CommentServiceImpl implements CommentService {
     private final ObjectProvider<SendMqRetryHelper> sendMqRetryHelperProvider;
     private final KeyValueFeignApi keyValueFeignApi;
     private final UserFeignApi userFeignApi;
+    private final NoteClient noteClient;
     private final StringRedisTemplate redisTemplate;
     private final DistributedIdGeneratorRpcService distributedIdGeneratorRpcService;
     private final TaskExecutor mqExecutor;
@@ -88,6 +95,7 @@ public class CommentServiceImpl implements CommentService {
                               ObjectProvider<SendMqRetryHelper> sendMqRetryHelperProvider,
                               KeyValueFeignApi keyValueFeignApi,
                               UserFeignApi userFeignApi,
+                              NoteClient noteClient,
                               StringRedisTemplate redisTemplate,
                               DistributedIdGeneratorRpcService distributedIdGeneratorRpcService,
                               @Qualifier("mqExecutor") TaskExecutor mqExecutor) {
@@ -96,6 +104,7 @@ public class CommentServiceImpl implements CommentService {
         this.sendMqRetryHelperProvider = sendMqRetryHelperProvider;
         this.keyValueFeignApi = keyValueFeignApi;
         this.userFeignApi = userFeignApi;
+        this.noteClient = noteClient;
         this.redisTemplate = redisTemplate;
         this.distributedIdGeneratorRpcService = distributedIdGeneratorRpcService;
         this.mqExecutor = mqExecutor;
@@ -328,6 +337,72 @@ public class CommentServiceImpl implements CommentService {
     }
 
     @Override
+    public void replyComment(ReplyCommentRequest request) {
+        publishComment(new PublishCommentRequest(
+                request.noteId(), request.content(), request.imageUrl(), request.replyCommentId()));
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public void editComment(EditCommentReqVO request) {
+        TComment comment = commentMapper.selectByPrimaryKey(request.commentId());
+        if (comment == null) throw new BizException(ResponseCodeEnum.COMMENT_NOT_FOUND);
+        if (!Objects.equals(UserContext.requireUserId(), comment.getUserId())) {
+            throw new BizException(ResponseCodeEnum.COMMENT_CANT_OPERATE);
+        }
+
+        String content = request.content() == null ? null : request.content().strip();
+        String imageUrl = request.imageUrl() == null ? null : request.imageUrl().strip();
+        boolean contentEmpty = content == null || content.isEmpty();
+        boolean imageEmpty = imageUrl == null || imageUrl.isEmpty();
+        if (contentEmpty && imageEmpty) throw new BizException(ResponseCodeEnum.COMMENT_CONTENT_EMPTY);
+
+        String yearMonth = comment.getCreateTime().format(DateTimeFormatter.ofPattern("yyyy-MM"));
+        String contentId = null;
+        if (!contentEmpty) {
+            UUID contentUuid = comment.getContentUuid() == null || comment.getContentUuid().isBlank()
+                    ? UUID.randomUUID() : UUID.fromString(comment.getContentUuid());
+            contentId = contentUuid.toString();
+            Response<Void> writeResponse = keyValueFeignApi.batchAddCommentContent(new BatchAddCommentContentReqDTO(
+                    List.of(new AddCommentContentReqDTO(comment.getNoteId(), yearMonth, contentId, content))));
+            if (writeResponse == null || !writeResponse.isSuccess()) {
+                throw new IllegalStateException("更新评论正文失败");
+            }
+        } else if (comment.getContentUuid() != null && !comment.getContentUuid().isBlank()) {
+            Response<Void> deleteResponse = keyValueFeignApi.deleteCommentContent(new DeleteCommentContentReqDTO(
+                    comment.getNoteId(), yearMonth, comment.getContentUuid()));
+            if (deleteResponse == null || !deleteResponse.isSuccess()) {
+                throw new IllegalStateException("清除评论正文失败");
+            }
+        }
+
+        if (commentMapper.updateCommentContentFields(comment.getId(), contentId, contentEmpty,
+                imageEmpty ? null : imageUrl, LocalDateTime.now()) != 1) {
+            throw new BizException(ResponseCodeEnum.COMMENT_NOT_FOUND);
+        }
+        invalidateCommentCachesAfterCommit(comment, false);
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public void topComment(TopCommentReqVO request) {
+        long userId = UserContext.requireUserId();
+        TComment comment = commentMapper.selectByPrimaryKey(request.commentId());
+        if (comment == null) throw new BizException(ResponseCodeEnum.COMMENT_NOT_FOUND);
+        if (!Objects.equals(comment.getLevel(), (byte) 0)) {
+            throw new BizException(ResponseCodeEnum.COMMENT_CANT_OPERATE);
+        }
+        Response<Boolean> ownership = noteClient.isOwner(userId, comment.getNoteId());
+        if (ownership == null || !ownership.isSuccess() || !Boolean.TRUE.equals(ownership.getData())) {
+            throw new BizException(ResponseCodeEnum.COMMENT_CANT_OPERATE);
+        }
+        if (commentMapper.setTopLevelCommentStatus(comment.getNoteId(), comment.getId(), request.isTop()) < 1) {
+            throw new BizException(ResponseCodeEnum.COMMENT_NOT_FOUND);
+        }
+        invalidateCommentCachesAfterCommit(comment, true);
+    }
+
+    @Override
     public void deleteCommentLocalCache(Long commentId) {
         LOCAL_COMMENT_CACHE.invalidate(commentId);
     }
@@ -357,14 +432,29 @@ public class CommentServiceImpl implements CommentService {
                     throw new BizException(ResponseCodeEnum.COMMENT_NOT_FOUND);
                 }
                 String[] fields = pendingReference.split("\\|", -1);
-                if (fields.length != 3) {
+                if (fields.length != 4) {
                     throw new BizException(ResponseCodeEnum.COMMENT_NOT_FOUND);
                 }
-                Long referencedParentId = Long.valueOf(fields[0]);
-                level = Byte.valueOf(fields[2]);
+                Long referencedParentId;
+                Long referencedCreatorId;
+                Long referencedNoteId;
+                try {
+                    referencedParentId = Long.valueOf(fields[0]);
+                    referencedCreatorId = Long.valueOf(fields[1]);
+                    level = Byte.valueOf(fields[2]);
+                    referencedNoteId = Long.valueOf(fields[3]);
+                } catch (NumberFormatException exception) {
+                    throw new BizException(ResponseCodeEnum.COMMENT_NOT_FOUND);
+                }
+                if (!Objects.equals(request.noteId(), referencedNoteId)) {
+                    throw new BizException(ResponseCodeEnum.COMMENT_NOT_FOUND);
+                }
                 parentCommentId = level == 0 ? request.replyCommentId() : referencedParentId;
-                replyUserId = Long.valueOf(fields[1]);
+                replyUserId = referencedCreatorId;
             } else {
+                if (!Objects.equals(request.noteId(), repliedTo.getNoteId())) {
+                    throw new BizException(ResponseCodeEnum.COMMENT_NOT_FOUND);
+                }
                 level = (byte) (repliedTo.getLevel() == null ? 0 : repliedTo.getLevel());
                 parentCommentId = level == 0 ? repliedTo.getId() : repliedTo.getParentId();
                 replyUserId = repliedTo.getUserId();
@@ -392,7 +482,8 @@ public class CommentServiceImpl implements CommentService {
         }
         String pendingParentId = parentCommentId.toString();
         redisTemplate.opsForValue().set("comment:pending:" + commentId,
-                pendingParentId + "|" + creatorId + "|" + (request.replyCommentId() == null ? "0" : "1"),
+                pendingParentId + "|" + creatorId + "|" + (request.replyCommentId() == null ? "0" : "1")
+                        + "|" + request.noteId(),
                 java.time.Duration.ofHours(12));
         sendMqRetryHelper.send(MQConstants.TOPIC_PUBLISH_COMMENT,
                 MQConstants.TAG_PUBLISH_COMMENT, publishCommentMqDTO);
@@ -553,6 +644,7 @@ public class CommentServiceImpl implements CommentService {
             if (hotComments != null && !hotComments.isEmpty()) {
                 for (TComment comment : hotComments) {
                     double score = comment.getHeat() == null ? 0D : comment.getHeat().doubleValue();
+                    if (Objects.equals(comment.getIsTop(), (byte) 1)) score += 1.0e15D;
                     redisTemplate.opsForZSet().add(listKey, comment.getId().toString(), score);
                 }
                 redisTemplate.expire(listKey, ThreadLocalRandom.current().nextLong(1, 5 * 60 * 60 + 1),
@@ -686,7 +778,7 @@ public class CommentServiceImpl implements CommentService {
                         first.replyUserName(), first.replyUserId());
             }
             return new FindCommentItemRspVO(item.commentId(), item.userId(), item.avatar(), item.nickname(),
-                    item.content(), item.imageUrl(), item.createTime(), likes, children, first);
+                    item.content(), item.imageUrl(), item.createTime(), likes, children, first, item.isTop());
         }).toList();
     }
 
@@ -737,7 +829,7 @@ public class CommentServiceImpl implements CommentService {
             return new FindCommentItemRspVO(comment.getId(), comment.getUserId(),
                     user == null ? null : user.avatar(), user == null ? null : user.nickName(), content,
                     comment.getImageUrl(), formatRelativeTime(comment.getCreateTime()), comment.getLikeTotal(),
-                    comment.getReplyTotal(), null);
+                    comment.getReplyTotal(), null, Objects.equals(comment.getIsTop(), (byte) 1));
         };
         return roots.stream().map(root -> {
             FindCommentItemRspVO item = convert.apply(root);
@@ -750,7 +842,8 @@ public class CommentServiceImpl implements CommentService {
                     Boolean.TRUE.equals(reply.getIsContentEmpty()) ? null : finalContentById.get(reply.getContentUuid()),
                     reply.getImageUrl(), formatRelativeTime(reply.getCreateTime()), reply.getLikeTotal(), null, null);
             return new FindCommentItemRspVO(item.commentId(), item.userId(), item.avatar(), item.nickname(),
-                    item.content(), item.imageUrl(), item.createTime(), item.likeTotal(), item.childCommentTotal(), firstReply);
+                    item.content(), item.imageUrl(), item.createTime(), item.likeTotal(), item.childCommentTotal(),
+                    firstReply, item.isTop());
         }).toList();
     }
 
@@ -783,6 +876,34 @@ public class CommentServiceImpl implements CommentService {
     /** Called after a comment-like batch commits so this process drops its stale comment card. */
     public static void invalidateLocalCommentCache(Long commentId) {
         if (commentId != null) LOCAL_COMMENT_CACHE.invalidate(commentId);
+    }
+
+    private void invalidateCommentCachesAfterCommit(TComment comment, boolean invalidateRootList) {
+        boolean child = Objects.equals(comment.getLevel(), (byte) 1);
+        Long rootId = child ? comment.getParentId() : comment.getId();
+        CommentDTO event = CommentDTO.builder().commentId(comment.getId()).parentCommentId(comment.getParentId())
+                .level(comment.getLevel()).noteId(comment.getNoteId()).build();
+        Runnable invalidate = () -> {
+            LOCAL_COMMENT_CACHE.invalidate(rootId);
+            redisTemplate.delete(RedisKeyConstants.buildCommentDetailKey(rootId));
+            if (child) redisTemplate.delete(RedisKeyConstants.buildChildCommentDetailKey(comment.getId()));
+            if (invalidateRootList) redisTemplate.delete(RedisKeyConstants.buildCommentListKey(comment.getNoteId()));
+            SendMqRetryHelper publisher = sendMqRetryHelperProvider.getIfAvailable();
+            if (publisher != null) {
+                publisher.send(MQConstants.TOPIC_DELETE_COMMENT_LOCAL_CACHE, MQConstants.TAG_DELETE_COMMENT, event);
+            }
+        };
+        if (org.springframework.transaction.support.TransactionSynchronizationManager.isSynchronizationActive()) {
+            org.springframework.transaction.support.TransactionSynchronizationManager.registerSynchronization(
+                    new org.springframework.transaction.support.TransactionSynchronization() {
+                        @Override
+                        public void afterCommit() {
+                            invalidate.run();
+                        }
+                    });
+        } else {
+            invalidate.run();
+        }
     }
 
     private void invalidateTopLevelCacheAfterCommit(Long changedCommentId) {

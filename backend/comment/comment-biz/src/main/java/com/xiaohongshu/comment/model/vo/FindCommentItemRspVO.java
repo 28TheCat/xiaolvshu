@@ -11,5 +11,6 @@ public record FindCommentItemRspVO(
         String createTime,
         Long likeTotal,
         Long childCommentTotal,
-        FindChildCommentItemRspVO firstReplyComment) {
+        FindChildCommentItemRspVO firstReplyComment,
+        boolean isTop) {
 }

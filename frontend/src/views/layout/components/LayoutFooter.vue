@@ -1,21 +1,28 @@
 <template>
-    <div class="footer">
+    <nav class="footer" aria-label="主导航">
         <div class="footer-container">
             <div class="footer-list">
                 <ul>
                     <li v-for="item in footerList" :key="item.icon"
                         :class="{ 'notification-item': item.icon === 'notification' }">
 
-                        <template v-if="item.label === 'explore'">
-                            <a href="#" @click="handleExploreClick" class="footer-link">
+                        <template v-if="item.icon === 'home'">
+                            <a href="/explore" @click="handleExploreClick" class="footer-link"
+                                :class="{ active: route.path.startsWith('/explore') }"
+                                :aria-current="route.path.startsWith('/explore') ? 'page' : undefined">
                                 <SvgIcon :name="item.icon" class="icon"
-                                    :class="{ active: route.path.startsWith('/explore') }" width="24px" height="24px" />
+                                    width="24" height="24" />
+                                <span class="nav-label">{{ item.label }}</span>
                             </a>
                         </template>
                         <template v-else>
-                            <RouterLink :to="item.path" class="footer-link">
-                                <SvgIcon :name="item.icon" class="icon" :class="{ active: route.path === item.path }"
-                                    width="24px" height="24px" />
+                            <RouterLink :to="item.path" class="footer-link"
+                                :class="{ active: route.path === item.path }">
+                                <img v-if="item.icon === 'user' && userStore.isLoggedIn" :src="userAvatar"
+                                    class="footer-avatar" alt="" width="24" height="24"
+                                    @error.once="event => event.target.src = defaultAvatar" />
+                                <SvgIcon v-else :name="item.icon" width="24" height="24" />
+                                <span class="nav-label">{{ item.label }}</span>
                             </RouterLink>
                         </template>
                         <div v-if="item.icon === 'notification' && unreadCount > 0" class="count">{{ unreadCount > 99 ?
@@ -25,7 +32,7 @@
                 </ul>
             </div>
         </div>
-    </div>
+    </nav>
 </template>
 
 <script setup>
@@ -34,20 +41,25 @@ import { ref, computed, onMounted, watch } from 'vue'
 import { useRouteUtils } from '@/composables/useRouteUtils'
 import { useUserStore } from '@/stores/user'
 import { useNotificationStore } from '@/stores/notification'
+import { getDefaultAvatar } from '@/utils/imageUtils'
+import defaultAvatar from '@/assets/imgs/avatar.png'
 
 const { route, handleExploreClick } = useRouteUtils()
 const userStore = useUserStore()
 const notificationStore = useNotificationStore()
+const userAvatar = computed(() =>
+    userStore.userInfo?.avatar || getDefaultAvatar(userStore.userInfo?.user_id)
+)
 
 // 从store获取未读通知数量
 const unreadCount = computed(() => notificationStore.unreadCount)
 
 // 底部导航配置
 const footerList = ref([
-    { label: 'explore', icon: 'home', path: '/explore' },
-    { label: 'publish', icon: 'publish', path: '/publish' },
-    { label: 'notification', icon: 'notification', path: '/notification' },
-    { label: 'user', icon: 'user', path: '/user' },
+    { label: '发现', icon: 'home', path: '/explore' },
+    { label: '发布', icon: 'publish', path: '/publish' },
+    { label: '通知', icon: 'notification', path: '/notification' },
+    { label: '我', icon: 'user', path: '/user' },
 ])
 
 // 监听登录状态变化
@@ -146,28 +158,31 @@ onMounted(() => {
     align-items: center;
 }
 
-.footer-list ul li a {
+.footer-link {
     display: flex;
+    width: 100%;
+    height: 100%;
     align-items: center;
     justify-content: center;
-    height: 100%;
-    text-decoration: none;
-}
-
-.footer-list ul li .footer-link {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    height: 100%;
-    text-decoration: none;
-}
-
-.icon {
     color: var(--text-color-tertiary);
+    text-decoration: none;
 }
 
-.active {
+.footer-link.active {
     color: var(--text-color-primary);
+}
+
+.nav-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+}
+
+.footer-avatar {
+    border-radius: 50%;
+    object-fit: cover;
 }
 
 .notification-item .count {

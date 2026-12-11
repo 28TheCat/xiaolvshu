@@ -5,6 +5,11 @@ local countField = ARGV[1]
 local eventField = ARGV[2]
 local incomingTime = tonumber(ARGV[3])
 local willFollow = ARGV[4] == '1'
+-- Keep the counter field present even when this event is a duplicate or stale.
+-- Returning the total from this script also avoids a racy follow-up HGET.
+if redis.call('HEXISTS', KEYS[1], countField) == 0 then
+    redis.call('HSET', KEYS[1], countField, 0)
+end
 local lastEvent = tonumber(redis.call('HGET', KEYS[1], eventField) or '0')
 local lastTime = math.abs(lastEvent)
 local wasFollowing = lastEvent > 0
@@ -20,4 +25,5 @@ if incomingTime > lastTime or (incomingTime == lastTime and wasFollowing and not
     redis.call('HSET', KEYS[1], eventField, willFollow and incomingTime or -incomingTime)
 end
 
-return delta
+local total = redis.call('HGET', KEYS[1], countField)
+return tostring(delta) .. ':' .. total

@@ -9,8 +9,8 @@ import java.util.UUID;
 
 public interface CommentContentRepository extends CassandraRepository<CommentContentDO, CommentContentKey> {
 
-    List<CommentContentDO> findByKeyNoteIdAndKeyYearMonthInAndKeyContentIdIn(
-            Long noteId, List<String> yearMonths, List<UUID> contentIds);
+    List<CommentContentDO> findByKeyNoteIdAndKeyYearMonthAndKeyContentIdIn(
+            Long noteId, String yearMonth, List<UUID> contentIds);
 
     void deleteByKeyNoteIdAndKeyYearMonthAndKeyContentId(Long noteId, String yearMonth, UUID contentId);
 }
