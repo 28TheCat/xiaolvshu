@@ -138,6 +138,24 @@ curl.exe -fsS -X PUT http://127.0.0.1:9200/user `
 
 升级 Elasticsearch 时，同时更新 `docker/elasticsearch/Dockerfile` 与根目录 `compose.yml` 的版本，并确保 IK 发布端提供对应版本；插件与集群版本不匹配时节点无法启动。
 
+### 自定义词典热更新
+
+IK 插件从 Search 服务获取远程扩展词典。Search 服务需允许 Elasticsearch 容器访问主机上的 `8086` 端口；默认仅绑定 `127.0.0.1`，开发时启动 Search 前设置：
+
+```powershell
+$env:SEARCH_BIND_ADDRESS = '0.0.0.0'
+```
+
+`PUT /api/search/ik/dictionary` 全量替换词典，`GET /api/search/ik/dictionary` 查看当前词条。请求示例：
+
+```powershell
+curl.exe -X PUT http://127.0.0.1:8080/api/search/ik/dictionary `
+  -H "Content-Type: application/json" `
+  -d '{"words":["小红书","热重载词条"]}'
+```
+
+将 `8080` 替换为本地网关端口；直接访问 Search 时使用 `http://127.0.0.1:8086/search/ik/dictionary`。发送 `{"words":[]}` 可清空自定义词典。ES 容器请求的纯文本源为 `http://host.docker.internal:8086/search/ik/dictionary/remote`，由 `docker/elasticsearch/IKAnalyzer.cfg.xml` 配置。IK 依据 `Last-Modified` 和 `ETag` 轮询词典并热加载；生效时间由插件轮询周期决定。词典保存在 `backend/data/ik/custom.dic`，也可通过 `IK_DICTIONARY_PATH` 指定其他持久化路径。
+
 ## Canal 笔记增量索引
 
 Search 服务中的 Canal TCP 消费器订阅 `t_note` 行变更，并将笔记写入 `xhs-search-documents`。`INSERT`/`UPDATE` 使用 `note:{id}` 作为稳定文档 ID；硬删除和 `visible != 0` 会删除文档。正文 UUID 通过 KV 服务取回，JSON 正文中的 `content` 与 `tags` 会分别进入全文和标签字段。消费批次只有在事件处理及 ES 写入成功后才 ACK，失败时回滚并重连，因而允许重复投递。
