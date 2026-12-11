@@ -210,7 +210,7 @@ export const commentApi = {
           id: item.commentId, user_id: item.userId, user_auto_id: item.userId,
           user_display_id: item.userId, user_avatar: item.avatar, nickname: item.nickname,
           content: item.content, image_url: item.imageUrl, created_at: item.createTime,
-          like_count: item.likeTotal, reply_count: item.childCommentTotal, liked: false,
+          like_count: item.likeTotal, reply_count: item.childCommentTotal, liked: item.liked === true,
           first_reply: item.firstReplyComment
         }))
         return { ...response, data: { comments, pagination: { total: response.totalCount, page: response.pageNo, pageSize: response.pageSize } } }
@@ -298,7 +298,7 @@ export const authApi = {
   // 用户登录
   login({ phone, password, code }) {
     if (code) {
-      return Promise.resolve({ success: false, data: null, message: '当前后端仅支持手机号和密码登录' })
+      return request.post('/login', { phone, type: 1, code }, { skipSessionExpiry: true })
     }
     return request.post('/user/doLogin', { phone, password }, { skipSessionExpiry: true })
   },

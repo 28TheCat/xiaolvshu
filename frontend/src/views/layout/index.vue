@@ -23,7 +23,9 @@ const showSidebar = useMediaQuery('(min-width: 961px)')
 <style scoped>
 .layout-container {
   --community-width: 1500px;
-  --community-sidebar: 250px;
+  --community-navigation-width: 1728px;
+  --community-sidebar-width: 210px;
+  --community-sidebar-offset: max(0px, calc((100% - var(--community-width)) / 2));
   --community-gutter: 26px;
   width: min(100%, var(--community-width));
   min-height: 100vh;
@@ -37,15 +39,13 @@ const showSidebar = useMediaQuery('(min-width: 961px)')
 }
 
 .main-content.with-sidebar {
-  margin-left: var(--community-sidebar);
+  margin-inline-start: var(--community-sidebar-width);
 }
 
 .content-wrapper {
   display: flex;
   flex-direction: column;
   width: 100%;
-  max-width: 1200px;
-  margin: 0 auto;
   box-sizing: border-box;
 }
 

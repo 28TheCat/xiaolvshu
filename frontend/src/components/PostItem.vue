@@ -170,7 +170,8 @@ const getStatusText = (status) => {
     0: '已发布',
     1: '草稿',
     2: '待审核',
-    3: '未过审'
+    3: '审核驳回',
+    4: '已下架'
   }
   return statusMap[status] || '未知'
 }
@@ -181,7 +182,8 @@ const getStatusClass = (status) => {
     0: 'status-published',
     1: 'status-draft',
     2: 'status-pending',
-    3: 'status-rejected'
+    3: 'status-rejected',
+    4: 'status-downed'
   }
   return classMap[status] || 'status-unknown'
 }
@@ -365,6 +367,11 @@ const getStatusClass = (status) => {
   background: #fff1f0;
   color: #ff4d4f;
   border: 1px solid #ffccc7;
+}
+
+.status-downed {
+  background: #f2f3f5;
+  color: #646a73;
 }
 
 .status-unknown {

@@ -327,6 +327,24 @@ onUnmounted(() => {
     left: auto;
 }
 
+@media (min-width: 961px) {
+    .header-container {
+        max-width: var(--community-navigation-width);
+        padding-inline: 24px;
+        grid-template-columns: minmax(0, 1fr) clamp(420px, 34vw, 530px) minmax(0, 1fr);
+    }
+
+    .search-bar {
+        height: 40px;
+    }
+}
+
+@media (min-width: 1424px) {
+    .header-container {
+        padding-inline: 32px;
+    }
+}
+
 @media (max-width: 695px) {
     .header-container {
         display: flex;

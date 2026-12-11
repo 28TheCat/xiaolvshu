@@ -1,5 +1,5 @@
 <script setup>
-import SkeletonList from './skeleton/SkeletonList.vue'
+import BaseSkeleton from './skeleton/BaseSkeleton.vue'
 import SimpleSpinner from './spinner/SimpleSpinner.vue'
 import LikeButton from './LikeButton.vue'
 import SvgIcon from './SvgIcon.vue'
@@ -61,6 +61,7 @@ const authStore = useAuthStore()
 const emit = defineEmits(['follow', 'unfollow', 'like', 'collect', 'load-more'])
 
 const loading = ref(true)
+const loadingFirstPage = ref(true)
 const loadingMore = ref(false)
 const hasMore = ref(true)
 const currentPage = ref(1)
@@ -74,9 +75,6 @@ let contentRequestId = 0
 const canLoadMore = computed(() =>
     props.externalHasMore !== null ? props.externalHasMore : hasMore.value)
 
-// 添加初次加载标识
-const isInitialLoad = ref(true)
-
 // DetailCard 相关状态
 const showDetailCard = ref(false)
 const selectedItem = ref(null)
@@ -84,15 +82,17 @@ const clickPosition = ref({ x: 0, y: 0 })
 
 // 瀑布流相关状态
 const containerRef = ref(null)
+const columnsRef = ref(null)
 const loadMoreSentinelRef = ref(null)
 const columnCount = ref(2) // 当前列数
 const columnGap = ref(10) // 列间距
+const rowGap = computed(() => columnGap.value + 10)
+const coverMinHeights = [56, 94, 72, 100, 84]
 let columnWidth = 0
 let containerObserver
 let loadMoreObserver
 const columns = ref([]) // 每列的内容数组
-const columnHeights = ref([]) // 每列的高度
-const itemHeights = ref({}) // 每个item的高度缓存
+let columnEnds = []
 
 // 定义数据数组
 const contentList = ref([])
@@ -108,31 +108,18 @@ function updateColumnCount() {
     const width = container.clientWidth - parseFloat(paddingLeft) - parseFloat(paddingRight)
     const gap = width < 540 ? 10 : 16
     const count = Math.max(2, Math.min(5, Math.floor((width + gap) / (192 + gap))))
-    const nextColumnWidth = (width - (count - 1) * gap) / count
-
-    if (count !== columnCount.value) {
-        itemHeights.value = {}
-    }
-
-    columnWidth = nextColumnWidth
+    columnWidth = (width - (count - 1) * gap) / count
     columnCount.value = count
     columnGap.value = gap
 }
 
-// 初始化列数组
-const initColumns = () => {
-    columns.value = Array.from({ length: columnCount.value }, () => [])
-    columnHeights.value = Array.from({ length: columnCount.value }, () => 0)
-}
-
-// 获取最短列的索引
-const getShortestColumnIndex = () => {
-    let minHeight = Math.min(...columnHeights.value)
-    return columnHeights.value.indexOf(minHeight)
+function getCoverMinHeight(columnIndex, rowIndex) {
+    // 各列轮换横图的最小高度，竖图继续随原始宽高比撑开。
+    return coverMinHeights[(columnIndex + rowIndex * 2) % coverMinHeights.length]
 }
 
 // 估算item高度（用于初始布局）
-const estimateItemHeight = (item) => {
+const estimateItemHeight = (item, columnIndex, rowIndex) => {
     // 基础高度：图片区域 + 标题 + 底部信息
     const baseHeight = 200 // 图片最小高度
     const bottomHeight = 50 // 底部信息区域高度
@@ -142,115 +129,57 @@ const estimateItemHeight = (item) => {
     const adjustedTitleHeight = Math.min(titleLines * 20, 40) // 最多2行
 
     // 根据图片比例调整高度（如果有的话）
+    const coverHeightRatio = Math.max(
+        getCoverMinHeight(columnIndex, rowIndex) / 100,
+        1 / Math.max(0.66, item.aspectRatio || 1.25)
+    )
     const imageHeight = columnWidth
-        ? columnWidth / Math.max(0.66, Math.min(item.aspectRatio || 0.8, 1.8))
+        ? columnWidth * coverHeightRatio
         : baseHeight
 
     return imageHeight + adjustedTitleHeight + bottomHeight
 }
 
-// 将内容分配到列中（优化版）
-const distributeContent = (newItems = []) => {
-    const itemsToProcess = newItems.length > 0 ? newItems : contentList.value
-
-    if (itemsToProcess.length === 0) {
-        return
-    }
-
-    // 使用 requestAnimationFrame 延迟布局计算
-    requestAnimationFrame(() => {
-        if (newItems.length === 0) {
-            // 重新分配所有内容（用于初始化或窗口大小变化）
-            initColumns()
-            distributeItemsToColumns(contentList.value)
-        } else {
-            // 添加新内容
-            distributeItemsToColumns(newItems)
-        }
-    })
-}
-
-// 实际分配项目到列的函数
-const distributeItemsToColumns = (items) => {
-    // 首屏内容为空时 distributeContent 会提前返回，列数组没建立起来；
-    // 后续追加数据就会取到 undefined 的列，这里补建一次
-    if (columns.value.length === 0) {
-        initColumns()
-    }
-
-    items.forEach(item => {
-        const shortestColumnIndex = getShortestColumnIndex()
-        columns.value[shortestColumnIndex].push(item)
-
-        // 优化的高度估算和缓存
-        const estimatedHeight = getOrEstimateItemHeight(item)
-        columnHeights.value[shortestColumnIndex] += estimatedHeight
-    })
-}
-
-// 优化的高度获取/估算函数
-const getOrEstimateItemHeight = (item) => {
-    // 先检查缓存
-    if (itemHeights.value[item.id]) {
-        return itemHeights.value[item.id]
-    }
-
-    // 优化的高度估算算法
-    const estimatedHeight = estimateItemHeight(item)
-    itemHeights.value[item.id] = estimatedHeight
-    return estimatedHeight
-}
-
-// 当图片加载完成后，更新实际高度（优化版）
-const updateItemHeight = (itemId) => {
-    // 使用 requestAnimationFrame 避免频繁的重排
-    requestAnimationFrame(() => {
-        const itemElement = containerRef.value?.querySelector(`[data-item-id="${itemId}"]`)
-        if (!itemElement) return
-
-        const actualHeight = itemElement.offsetHeight
-        const estimatedHeight = itemHeights.value[itemId] || 0
-        const heightDiff = actualHeight - estimatedHeight
-
-        // 只有高度差异超过10px才更新，减少不必要的计算
-        if (Math.abs(heightDiff) < 10) {
-            return
-        }
-
-        // 更新缓存的高度
-        itemHeights.value[itemId] = actualHeight
-
-        // 找到该item所在的列，更新列高度（O(1)操作）
-        for (let i = 0; i < columns.value.length; i++) {
-            const columnItems = columns.value[i]
-            if (columnItems.some(item => item.id === itemId)) {
-                columnHeights.value[i] += heightDiff
-                break
+function distributeContent(newItems) {
+    if (!newItems || columns.value.length !== columnCount.value) {
+        columns.value = Array.from({ length: columnCount.value }, () => [])
+        columnEnds = Array(columnCount.value).fill(0)
+        newItems = contentList.value
+    } else {
+        // 追加前读取各列实际高度，计入封面比例、标题换行和当前宽度。
+        columns.value.forEach((column, index) => {
+            const element = columnsRef.value?.children[index]
+            if (column.length > 0 && element?.childElementCount === column.length) {
+                columnEnds[index] = element.offsetHeight + rowGap.value
             }
-        }
-    })
+        })
+    }
+
+    for (const item of newItems) {
+        const index = columnEnds.indexOf(Math.min(...columnEnds))
+        const column = columns.value[index]
+        columnEnds[index] += estimateItemHeight(item, index, column.length) + rowGap.value
+        column.push(item)
+    }
 }
 
 // 初始化内容
-async function initContent() {
+async function initContent({ keepContent = false } = {}) {
     const requestId = ++contentRequestId
 
-    // 只有初次加载时才显示骨架屏
-    if (isInitialLoad.value) {
-        loading.value = true
-    }
-
-    currentPage.value = 1
-    hasMore.value = true
-    feedSeed.value = null
-    feedCursor.value = null
+    loadingFirstPage.value = true
+    loading.value = !keepContent || loading.value || contentList.value.length === 0
+    loadingMore.value = false
+    newItemAnimStates.value = {}
     try {
         let content = []
+        let nextHasMore = false
+        let nextSeed = null
+        let nextCursor = null
 
         // 优先使用预加载的笔记数据（来自搜索页面的筛选结果）
         if (props.preloadedPosts && props.preloadedPosts.length > 0) {
             content = props.preloadedPosts
-            hasMore.value = false // 预加载数据不支持分页，所以设置为false
         } else if (props.externalHasMore !== null) {
             // 数据由父组件提供：父组件还没给数据就保持空，绝不自己去请求，
             // 否则 /posts 的空结果会覆盖掉父组件的搜索结果
@@ -265,35 +194,25 @@ async function initContent() {
                 searchKeyword: props.searchKeyword,
                 searchTag: props.searchTag,
                 userId: props.userId,
-                type: props.type,
-                seed: feedSeed.value || undefined,
-                cursor: feedCursor.value || undefined
+                type: props.type
             })
             content = result.posts || []
             // 期间如果已经用更新的数据渲染过，丢弃这次结果，避免把新内容覆盖成空
             if (requestId !== contentRequestId) return
             // 记住本次的推荐种子，翻页要用（首页没带 seed，所以刷新等于换一批）
-            feedSeed.value = result.seed || null
-            feedCursor.value = result.nextCursor || null
-            hasMore.value = result.hasMore !== false // 默认为true，除非明确返回false
+            nextSeed = result.seed || null
+            nextCursor = result.nextCursor || null
+            nextHasMore = result.hasMore !== false
             if (result.needLogin) {
-                hasMore.value = false
+                nextHasMore = false
                 authStore.openLoginModal()
             }
         }
 
-        // 如果不是初次加载，为新内容添加淡入动画
-        if (!isInitialLoad.value) {
-            const newAnimStates = {}
-            content.forEach(item => {
-                newAnimStates[item.id] = {
-                    isNew: true,
-                    fadeIn: false
-                }
-            })
-            Object.assign(newItemAnimStates.value, newAnimStates)
-        }
-
+        currentPage.value = 1
+        hasMore.value = nextHasMore
+        feedSeed.value = nextSeed
+        feedCursor.value = nextCursor
         contentList.value = content
 
         // 初始化点赞状态到全局store
@@ -302,34 +221,22 @@ async function initContent() {
         // 初始化收藏状态到全局store
         collectStore.initPostsCollectStates(content)
 
-        // 如果是初次加载，清空新内容动画状态
-        if (isInitialLoad.value) {
-            newItemAnimStates.value = {}
-        }
-
         // 更新列数并分配内容
         updateColumnCount()
         distributeContent()
 
-        // 如果不是初次加载，延迟触发淡入动画
-        if (!isInitialLoad.value) {
-            nextTick(() => {
-                setTimeout(() => {
-                    content.forEach(item => {
-                        if (newItemAnimStates.value[item.id]) {
-                            newItemAnimStates.value[item.id].fadeIn = true
-                        }
-                    })
-                }, 100)
-            })
-        }
-
     } catch (error) {
+        if (requestId !== contentRequestId) return
         console.error('加载内容失败:', error)
+        if (loading.value) {
+            contentList.value = []
+            hasMore.value = false
+            distributeContent()
+        }
     } finally {
-        if (isInitialLoad.value) {
+        if (requestId === contentRequestId) {
             loading.value = false
-            isInitialLoad.value = false // 标记初次加载完成
+            loadingFirstPage.value = false
         }
     }
 }
@@ -348,6 +255,7 @@ function appendPosts(items) {
 
 // 加载更多内容
 async function loadMoreContent() {
+    if (loadingFirstPage.value) return
     // 数据由父组件提供时，翻页也交给父组件，这里只负责发触底通知
     if (props.externalHasMore !== null) {
         if (props.externalHasMore && !loadingMore.value) emit('load-more')
@@ -363,12 +271,12 @@ async function loadMoreContent() {
         return
     }
     loadingMore.value = true
-    currentPage.value++
+    const requestId = contentRequestId
 
     try {
         // 使用笔记API服务
         const result = await getPostList({
-            page: currentPage.value,
+            page: currentPage.value + 1,
             limit: pageSize,
             category: props.category,
             searchKeyword: props.searchKeyword,
@@ -379,6 +287,8 @@ async function loadMoreContent() {
             cursor: feedCursor.value || undefined
         })
 
+        if (requestId !== contentRequestId) return
+        currentPage.value++
         const newContent = result.posts || []
         if (result.seed) feedSeed.value = result.seed
         if (result.nextCursor !== undefined) feedCursor.value = result.nextCursor
@@ -415,6 +325,7 @@ async function loadMoreContent() {
         // 延迟触发淡入动画
         nextTick(() => {
             setTimeout(() => {
+                if (requestId !== contentRequestId) return
                 newContent.forEach(item => {
                     if (newItemAnimStates.value[item.id]) {
                         newItemAnimStates.value[item.id].fadeIn = true
@@ -426,15 +337,13 @@ async function loadMoreContent() {
         // 加载完成
 
     } catch (error) {
+        if (requestId !== contentRequestId) return
         console.error('加载更多内容失败:', error)
-        // 发生错误时回退页码
-        currentPage.value--
     } finally {
-        loadingMore.value = false
+        if (requestId === contentRequestId) loadingMore.value = false
     }
 }
 
-let resizeTimer = null
 // 是否正在处理滚动事件
 let isScrollHandling = ref(false)
 
@@ -463,7 +372,7 @@ function handleScroll() {
 function observeLoadMoreSentinel() {
     loadMoreObserver?.disconnect()
     const sentinel = loadMoreSentinelRef.value
-    if (!sentinel || loading.value || !canLoadMore.value) return
+    if (!sentinel || loadingFirstPage.value || !canLoadMore.value) return
 
     loadMoreObserver = new IntersectionObserver(entries => {
         if (!entries.some(entry => entry.isIntersecting) ||
@@ -481,46 +390,29 @@ function observeLoadMoreSentinel() {
     loadMoreObserver.observe(sentinel)
 }
 
-watch([loading, canLoadMore], async () => {
+watch([loadingFirstPage, canLoadMore], async () => {
     await nextTick()
     observeLoadMoreSentinel()
 }, { flush: 'post' })
 
 // 窗口大小变化监听
 function handleResize() {
-    if (resizeTimer) {
-        clearTimeout(resizeTimer)
-    }
-
-    resizeTimer = setTimeout(() => {
-        const oldColumnCount = columnCount.value
-        updateColumnCount()
-
-        // 如果列数发生变化，重新分配内容
-        if (oldColumnCount !== columnCount.value) {
-            distributeContent()
-        }
-    }, 300)
+    const oldColumnCount = columnCount.value
+    updateColumnCount()
+    if (oldColumnCount !== columnCount.value) distributeContent()
 }
 
 // 刷新时重新生成内容
-watch(() => props.refreshKey, async () => {
-    await initContent()
-})
-
-// 监听分类变化
-watch(() => props.category, async () => {
-    await initContent()
-})
-
-// 监听搜索关键词变化
-watch(() => props.searchKeyword, async () => {
-    await initContent()
-})
-
-// 监听搜索标签变化
-watch(() => props.searchTag, async () => {
-    await initContent()
+watch([
+    () => props.category,
+    () => props.searchKeyword,
+    () => props.searchTag,
+    () => props.userId,
+    () => props.type,
+    () => props.refreshKey
+], (next, previous) => {
+    const keepContent = next.slice(0, -1).every((value, index) => value === previous[index])
+    initContent({ keepContent })
 })
 
 // 监听预加载笔记数据变化
@@ -551,18 +443,6 @@ watch(() => props.preloadedPosts, async (newPosts, oldPosts) => {
     await initContent()
 }, { deep: true })
 
-// 监听用户ID变化
-watch(() => props.userId, async () => {
-    await initContent()
-})
-
-// 监听类型变化（用于用户页面的tab切换：posts/collections/likes）
-watch(() => props.type, async () => {
-    // 重置初次加载标识，确保切换tab时显示加载状态
-    isInitialLoad.value = true
-    await initContent()
-})
-
 // 处理浏览器后退/前进按钮
 const handlePopState = (event) => {
     if (event.state && event.state.showDetailCard && showDetailCard.value) {
@@ -590,15 +470,11 @@ onMounted(() => {
 
 // 组件卸载时移除监听
 const cleanup = () => {
+    contentRequestId++
     window.removeEventListener('scroll', handleScroll)
     containerObserver?.disconnect()
     loadMoreObserver?.disconnect()
     window.removeEventListener('popstate', handlePopState)
-
-    if (resizeTimer) {
-        clearTimeout(resizeTimer)
-        resizeTimer = null
-    }
 
 }
 
@@ -744,10 +620,15 @@ function handleImageError(event, item) {
 </script>
 <template>
 
-    <div ref="containerRef" class="waterfall-container" :style="{ '--feed-gap': columnGap + 'px' }">
-        <SkeletonList v-if="loading" :count="columnCount * 3" type="image-card" layout="waterfall" image-height="random"
-            :show-stats="false" :show-button="false" list-class="waterfall-layout feed-skeleton"
-            :style="{ columnCount, columnGap: 'var(--feed-gap)' }" />
+    <div ref="containerRef" class="waterfall-container"
+        :aria-busy="loadingFirstPage"
+        :style="{ '--feed-gap': columnGap + 'px', '--feed-row-gap': rowGap + 'px' }">
+        <div v-if="loading" class="waterfall-columns" aria-hidden="true">
+            <div v-for="column in columnCount" :key="column" class="waterfall-column skeleton-column">
+                <BaseSkeleton v-for="row in 3" :key="row" type="image-card"
+                    :image-height="Math.max(80, getCoverMinHeight(column - 1, row - 1)) + 'cqi'" />
+            </div>
+        </div>
 
         <div v-else-if="contentList.length === 0 && !loadingMore" class="empty-state">
             <div class="empty-text">
@@ -769,7 +650,7 @@ function handleImageError(event, item) {
             </div>
         </div>
 
-        <div v-else class="waterfall-columns">
+        <div v-else ref="columnsRef" class="waterfall-columns">
 
             <div v-for="(column, columnIndex) in columns" :key="columnIndex" class="waterfall-column">
 
@@ -784,7 +665,8 @@ function handleImageError(event, item) {
                             <img v-img-lazy.native="item.coverThumbnail || getThumbnailUrl(item.image, 480)" alt="" decoding="async"
                                 :loading="rowIndex === 0 ? 'eager' : 'lazy'"
                                 :fetchpriority="rowIndex === 0 ? 'high' : 'auto'"
-                                draggable="false" @error="handleImageError($event, item)" @load="updateItemHeight(item.id)">
+                                :style="{ minHeight: getCoverMinHeight(columnIndex, rowIndex) + 'cqi' }"
+                                draggable="false" @error="handleImageError($event, item)">
                             <!-- 视频笔记标志 -->
                             <div v-if="item.type === 2" class="video-indicator">
                                 <SvgIcon name="play" width="12" height="12" />
@@ -864,11 +746,15 @@ function handleImageError(event, item) {
     flex: 1;
     display: flex;
     flex-direction: column;
-    gap: calc(var(--feed-gap) + 10px);
+    gap: var(--feed-row-gap);
     /* 确保列有正确的最小宽度 */
     min-width: 0;
     /* 优化列的渲染 */
     contain: layout;
+}
+
+.skeleton-column {
+    container-type: inline-size;
 }
 
 /* 瀑布流项目 */
@@ -963,8 +849,7 @@ function handleImageError(event, item) {
     width: 100%;
     height: auto;
     object-fit: cover;
-    aspect-ratio: auto 4 / 5;
-    min-height: 56cqi;
+    aspect-ratio: auto 5 / 4;
     max-height: 152cqi;
     display: block;
     max-width: 100%;

@@ -146,16 +146,16 @@ onMounted(() => {
 .sidebar {
   display: flex;
   flex-direction: column;
-  width: var(--community-sidebar);
+  width: var(--community-sidebar-width);
   box-sizing: border-box;
   background: var(--bg-color-primary);
   position: fixed;
   z-index: 100;
-  left: max(calc((100% - var(--community-width)) / 2), 0px);
+  left: var(--community-sidebar-offset);
   top: 72px;
   height: calc(100vh - 72px);
   overflow: visible;
-  padding: 12px 20px 12px 4px;
+  padding: 12px 12px;
   justify-content: space-between;
   transition: border-color 0.2s ease, background-color 0.2s ease;
 }
@@ -165,7 +165,6 @@ onMounted(() => {
   list-style: none;
   padding: 0;
   margin: 0;
-  left: 16px;
 }
 
 .sidebar-menu li {

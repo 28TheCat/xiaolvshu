@@ -46,8 +46,7 @@ async function sendCode() {
   try {
     const result = await authApi.sendPhoneCode(phone.value)
     if (!result.success) { message.value = result.message || '发送验证码失败'; return }
-    if (result.data?.code) window.alert(`验证码：${result.data.code}`)
-    message.value = '验证码已发送'
+    message.value = '验证码已请求，请查收'
     countdown.value = 180
     timer = setInterval(() => { if (--countdown.value <= 0) clearInterval(timer) }, 1000)
   } finally { sending.value = false }

@@ -140,24 +140,19 @@ async function searchContent(type = 'all', page = 1, limit = 20) {
     }
 
     try {
-        const params = new URLSearchParams({
-            type,
-            page: page.toString(),
-            limit: limit.toString()
-        })
-
-        if (keyword.value.trim()) {
-            params.append('keyword', keyword.value.trim())
-        }
-
-        if (selectedTag.value.trim()) {
-            params.append('tag', selectedTag.value.trim())
-        }
-
-        const response = await fetch(`${apiConfig.baseURL}/search?${params.toString()}`, {
+        const response = await fetch(`${apiConfig.baseURL}/search`, {
+            method: 'POST',
             headers: {
+                'Content-Type': 'application/json',
                 'Authorization': `Bearer ${localStorage.getItem('token')}`
-            }
+            },
+            body: JSON.stringify({
+                q: keyword.value.trim(),
+                type,
+                tag: selectedTag.value.trim(),
+                page,
+                size: limit
+            })
         }).then(res => res.json())
 
         // 竞态处理：如果不是最新的请求，直接丢弃结果

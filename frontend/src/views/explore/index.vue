@@ -1,27 +1,13 @@
 <script setup>
 import ChannelContainer from './components/ChannelContainer.vue';
-import LoadingSpinner from '@/components/spinner/LoadingSpinner.vue';
-import { ref, onMounted, onUnmounted } from 'vue'
+import { onMounted, onUnmounted } from 'vue'
 import { useEventStore } from '@/stores/event'
 
 const eventStore = useEventStore()
-const isChannelLoading = ref(false)
 let eventListenerKey = null
 
-function handleChannelReload() {
-  isChannelLoading.value = true
-  setTimeout(() => {
-    isChannelLoading.value = false
-  }, 700)
-}
-
 function handleFloatingBtnReload() {
-  // 刷新按钮点击时也显示加载动画
-  isChannelLoading.value = true
   eventStore.triggerFloatingBtnReload()
-  setTimeout(() => {
-    isChannelLoading.value = false
-  }, 700)
 }
 
 onMounted(() => {
@@ -39,11 +25,10 @@ onUnmounted(() => {
 <template>
   <div class="explore-container">
     <h1 class="explore-title">发现</h1>
-    <ChannelContainer @channel-reload="handleChannelReload" />
-    <LoadingSpinner v-if="isChannelLoading" />
-    <div class="explore-main" :class="{ 'with-loading': isChannelLoading }">
+    <ChannelContainer />
+    <main class="explore-main" aria-label="笔记推荐">
       <RouterView />
-    </div>
+    </main>
   </div>
 </template>
 
@@ -70,10 +55,6 @@ onUnmounted(() => {
   box-sizing: border-box;
   overflow-x: hidden;
   background: var(--bg-color-primary);
-  transition: margin-top 0.3s ease, border-color 0.2s ease, background-color 0.2s ease;
-}
-
-.explore-main.with-loading {
-  margin-top: 40px;
+  transition: background-color 0.2s ease;
 }
 </style>
