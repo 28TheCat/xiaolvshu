@@ -9,6 +9,11 @@ import org.springframework.stereotype.Component;
 @Component
 @Profile("!local | prod")
 class UnavailableSmsSender implements SmsSender {
+    @Override
+    public boolean isAvailable() {
+        return false;
+    }
+
     /**
      * 拒绝发送短信验证码并抛出未配置异常。
      *

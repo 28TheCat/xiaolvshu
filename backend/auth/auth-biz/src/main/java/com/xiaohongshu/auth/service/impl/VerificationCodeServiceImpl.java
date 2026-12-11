@@ -1,19 +1,20 @@
 package com.xiaohongshu.auth.service.impl;
 
+import com.xiaohongshu.auth.enums.ResponseCodeEnum;
+import com.xiaohongshu.common.BizException;
 import com.google.common.base.Preconditions;
 import com.xiaohongshu.auth.service.VerificationCodeService;
 import com.xiaohongshu.auth.model.vo.verificationcode.SendVerificationCodeReqVO;
 import com.xiaohongshu.common.Response;
 import com.xiaohongshu.auth.sms.AsyncSmsDispatchService;
-import cn.hutool.core.util.RandomUtil;
-
 import com.xiaohongshu.common.constant.RedisKeyConstants;
+import java.security.SecureRandom;
 import java.time.Duration;
+import java.util.Locale;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.data.redis.core.script.DefaultRedisScript;
 import org.springframework.core.task.TaskRejectedException;
 import org.springframework.stereotype.Service;
-import java.util.Map;
 
 /**
  * 短信验证码服务实现类。
@@ -26,6 +27,7 @@ import java.util.Map;
 public class VerificationCodeServiceImpl implements VerificationCodeService {
     /** 验证码有效时间（3 分钟） */
     private static final Duration TTL = Duration.ofMinutes(3);
+    private static final SecureRandom CODE_RANDOM = new SecureRandom();
     /** 仅当缓存值仍是本次验证码时删除，避免清理并发请求写入的新验证码 */
     private static final DefaultRedisScript<Long> DELETE_IF_MATCHES = new DefaultRedisScript<>(
         "if redis.call('get', KEYS[1]) == ARGV[1] then return redis.call('del', KEYS[1]) else return 0 end", Long.class);
@@ -80,8 +82,11 @@ public class VerificationCodeServiceImpl implements VerificationCodeService {
         Preconditions.checkArgument(sendVerificationCodeReqVO != null, "请求参数不能为空");
         String phone = sendVerificationCodeReqVO.getPhone();
         Preconditions.checkArgument(phone != null && !phone.isBlank(), "手机号不能为空");
+        if (!smsDispatch.isAvailable()) {
+            throw new BizException(ResponseCodeEnum.SMS_UNAVAILABLE);
+        }
         String key = RedisKeyConstants.buildVerificationCodeKey(phone);
-        String code = RandomUtil.randomNumbers(6);
+        String code = String.format(Locale.ROOT, "%06d", CODE_RANDOM.nextInt(1_000_000));
         // Replace any earlier code; the controller enforces the resend cooldown.
         redis.opsForValue().set(key, code, TTL);
         try {
@@ -95,6 +100,6 @@ public class VerificationCodeServiceImpl implements VerificationCodeService {
             }
             throw ex;
         }
-        return Response.success(Map.of("code", code));
+        return Response.success();
     }
 }

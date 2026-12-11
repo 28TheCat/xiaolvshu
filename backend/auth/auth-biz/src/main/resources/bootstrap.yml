@@ -1,13 +1,32 @@
 spring:
+  config:
+    import:
+      - "optional:file:./config/credentials.local.yml"
+      - "optional:file:../config/credentials.local.yml"
+      - "optional:file:../../config/credentials.local.yml"
+      - "optional:file:../../../config/credentials.local.yml"
+      - "${NACOS_CONFIG_IMPORT:optional:nacos:xiaohashu-auth?refreshEnabled=true&preference=remote}"
   application:
     name: auth
   cloud:
     nacos:
       config:
         server-addr: ${NACOS_SERVER_ADDR:127.0.0.1:8848}
-        # Compose profile-specific Data IDs such as auth-dev.yaml.
         file-extension: yaml
-        prefix: ${spring.application.name} # 配置 Data Id 前缀，这里使用应用名称作为前缀
-        group: DEFAULT_GROUP # 所属组
-        namespace: xiaohongshu # 命名空间
-        refresh-enabled: true # 是否开启动态刷新
+        prefix: ${spring.application.name}
+        namespace: ${NACOS_NAMESPACE:xiaohongshu}
+        group: ${NACOS_GROUP:DEFAULT_GROUP}
+        username: ${NACOS_USERNAME:}
+        password: ${NACOS_PASSWORD:}
+        access-key: ${NACOS_ACCESS_KEY:}
+        secret-key: ${NACOS_SECRET_KEY:}
+        refresh-enabled: true
+      discovery:
+        enabled: ${NACOS_DISCOVERY_ENABLED:true}
+        register-enabled: ${NACOS_DISCOVERY_REGISTER_ENABLED:true}
+        server-addr: ${NACOS_SERVER_ADDR:127.0.0.1:8848}
+        namespace: ${NACOS_NAMESPACE:xiaohongshu}
+        group: ${NACOS_GROUP:DEFAULT_GROUP}
+        username: ${NACOS_USERNAME:}
+        password: ${NACOS_PASSWORD:}
+        ip: ${NACOS_DISCOVERY_IP:127.0.0.1}

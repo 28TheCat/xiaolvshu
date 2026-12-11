@@ -67,6 +67,8 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
             status = HttpStatus.UNAUTHORIZED;
         } else if (CommonErrorCode.FORBIDDEN.getErrorCode().equals(code)) {
             status = HttpStatus.FORBIDDEN;
+        } else if (ResponseCodeEnum.SMS_UNAVAILABLE.getErrorCode().equals(code)) {
+            status = HttpStatus.SERVICE_UNAVAILABLE;
         } else if (CommonErrorCode.SYSTEM_ERROR.getErrorCode().equals(code)) {
             log.error("Business exception reported a system error", exception);
             return ResponseEntity.internalServerError().body(Response.fail(CommonErrorCode.SYSTEM_ERROR));

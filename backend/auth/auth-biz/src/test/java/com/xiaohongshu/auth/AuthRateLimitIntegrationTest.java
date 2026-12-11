@@ -36,6 +36,7 @@ class AuthRateLimitIntegrationTest {
     @MockitoBean UserLoginClient userLoginClient;
     private static final String PHONE = "13855550000";
     @BeforeEach void clean() {
+        when(sender.isAvailable()).thenReturn(true);
         var keys = redis.keys("auth:test-rate-limit:*");
         if (keys != null && !keys.isEmpty()) redis.delete(keys);
         redis.delete("verification_code:" + PHONE);
@@ -86,13 +87,11 @@ class AuthRateLimitIntegrationTest {
         redis.opsForValue().set(key, "old-code", Duration.ofMinutes(3));
         redis.delete(phoneLimitKey);
 
-        var result = mvc.perform(request("/verification/code/send", "10.1.4.1", body(Map.of("phone", PHONE))))
+        mvc.perform(request("/verification/code/send", "10.1.4.1", body(Map.of("phone", PHONE))))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.data.code").isString())
-                .andReturn();
+                .andExpect(jsonPath("$.data.code").doesNotExist());
 
-        String sentCode = json.readTree(result.getResponse().getContentAsString()).path("data").path("code").asText();
-        assertThat(redis.opsForValue().get(key)).isEqualTo(sentCode);
+        assertThat(redis.opsForValue().get(key)).matches("[0-9]{6}");
         assertThat(redis.getExpire(key, java.util.concurrent.TimeUnit.SECONDS)).isBetween(1L, 180L);
     }
 }

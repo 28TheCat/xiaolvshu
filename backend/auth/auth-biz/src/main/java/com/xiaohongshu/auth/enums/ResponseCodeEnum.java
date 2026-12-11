@@ -23,7 +23,8 @@ public enum ResponseCodeEnum implements BaseExceptionInterface {
     REGISTRATION_OUTCOME_UNKNOWN("AUTH-20008", "注册结果暂时无法确认，请先尝试登录；如未注册，请重新获取验证码后重试"),
     PASSWORD_NOT_SET("AUTH-20009", "该账号尚未设置密码，请使用验证码登录并设置密码"),
     /** 修改密码时新密码与当前密码相同。 */
-    NEW_PASSWORD_SAME_AS_OLD("AUTH-20010", "新密码不能与旧密码相同");
+    NEW_PASSWORD_SAME_AS_OLD("AUTH-20010", "新密码不能与旧密码相同"),
+    SMS_UNAVAILABLE("AUTH-20011", "短信服务暂不可用");
 
     /** 业务错误码。 */
     private final String errorCode;

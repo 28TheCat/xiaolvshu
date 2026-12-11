@@ -25,6 +25,11 @@ public class AsyncSmsDispatchServiceImpl implements AsyncSmsDispatchService {
         this.redis = redis;
     }
 
+    @Override
+    public boolean isAvailable() {
+        return sender.isAvailable();
+    }
+
     @Async("smsExecutor")
     @Override
     public void send(String phone, String code, String verificationCodeKey) {
