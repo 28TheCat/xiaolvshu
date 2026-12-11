@@ -19,8 +19,8 @@ import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.beans.factory.ObjectProvider;
 import com.xiaohongshu.comment.constant.RedisKeyConstants;
-import org.springframework.beans.factory.annotation.Autowired;
 import com.xiaohongshu.common.notification.NotificationOutboxWriter;
+import org.springframework.beans.factory.annotation.Autowired;
 
 /** 合并同一批中的重复操作，再批量持久化评论点赞关系。 */
 @Service

@@ -4,6 +4,7 @@ import com.google.common.util.concurrent.RateLimiter;
 import com.xiaohongshu.userrelation.constant.MQConstants;
 import com.xiaohongshu.userrelation.config.RedisDistributedRateLimiter;
 import com.xiaohongshu.common.util.JsonUtils;
+import com.xiaohongshu.common.notification.NotificationOutboxWriter;
 import com.xiaohongshu.userrelation.domain.dataobject.FollowingDO;
 import com.xiaohongshu.userrelation.domain.mapper.FollowingDOMapper;
 import com.xiaohongshu.userrelation.model.dto.FollowUserMqDTO;
@@ -26,8 +27,6 @@ import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.util.StringUtils;
 import jakarta.annotation.Resource;
-import org.springframework.beans.factory.annotation.Autowired;
-import com.xiaohongshu.common.notification.NotificationOutboxWriter;
 
 import java.time.Instant;
 import java.time.LocalDateTime;
@@ -57,8 +56,8 @@ public class FollowUnfollowConsumer implements SmartLifecycle {
     private final TransactionTemplate transactionTemplate;
     private final FollowRelationRedisCacheWriter cacheWriter;
     private final RelationMessageStore messages;
+    private final NotificationOutboxWriter notificationOutbox;
     private final String nameServer;
-    @Autowired private NotificationOutboxWriter notificationOutbox;
     private volatile DefaultMQPushConsumer consumer;
 
     @Resource(name = "followUnfollowMqConsumerRateLimiter")
@@ -80,11 +79,13 @@ public class FollowUnfollowConsumer implements SmartLifecycle {
                                   PlatformTransactionManager transactionManager,
                                   FollowRelationRedisCacheWriter cacheWriter,
                                   RelationMessageStore messages,
+                                  NotificationOutboxWriter notificationOutbox,
                                   @Value("${rocketmq.name-server}") String nameServer) {
         this.followingDOMapper = followingDOMapper;
         this.transactionTemplate = new TransactionTemplate(transactionManager);
         this.cacheWriter = cacheWriter;
         this.messages = messages;
+        this.notificationOutbox = notificationOutbox;
         this.nameServer = nameServer;
     }
 
