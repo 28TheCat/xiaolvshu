@@ -4,10 +4,14 @@ import com.xiaohongshu.comment.model.dataobject.TCommentLike;
 import com.xiaohongshu.comment.model.dto.CommentLikeEvent;
 import jakarta.annotation.Generated;
 import org.apache.ibatis.annotations.Param;
+import org.apache.ibatis.annotations.Select;
 import java.util.List;
 
 public interface TCommentLikeMapper {
     int insertLikes(@Param("events") List<CommentLikeEvent> events);
+
+    @Select("SELECT COUNT(*) FROM t_comment_like WHERE user_id = #{userId} AND comment_id = #{commentId}")
+    int countLike(@Param("userId") long userId, @Param("commentId") long commentId);
 
     int deleteLikes(@Param("events") List<CommentLikeEvent> events);
 
