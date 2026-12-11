@@ -1,7 +1,7 @@
 package com.xiaohongshu.storage.strategy.impl;
 
-import com.xiaohongshu.storage.FileProcessingSupport;
-import com.xiaohongshu.storage.FileProcessingTypes;
+import com.xiaohongshu.storage.strategy.FileProcessingSupport;
+import com.xiaohongshu.storage.strategy.FileProcessingTypes;
 import com.xiaohongshu.storage.strategy.FileProcessingStrategy;
 import org.springframework.http.MediaType;
 import org.springframework.stereotype.Component;

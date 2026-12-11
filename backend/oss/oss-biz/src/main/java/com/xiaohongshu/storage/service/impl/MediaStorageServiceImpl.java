@@ -1,9 +1,9 @@
 package com.xiaohongshu.storage.service.impl;
 
 import com.google.common.base.Preconditions;
-import com.xiaohongshu.storage.FileProcessingTypes;
-import com.xiaohongshu.storage.MediaTypeDetector;
-import com.xiaohongshu.storage.ObjectStorage;
+import com.xiaohongshu.storage.strategy.FileProcessingTypes;
+import com.xiaohongshu.storage.strategy.MediaTypeDetector;
+import com.xiaohongshu.storage.model.ObjectStorage;
 import com.xiaohongshu.storage.factory.FileProcessingStrategyFactory;
 import com.xiaohongshu.storage.service.FileStorageService;
 import com.xiaohongshu.storage.service.MediaStorageService;

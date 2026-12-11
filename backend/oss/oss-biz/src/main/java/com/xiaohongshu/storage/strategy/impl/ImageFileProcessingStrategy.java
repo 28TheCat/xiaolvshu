@@ -1,6 +1,6 @@
 package com.xiaohongshu.storage.strategy.impl;
 
-import com.xiaohongshu.storage.FileProcessingTypes;
+import com.xiaohongshu.storage.strategy.FileProcessingTypes;
 import org.springframework.stereotype.Component;
 
 /** 图片处理策略，限制图片大小并校验文件签名。 */

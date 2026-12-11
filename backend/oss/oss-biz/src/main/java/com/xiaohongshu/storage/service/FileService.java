@@ -1,6 +1,6 @@
 package com.xiaohongshu.storage.service;
 
-import com.xiaohongshu.storage.ObjectStorage;
+import com.xiaohongshu.storage.model.ObjectStorage;
 import java.io.InputStream;
 import java.util.UUID;
 import org.springframework.web.multipart.MultipartFile;

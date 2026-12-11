@@ -1,6 +1,6 @@
 package com.xiaohongshu.storage.service.impl;
 
-import com.xiaohongshu.storage.ObjectStorage;
+import com.xiaohongshu.storage.model.ObjectStorage;
 import com.xiaohongshu.storage.service.FileService;
 import com.xiaohongshu.storage.service.FileStorageService;
 import java.util.UUID;

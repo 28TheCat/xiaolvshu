@@ -3,7 +3,7 @@
     <include resource="org/springframework/boot/logging/logback/defaults.xml"/>
 
     <property name="appName" value="oss"/>
-    <property name="LOG_DIR" value="${LOG_DIR:-./backend/logs}"/>
+    <property name="LOG_DIR" value="${LOG_DIR:-./logs}"/>
     <property name="LOG_FILE" value="${LOG_DIR}/${appName}.log"/>
     <property name="LOG_PATTERN" value="%d{yyyy-MM-dd HH:mm:ss.SSS} %-5level [%thread] %logger{36} - %msg%n"/>
 

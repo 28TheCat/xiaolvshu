@@ -2,8 +2,8 @@ package com.xiaohongshu.storage.strategy.impl;
 
 import java.io.IOException;
 
-import com.xiaohongshu.storage.FileProcessingSupport;
-import com.xiaohongshu.storage.MediaTypeDetector;
+import com.xiaohongshu.storage.strategy.FileProcessingSupport;
+import com.xiaohongshu.storage.strategy.MediaTypeDetector;
 import com.xiaohongshu.storage.strategy.FileProcessingStrategy;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.multipart.MultipartFile;

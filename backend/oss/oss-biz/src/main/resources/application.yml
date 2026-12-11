@@ -2,33 +2,6 @@ server:
   address: ${STORAGE_BIND_ADDRESS:127.0.0.1}
   port: ${STORAGE_PORT:8083}
 spring:
-  application:
-    name: object-storage
-  config:
-    # Local MinIO credentials are read from ignored files.
-    import:
-      - "optional:file:./config/credentials.local.yml"
-      - "optional:file:../config/credentials.local.yml"
-      - "optional:file:../../config/credentials.local.yml"
-      - "optional:file:../../../config/credentials.local.yml"
-      - "${STORAGE_NACOS_CONFIG_IMPORT:optional:nacos:object-storage.properties?refreshEnabled=true&preference=remote}"
-  cloud:
-    nacos:
-      discovery:
-        enabled: ${NACOS_DISCOVERY_ENABLED:true}
-        register-enabled: ${NACOS_DISCOVERY_REGISTER_ENABLED:true}
-        server-addr: ${NACOS_SERVER_ADDR:127.0.0.1:8848}
-        namespace: ${NACOS_NAMESPACE:xiaohongshu}
-        group: ${NACOS_GROUP:DEFAULT_GROUP}
-        username: ${NACOS_USERNAME:}
-        password: ${NACOS_PASSWORD:}
-        ip: ${NACOS_DISCOVERY_IP:127.0.0.1}
-      config:
-        server-addr: ${NACOS_SERVER_ADDR:127.0.0.1:8848}
-        namespace: ${NACOS_NAMESPACE:xiaohongshu}
-        group: ${NACOS_GROUP:DEFAULT_GROUP}
-        username: ${NACOS_USERNAME:}
-        password: ${NACOS_PASSWORD:}
   servlet:
     multipart:
       max-file-size: 100MB

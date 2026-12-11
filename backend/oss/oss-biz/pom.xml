@@ -11,6 +11,7 @@
     </parent>
     <artifactId>oss-biz</artifactId>
     <dependencies>
+        <dependency><groupId>org.springframework.cloud</groupId><artifactId>spring-cloud-starter-bootstrap</artifactId></dependency>
         <dependency>
             <groupId>com.xiaohongshu</groupId>
             <artifactId>oss-api</artifactId>

@@ -1,6 +1,6 @@
 package com.xiaohongshu.storage.service.impl;
 
-import com.xiaohongshu.storage.FileProcessingTypes;
+import com.xiaohongshu.storage.strategy.FileProcessingTypes;
 import com.xiaohongshu.storage.factory.FileProcessingStrategyFactory;
 import com.xiaohongshu.storage.service.FileStorageService;
 import com.xiaohongshu.storage.service.ObjectStorageService;

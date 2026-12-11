@@ -1,7 +1,7 @@
 package com.xiaohongshu.storage.controller;
 
 import com.xiaohongshu.common.Response;
-import com.xiaohongshu.storage.ObjectStorage;
+import com.xiaohongshu.storage.model.ObjectStorage;
 import com.xiaohongshu.storage.service.MediaStorageService;
 import jakarta.servlet.http.HttpServletRequest;
 import java.util.UUID;

@@ -1,7 +1,7 @@
 package com.xiaohongshu.storage.service;
 
 import com.aliyun.oss.OSSException;
-import com.xiaohongshu.storage.ObjectStorage;
+import com.xiaohongshu.storage.model.ObjectStorage;
 import com.xiaohongshu.storage.dto.CoverThumbnail;
 import io.minio.errors.ErrorResponseException;
 import java.awt.Color;

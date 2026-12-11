@@ -1,6 +1,6 @@
 package com.xiaohongshu.storage.strategy;
 
-import com.xiaohongshu.storage.ObjectStorage;
+import com.xiaohongshu.storage.model.ObjectStorage;
 
 /**
  * 对象存储供应商策略接口。

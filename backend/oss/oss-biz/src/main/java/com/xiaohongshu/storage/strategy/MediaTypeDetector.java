@@ -1,4 +1,4 @@
-package com.xiaohongshu.storage;
+package com.xiaohongshu.storage.strategy;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;

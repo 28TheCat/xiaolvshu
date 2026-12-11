@@ -1,4 +1,4 @@
-package com.xiaohongshu.storage;
+package com.xiaohongshu.storage.strategy;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.web.multipart.MultipartFile;

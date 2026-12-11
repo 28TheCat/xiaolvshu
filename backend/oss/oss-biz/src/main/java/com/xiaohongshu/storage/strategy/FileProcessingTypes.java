@@ -1,4 +1,4 @@
-package com.xiaohongshu.storage;
+package com.xiaohongshu.storage.strategy;
 
 /** 用于选择文件处理策略的稳定类型标识。 */
 public final class FileProcessingTypes {

@@ -1,7 +1,7 @@
 package com.xiaohongshu.storage.controller;
 
 import com.xiaohongshu.common.Response;
-import com.xiaohongshu.storage.ObjectStorage;
+import com.xiaohongshu.storage.model.ObjectStorage;
 import com.xiaohongshu.storage.service.FileService;
 import java.util.Map;
 import java.util.UUID;

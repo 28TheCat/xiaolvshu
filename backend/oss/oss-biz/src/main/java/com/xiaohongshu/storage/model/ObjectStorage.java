@@ -1,4 +1,4 @@
-package com.xiaohongshu.storage;
+package com.xiaohongshu.storage.model;
 
 import java.io.InputStream;
 
