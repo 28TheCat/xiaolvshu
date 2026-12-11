@@ -95,7 +95,7 @@ public class NoteCanalChangeHandler implements CanalChangeHandler {
             return;
         }
         NoteSearchDocument document = new NoteSearchDocument();
-        document.setId(Long.parseLong(noteId));
+        document.setNoteId(Long.parseLong(noteId));
         document.setCover(extractCover(row.get("img_uris")));
         document.setTitle(title.strip());
         document.setTopic(row.getOrDefault("topic", row.getOrDefault("topic_name", "")));
@@ -109,9 +109,9 @@ public class NoteCanalChangeHandler implements CanalChangeHandler {
         document.setType(parseInteger(row.get("type"), 0));
         document.setCreateTime(parseTime(row.get("create_time")));
         document.setUpdateTime(parseTime(row.get("update_time")));
-        document.setLikeTotal(parseInteger(row.get("like_total"), 0));
-        document.setCollectTotal(parseInteger(row.get("collect_total"), 0));
-        document.setCommentTotal(parseInteger(row.get("comment_total"), 0));
+        document.setLikeTotal(parseOptionalInteger(row.get("like_total")));
+        document.setCollectTotal(parseOptionalInteger(row.get("collect_total")));
+        document.setCommentTotal(parseOptionalInteger(row.get("comment_total")));
         searchService.upsertNote(document);
     }
 
@@ -132,6 +132,11 @@ public class NoteCanalChangeHandler implements CanalChangeHandler {
     private Integer parseInteger(String value, int fallback) {
         try { return value == null ? fallback : Integer.parseInt(value); }
         catch (NumberFormatException ignored) { return fallback; }
+    }
+
+    private Integer parseOptionalInteger(String value) {
+        try { return value == null ? null : Integer.parseInt(value); }
+        catch (NumberFormatException ignored) { return null; }
     }
 
     private Long parseLong(String value) {

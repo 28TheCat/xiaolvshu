@@ -2,7 +2,6 @@ package com.xiaohongshu.search.domain;
 
 import java.time.LocalDateTime;
 import org.springframework.data.annotation.Id;
-import org.springframework.data.elasticsearch.annotations.DateFormat;
 import org.springframework.data.elasticsearch.annotations.Document;
 import org.springframework.data.elasticsearch.annotations.Field;
 import org.springframework.data.elasticsearch.annotations.FieldType;
@@ -14,8 +13,8 @@ import org.springframework.data.elasticsearch.annotations.Setting;
 public class NoteSearchDocument {
     @Id
     private String documentId;
-    @Field(type = FieldType.Long)
-    private Long id;
+    @Field(name = "id", type = FieldType.Long)
+    private Long noteId;
     @Field(type = FieldType.Keyword)
     private String cover;
     @Field(type = FieldType.Text, analyzer = "ik_max_word", searchAnalyzer = "ik_smart")
@@ -31,9 +30,9 @@ public class NoteSearchDocument {
     private Long creatorId;
     @Field(type = FieldType.Integer)
     private Integer type;
-    @Field(name = "create_time", type = FieldType.Date, format = DateFormat.custom, pattern = "yyyy-MM-dd HH:mm:ss")
+    @Field(name = "create_time", type = FieldType.Date, format = {}, pattern = "uuuu-MM-dd HH:mm:ss")
     private LocalDateTime createTime;
-    @Field(name = "update_time", type = FieldType.Date, format = DateFormat.custom, pattern = "yyyy-MM-dd HH:mm:ss")
+    @Field(name = "update_time", type = FieldType.Date, format = {}, pattern = "uuuu-MM-dd HH:mm:ss")
     private LocalDateTime updateTime;
     @Field(name = "like_total", type = FieldType.Integer)
     private Integer likeTotal;
@@ -46,8 +45,8 @@ public class NoteSearchDocument {
 
     public String getDocumentId() { return documentId; }
     public void setDocumentId(String documentId) { this.documentId = documentId; }
-    public Long getId() { return id; }
-    public void setId(Long id) { this.id = id; }
+    public Long getNoteId() { return noteId; }
+    public void setNoteId(Long noteId) { this.noteId = noteId; }
     public String getCover() { return cover; }
     public void setCover(String cover) { this.cover = cover; }
     public String getTitle() { return title; }

@@ -1,22 +1,23 @@
 package com.xiaohongshu.search.controller;
 
 import com.xiaohongshu.common.Response;
+import com.xiaohongshu.search.api.NoteSearchRequest;
 import com.xiaohongshu.search.api.SearchDocumentRequest;
-import com.xiaohongshu.search.api.SearchPage;
-import com.xiaohongshu.search.api.NoteSearchPage;
-import com.xiaohongshu.search.api.UserSearchPage;
+import com.xiaohongshu.search.api.SearchRequest;
+import com.xiaohongshu.search.api.UserSearchRequest;
+import com.xiaohongshu.search.model.vo.SearchNoteRspVO;
+import com.xiaohongshu.search.model.vo.SearchRspVO;
+import com.xiaohongshu.search.model.vo.SearchUserRspVO;
 import com.xiaohongshu.search.service.SearchService;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
-import jakarta.validation.constraints.Positive;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.DeleteMapping;
-import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
@@ -42,53 +43,43 @@ public class SearchController {
     /**
      * 综合搜索接口。
      *
-     * @param q    搜索关键词（可选）
-     * @param type 文档类型过滤（可选）
-     * @param tag  标签过滤（可选）
-     * @param page 页码，默认值为 1，必须为正整数
-     * @param size 每页大小，默认值为 20，必须为正整数
-     * @return 包装 {@link SearchPage} 的统一成功响应
+     * @param request 综合搜索请求体（可选）
+     * @return 包装 {@link SearchRspVO} 的统一成功响应
      */
-    @GetMapping
-    public Response<SearchPage> search(
-            @RequestParam(required = false) String q,
-            @RequestParam(required = false) String type,
-            @RequestParam(required = false) String tag,
-            @RequestParam(defaultValue = "1") @Positive int page,
-            @RequestParam(defaultValue = "20") @Positive int size) {
-        return Response.success(service.search(q, type, tag, page, size));
+    @PostMapping
+    public Response<SearchRspVO> search(@RequestBody(required = false) @Valid SearchRequest request) {
+        String q = request == null ? null : request.q();
+        String type = request == null ? null : request.type();
+        String tag = request == null ? null : request.tag();
+        int page = request == null ? 1 : request.resolvePage();
+        int size = request == null ? 20 : request.resolveSize();
+        return Response.success(SearchRspVO.from(service.search(q, type, tag, page, size)));
     }
 
     /**
      * 用户搜索接口。
      *
-     * @param q    搜索关键词（必填且非空白）
-     * @param page 页码，默认值为 1，必须为正整数
-     * @param size 每页大小，默认值为 20，必须为正整数
-     * @return 包装 {@link UserSearchPage} 的统一成功响应
+     * @param request 用户搜索请求体
+     * @return 包装 {@link SearchUserRspVO} 的统一成功响应
      */
-    @GetMapping("/users")
-    public Response<UserSearchPage> searchUsers(
-            @RequestParam @NotBlank String q,
-            @RequestParam(defaultValue = "1") @Positive int page,
-            @RequestParam(defaultValue = "20") @Positive int size) {
-        return Response.success(service.searchUsers(q, page, size));
+    @PostMapping("/users")
+    public Response<SearchUserRspVO> searchUsers(@Valid @RequestBody UserSearchRequest request) {
+        return Response.success(SearchUserRspVO.from(
+                service.searchUsers(request.q(), request.resolvePage(), request.resolveSize())));
     }
 
     /**
      * 笔记搜索接口。
      *
-     * @param q    搜索关键词（可选）
-     * @param page 页码，默认值为 1，必须为正整数
-     * @param size 每页大小，默认值为 20，必须为正整数
-     * @return 包装 {@link NoteSearchPage} 的统一成功响应
+     * @param request 笔记搜索请求体（可选）
+     * @return 包装 {@link SearchNoteRspVO} 的统一成功响应
      */
-    @GetMapping("/notes")
-    public Response<NoteSearchPage> searchNotes(
-            @RequestParam(required = false) String q,
-            @RequestParam(defaultValue = "1") @Positive int page,
-            @RequestParam(defaultValue = "20") @Positive int size) {
-        return Response.success(service.searchNotes(q, page, size));
+    @PostMapping("/notes")
+    public Response<SearchNoteRspVO> searchNotes(@RequestBody(required = false) @Valid NoteSearchRequest request) {
+        String q = request == null ? null : request.q();
+        int page = request == null ? 1 : request.resolvePage();
+        int size = request == null ? 20 : request.resolveSize();
+        return Response.success(SearchNoteRspVO.from(service.searchNotes(q, page, size)));
     }
 
     /**

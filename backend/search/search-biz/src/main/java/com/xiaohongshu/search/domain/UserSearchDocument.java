@@ -12,8 +12,8 @@ import org.springframework.data.elasticsearch.annotations.Setting;
 public class UserSearchDocument {
     @Id
     private String documentId;
-    @Field(type = FieldType.Long)
-    private Long id;
+    @Field(name = "id", type = FieldType.Long)
+    private Long userId;
     @Field(type = FieldType.Text, analyzer = "ik_max_word", searchAnalyzer = "ik_smart")
     private String nickname;
     @Field(type = FieldType.Keyword)
@@ -29,8 +29,8 @@ public class UserSearchDocument {
 
     public String getDocumentId() { return documentId; }
     public void setDocumentId(String documentId) { this.documentId = documentId; }
-    public Long getId() { return id; }
-    public void setId(Long id) { this.id = id; }
+    public Long getUserId() { return userId; }
+    public void setUserId(Long userId) { this.userId = userId; }
     public String getNickname() { return nickname; }
     public void setNickname(String nickname) { this.nickname = nickname; }
     public String getAvatar() { return avatar; }

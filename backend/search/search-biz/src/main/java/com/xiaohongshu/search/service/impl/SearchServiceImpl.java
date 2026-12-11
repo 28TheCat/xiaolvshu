@@ -103,9 +103,25 @@ public class SearchServiceImpl implements SearchService {
 
     @Override
     public void upsertNote(NoteSearchDocument document) {
-        String documentId = Long.toString(document.getId());
-        Long previousCreatorId = noteRepository.findById(documentId)
-                .map(NoteSearchDocument::getCreatorId).orElse(null);
+        String documentId = Long.toString(document.getNoteId());
+        NoteSearchDocument previous = noteRepository.findById(documentId).orElse(null);
+        Long previousCreatorId = previous == null ? null : previous.getCreatorId();
+        if (previous != null) {
+            if (document.getLikeTotal() == null) document.setLikeTotal(previous.getLikeTotal());
+            if (document.getCollectTotal() == null) document.setCollectTotal(previous.getCollectTotal());
+            if (document.getCommentTotal() == null) document.setCommentTotal(previous.getCommentTotal());
+            if (document.getCreatorNickname() == null) document.setCreatorNickname(previous.getCreatorNickname());
+            if (document.getCreatorAvatar() == null) document.setCreatorAvatar(previous.getCreatorAvatar());
+            if (document.getCreatorId() == null) document.setCreatorId(previous.getCreatorId());
+            if (document.getCreateTime() == null) document.setCreateTime(previous.getCreateTime());
+            if (document.getUpdateTime() == null) document.setUpdateTime(previous.getUpdateTime());
+            if (document.getCover() == null) document.setCover(previous.getCover());
+            if (document.getTopic() == null) document.setTopic(previous.getTopic());
+            if (document.getType() == null) document.setType(previous.getType());
+        }
+        if (document.getLikeTotal() == null) document.setLikeTotal(0);
+        if (document.getCollectTotal() == null) document.setCollectTotal(0);
+        if (document.getCommentTotal() == null) document.setCommentTotal(0);
         document.setDocumentId(documentId);
         noteRepository.save(document);
         reconcileUserNoteTotal(previousCreatorId);
@@ -116,14 +132,22 @@ public class SearchServiceImpl implements SearchService {
 
     @Override
     public void upsertUser(UserSearchDocument document) {
-        document.setDocumentId(Long.toString(document.getId()));
+        String documentId = Long.toString(document.getUserId());
+        UserSearchDocument previous = userRepository.findById(documentId).orElse(null);
+        if (previous != null) {
+            if (document.getNoteTotal() == null) document.setNoteTotal(previous.getNoteTotal());
+            if (document.getFansTotal() == null) document.setFansTotal(previous.getFansTotal());
+        }
+        if (document.getNoteTotal() == null) document.setNoteTotal(0);
+        if (document.getFansTotal() == null) document.setFansTotal(0);
+        document.setDocumentId(documentId);
         userRepository.save(document);
-        noteRepository.findAllByCreatorId(document.getId()).forEach(note -> {
+        noteRepository.findAllByCreatorId(document.getUserId()).forEach(note -> {
             note.setCreatorNickname(document.getNickname());
             note.setCreatorAvatar(document.getAvatar());
             noteRepository.save(note);
         });
-        reconcileUserNoteTotal(document.getId());
+        reconcileUserNoteTotal(document.getUserId());
     }
 
     @Override
@@ -172,7 +196,7 @@ public class SearchServiceImpl implements SearchService {
         long numericId = parseId(id);
         if ("user".equalsIgnoreCase(request.type())) {
             UserSearchDocument document = new UserSearchDocument();
-            document.setId(numericId);
+            document.setUserId(numericId);
             document.setNickname(request.title().strip());
             document.setXiaohashuId(request.content());
             document.setAvatar("");
@@ -182,7 +206,7 @@ public class SearchServiceImpl implements SearchService {
             return;
         }
         NoteSearchDocument document = new NoteSearchDocument();
-        document.setId(numericId);
+        document.setNoteId(numericId);
         document.setTitle(request.title().strip());
         document.setTopic(request.tags() == null ? "" : String.join(" ", request.tags()));
         document.setCreatorNickname("");
@@ -259,7 +283,7 @@ public class SearchServiceImpl implements SearchService {
 
     private NoteSearchPage.Item toNoteItem(SearchHit<NoteSearchDocument> hit) {
         NoteSearchDocument note = hit.getContent();
-        return new NoteSearchPage.Item(note.getId(), note.getCover(), note.getTitle(), note.getTopic(),
+        return new NoteSearchPage.Item(note.getNoteId(), note.getCover(), note.getTitle(), note.getTopic(),
                 note.getCreatorNickname(), note.getCreatorAvatar(), note.getType(), note.getCreateTime(),
                 note.getUpdateTime(), note.getLikeTotal(), note.getCollectTotal(), note.getCommentTotal(),
                 hit.getScore());
@@ -267,7 +291,7 @@ public class SearchServiceImpl implements SearchService {
 
     private UserSearchPage.Item toUserItem(SearchHit<UserSearchDocument> hit) {
         UserSearchDocument user = hit.getContent();
-        return new UserSearchPage.Item(user.getId(), user.getNickname(), user.getAvatar(), user.getXiaohashuId(),
+        return new UserSearchPage.Item(user.getUserId(), user.getNickname(), user.getAvatar(), user.getXiaohashuId(),
                 user.getNoteTotal(), user.getFansTotal(), hit.getScore());
     }
 

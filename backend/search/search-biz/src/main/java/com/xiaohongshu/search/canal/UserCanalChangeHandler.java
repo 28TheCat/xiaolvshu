@@ -68,8 +68,9 @@ public class UserCanalChangeHandler implements CanalChangeHandler {
             Map<String, String> columns = values(row.getBeforeColumnsList());
             columns.putAll(values(row.getAfterColumnsList()));
             String userId = columns.get("user_id");
-            if (userId != null && !userId.isBlank()) {
-                searchService.updateUserFansTotal(userId, parseInteger(columns.get("fans_total")));
+            Integer fansTotal = parseInteger(columns.get("fans_total"));
+            if (userId != null && !userId.isBlank() && fansTotal != null) {
+                searchService.updateUserFansTotal(userId, fansTotal);
             }
         }
     }
@@ -91,7 +92,7 @@ public class UserCanalChangeHandler implements CanalChangeHandler {
             return;
         }
         UserSearchDocument document = new UserSearchDocument();
-        document.setId(Long.parseLong(id));
+        document.setUserId(Long.parseLong(id));
         document.setNickname(nickname.strip());
         document.setAvatar(valueOrEmpty(row.get("avatar")));
         document.setXiaohashuId(valueOrEmpty(row.get("xiaohongshu_id")));
@@ -101,8 +102,8 @@ public class UserCanalChangeHandler implements CanalChangeHandler {
     }
 
     private Integer parseInteger(String value) {
-        try { return value == null ? 0 : Math.max(0, Integer.parseInt(value)); }
-        catch (NumberFormatException invalid) { return 0; }
+        try { return value == null ? null : Math.max(0, Integer.parseInt(value)); }
+        catch (NumberFormatException invalid) { return null; }
     }
 
     private String valueOrEmpty(String value) {
