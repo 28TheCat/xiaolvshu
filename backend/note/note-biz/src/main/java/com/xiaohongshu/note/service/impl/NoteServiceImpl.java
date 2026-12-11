@@ -34,7 +34,6 @@ import com.xiaohongshu.note.model.vo.UpdateNoteVisibleOnlyMeReqVO;
 import com.xiaohongshu.note.service.NoteDetailCache;
 import com.xiaohongshu.user.api.UserFeignApi;
 import com.xiaohongshu.user.model.dto.req.FindUserByIdReqDTO;
-import com.xiaohongshu.user.model.dto.rsp.FindUserByIdRspDTO;
 import com.xiaohongshu.common.Response;
 import com.xiaohongshu.common.constant.RedisKeyConstants;
 import com.xiaohongshu.note.enums.NoteUnlikeLuaResultEnum;

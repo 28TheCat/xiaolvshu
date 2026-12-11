@@ -35,7 +35,7 @@ public class UserInteractionNotesController {
             @RequestParam(defaultValue = "1") @Min(1) int page,
             @RequestParam(defaultValue = "20") @Min(1) @Max(100) int limit) {
         requireAuthenticated(currentUserId);
-        if (currentUserId != userId) throw new ResponseStatusException(HttpStatus.FORBIDDEN);
+        if (currentUserId.longValue() != userId) throw new ResponseStatusException(HttpStatus.FORBIDDEN);
         return Response.success(notes.findUserInteractionNotes(userId, false, page, limit));
     }
 
