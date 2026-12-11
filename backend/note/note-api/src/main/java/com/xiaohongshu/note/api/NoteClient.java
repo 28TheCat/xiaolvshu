@@ -12,7 +12,6 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestHeader;
-import org.springframework.web.bind.annotation.RequestParam;
 
 /** 笔记服务的跨服务调用契约。 */
 @FeignClient(name = ApiConstants.SERVICE_NAME, contextId = "noteClient", url = "${note.url:}")
@@ -30,11 +29,10 @@ public interface NoteClient {
     Response<PublishedNoteView> publish(@RequestHeader(GlobalConstants.USER_ID_HEADER) long userId,
             @RequestBody PublishNoteRequest request);
 
-    /** 按游标查询当前用户发布的笔记列表。 */
-    @GetMapping(PREFIX + "/mine")
-    Response<NoteCursorPage> findMine(@RequestHeader(GlobalConstants.USER_ID_HEADER) long userId,
-            @RequestParam(value = "cursor", required = false) Long cursor,
-            @RequestParam(value = "size", defaultValue = "20") int size);
+    /** 按游标查询当前用户拥有的笔记卡片列表。 */
+    @PostMapping(PREFIX + "/mine")
+    Response<NoteCursorPage<NoteCardDTO>> findMine(@RequestHeader(GlobalConstants.USER_ID_HEADER) long userId,
+            @RequestBody FindMyNotesRequest request);
 
     /** 更新笔记正文、媒体和话题信息。 */
     @PostMapping("/note/update")

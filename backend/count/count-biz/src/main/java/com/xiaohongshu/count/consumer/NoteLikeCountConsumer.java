@@ -42,13 +42,16 @@ public class NoteLikeCountConsumer implements RocketMQListener<MessageExt>, Rock
     public void onMessage(MessageExt message) {
         try {
             NoteLikeEvent event = json.readValue(new String(message.getBody(), StandardCharsets.UTF_8), NoteLikeEvent.class);
-            if (event.userId <= 0 || event.noteId <= 0 || event.action == null || event.occurredAt <= 0) {
+            if (event.userId <= 0 || event.noteId <= 0 || event.action == null
+                    || event.occurredAt <= 0 || event.sequence < 0) {
                 throw new IllegalArgumentException("笔记点赞计数事件字段无效");
             }
+            if (!"LIKE".equals(event.action) && !"UNLIKE".equals(event.action)) return;
+            long orderingVersion = event.sequence > 0 ? event.sequence : event.occurredAt;
             Long result = redis.execute(UPDATE_COUNT,
                     List.of("count:note:like:" + event.noteId,
                             "count:note:like:state:" + event.noteId + ":" + event.userId),
-                    event.eventId, event.action);
+                    event.eventId, event.action, Long.toString(orderingVersion));
             if (result == null) throw new IllegalStateException("笔记点赞计数 Redis 脚本未返回结果");
         } catch (Exception failure) {
             throw new IllegalStateException("笔记点赞计数事件处理失败，等待 MQ 重投", failure);
@@ -60,5 +63,6 @@ public class NoteLikeCountConsumer implements RocketMQListener<MessageExt>, Rock
         consumer.setConsumeFromWhere(ConsumeFromWhere.CONSUME_FROM_FIRST_OFFSET);
     }
 
-    private record NoteLikeEvent(String eventId, long userId, long noteId, String action, long occurredAt) { }
+    private record NoteLikeEvent(String eventId, long userId, long noteId, String action,
+            long occurredAt, long sequence) { }
 }

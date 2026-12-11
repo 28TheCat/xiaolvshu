@@ -22,6 +22,9 @@ public interface UserProfileService {
 
     List<FindUserByIdRspDTO> findByIds(long viewerId, List<Long> userIds);
 
+    /** 按 ID 批量读取笔记卡片所需的公开昵称和头像。 */
+    List<FindUserByIdRspDTO> findPublicSummariesByIds(List<Long> userIds);
+
     UserProfile update(long userId, UpdateUserProfile profile);
 
     void updateInfo(long userId, UpdateUserInfoReqVO request);

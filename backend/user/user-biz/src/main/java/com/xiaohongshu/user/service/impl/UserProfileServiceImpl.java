@@ -291,6 +291,17 @@ public class UserProfileServiceImpl implements UserProfileService {
         return ordered;
     }
 
+    @Override
+    public List<FindUserByIdRspDTO> findPublicSummariesByIds(List<Long> userIds) {
+        ParamUtils.require(userIds != null && !userIds.isEmpty(), "用户 ID 列表不能为空");
+        ParamUtils.require(userIds.size() <= 100, "单次最多查询 100 个用户");
+        List<Long> ids = userIds.stream().distinct().toList();
+        for (Long id : ids) ParamUtils.require(id != null && id > 0, "用户 ID 必须大于 0");
+        return profiles.findSummariesByIds(ids).stream()
+                .map(summary -> new FindUserByIdRspDTO(summary.id(), summary.nickname(), summary.avatar(), null))
+                .toList();
+    }
+
     @Transactional
     @Override
     public UserProfile update(long userId, UpdateUserProfile profile) {

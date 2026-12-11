@@ -33,4 +33,9 @@ public interface UserFeignApi {
     Response<List<FindUserByIdRspDTO>> findByIds(
             @RequestHeader(HttpHeaders.AUTHORIZATION) String authorization,
             @RequestBody FindUsersByIdsReqDTO findUsersByIdsReqDTO);
+
+    /** 读取公开推荐卡片作者摘要，不依赖登录用户上下文。 */
+    @PostMapping(PREFIX + "/feed-authors")
+    Response<List<FindUserByIdRspDTO>> findPublicFeedAuthors(
+            @RequestBody FindUsersByIdsReqDTO request);
 }

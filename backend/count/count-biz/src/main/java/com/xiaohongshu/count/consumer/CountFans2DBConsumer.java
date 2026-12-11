@@ -1,7 +1,6 @@
 package com.xiaohongshu.count.consumer;
 
 import com.google.common.util.concurrent.RateLimiter;
-import com.xiaohongshu.common.util.JsonUtils;
 import com.xiaohongshu.count.constant.MQConstants;
 import com.xiaohongshu.count.mapper.UserCountDOMapper;
 import org.apache.rocketmq.spring.annotation.ConsumeMode;
@@ -13,8 +12,6 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
 import java.util.Map;
-import java.util.LinkedHashMap;
-import java.math.BigDecimal;
 
 /** Consumes aggregated fan-count deltas and upserts them into t_user_count. */
 @Component
@@ -32,10 +29,7 @@ public class CountFans2DBConsumer implements RocketMQListener<String> {
     public CountFans2DBConsumer(
             UserCountDOMapper userCountDOMapper,
             @Value("${count.fans-db.consume-rate-per-second:1000}") double consumeRatePerSecond) {
-        if (!Double.isFinite(consumeRatePerSecond) || consumeRatePerSecond <= 0) {
-            throw new IllegalArgumentException("粉丝数入库消费速率必须为大于 0 的有限值");
-        }
-        this.consumeRateLimiter = RateLimiter.create(consumeRatePerSecond);
+        this.consumeRateLimiter = CountDeltaMessageParser.createRateLimiter(consumeRatePerSecond, "粉丝");
         this.userCountDOMapper = userCountDOMapper;
     }
 
@@ -44,45 +38,15 @@ public class CountFans2DBConsumer implements RocketMQListener<String> {
         // Get a permit before parsing or writing the message.
         consumeRateLimiter.acquire();
 
-        Map<String, Object> countsByUserId = JsonUtils.fromJsonStringToMap(body);
-        if (countsByUserId == null || countsByUserId.isEmpty()) {
+        Map<Long, Long> deltas = CountDeltaMessageParser.parse(body, "粉丝");
+        if (deltas.isEmpty()) {
             log.info("粉丝数入库消息没有计数项，跳过处理");
             return;
         }
-
-        Map<Long, Long> deltas = new LinkedHashMap<>();
-        for (Map.Entry<String, Object> entry : countsByUserId.entrySet()) {
-            Long userId = parseUserId(entry.getKey());
-            Long delta = parseCount(entry.getValue());
-            deltas.merge(userId, delta, Long::sum);
-        }
-        if (deltas.isEmpty()) return;
 
         int affectedRows = userCountDOMapper.applyFansDeltas(deltas);
         log.info("粉丝数聚合变更批量入库完成，userCount: {}, affectedRows: {}",
                 deltas.size(), affectedRows);
     }
 
-    private Long parseUserId(String value) {
-        try {
-            long userId = Long.parseLong(value);
-            if (userId <= 0) {
-                throw new IllegalArgumentException("用户计数消息中的 userId 必须为正数");
-            }
-            return userId;
-        } catch (NumberFormatException exception) {
-            throw new IllegalArgumentException("用户计数消息中的 userId 无效: " + value, exception);
-        }
-    }
-
-    private Long parseCount(Object value) {
-        if (!(value instanceof Number number)) {
-            throw new IllegalArgumentException("用户计数消息中的 count 必须为整数");
-        }
-        try {
-            return new BigDecimal(number.toString()).longValueExact();
-        } catch (NumberFormatException | ArithmeticException invalidInteger) {
-            throw new IllegalArgumentException("用户计数消息中的 count 必须为整数");
-        }
-    }
 }

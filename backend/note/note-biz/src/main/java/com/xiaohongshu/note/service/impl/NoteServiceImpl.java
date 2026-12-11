@@ -20,11 +20,14 @@ import com.xiaohongshu.note.model.dataobject.NoteDO;
 import com.xiaohongshu.note.model.dto.NoteUnlikeEvent;
 import com.xiaohongshu.note.api.PublishNoteRequest;
 import com.xiaohongshu.note.api.NoteCursorPage;
-import com.xiaohongshu.note.api.NoteSummaryView;
+import com.xiaohongshu.note.api.NoteCardDTO;
+import com.xiaohongshu.note.api.PagedItems;
+import com.xiaohongshu.note.api.UserInteractionNoteView;
+import com.xiaohongshu.note.model.dataobject.UserInteractionNoteRow;
+import com.xiaohongshu.user.model.dto.req.FindUsersByIdsReqDTO;
+import com.xiaohongshu.user.model.dto.rsp.FindUserByIdRspDTO;
 import com.xiaohongshu.note.model.vo.FindNoteDetailRspVO;
 import com.xiaohongshu.note.model.vo.FindPublishedNoteListReqVO;
-import com.xiaohongshu.note.model.vo.FindPublishedNoteListRspVO;
-import com.xiaohongshu.note.model.vo.PublishedNoteItemVO;
 import com.xiaohongshu.note.model.vo.UpdateNoteReqVO;
 import com.xiaohongshu.note.model.vo.TopNoteReqVO;
 import com.xiaohongshu.note.model.vo.UpdateNoteVisibleOnlyMeReqVO;
@@ -73,6 +76,7 @@ import org.slf4j.LoggerFactory;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
+import org.springframework.transaction.support.TransactionSynchronization;
 
 /** 实现笔记业务流程，并通过正文 UUID 关联 MySQL 元数据与 KV 正文存储。 */
 @Service
@@ -240,7 +244,7 @@ public class NoteServiceImpl implements NoteService {
 
     /** 查询用户自己的笔记摘要，使用多取一条的方式生成下一页游标。 */
     @Override
-    public NoteCursorPage findMine(long ownerId, Long cursor, int size) {
+    public NoteCursorPage<NoteCardDTO> findMine(long ownerId, Long cursor, int size) {
         if (ownerId <= 0) {
             throw new IllegalArgumentException("ownerId must be positive");
         }
@@ -253,46 +257,35 @@ public class NoteServiceImpl implements NoteService {
         List<NoteDO> rows = notes.selectMineByCursor(ownerId, cursor, size + 1);
         boolean hasMore = rows.size() > size;
         List<NoteDO> pageRows = hasMore ? rows.subList(0, size) : rows;
-        List<NoteSummaryView> items = pageRows.stream()
-                .map(note -> new NoteSummaryView(note.getId(), note.getTitle(), note.getImgUris(),
-                        note.getVideoUri(), note.getType(), note.getIsTop(), note.getVisible(),
-                        note.getStatus(), note.getCreateTime()))
+        List<NoteCardDTO> items = pageRows.stream()
+                .map(note -> toCard(note, null, null, null))
                 .toList();
         Long nextCursor = hasMore && !pageRows.isEmpty()
                 ? pageRows.get(pageRows.size() - 1).getId() : null;
-        return new NoteCursorPage(items, nextCursor, hasMore);
+        return new NoteCursorPage<>(items, nextCursor, hasMore);
     }
 
     /** 并发读取作者资料和笔记计数，组装个人主页已发布笔记列表。 */
     @Override
-    public FindPublishedNoteListRspVO findPublishedNotes(FindPublishedNoteListReqVO request,
+    public NoteCursorPage<NoteCardDTO> findPublishedNotes(FindPublishedNoteListReqVO request,
             String authorization) {
         if (request == null || request.getUserId() == null || request.getUserId() <= 0) {
             throw new IllegalArgumentException("userId must be positive");
         }
         Long cursor = request.getCursor();
         if (cursor != null && cursor <= 0) throw new IllegalArgumentException("cursor must be positive");
-
-        List<NoteDO> rows = notes.selectPublishedByCreatorCursor(request.getUserId(), cursor, 21);
-        boolean hasMore = rows.size() > 20;
-        List<NoteDO> page = hasMore ? rows.subList(0, 20) : rows;
-        FindPublishedNoteListRspVO result = new FindPublishedNoteListRspVO();
-        List<PublishedNoteItemVO> items = new ArrayList<>(page.size());
-        for (NoteDO row : page) {
-            PublishedNoteItemVO item = new PublishedNoteItemVO();
-            item.setNoteId(row.getId());
-            item.setType(row.getType());
-            item.setCover(row.getImgUris() == null || row.getImgUris().isBlank()
-                    ? row.getVideoUri() : row.getImgUris().split(",", 2)[0]);
-            item.setVideoUri(row.getVideoUri());
-            item.setTitle(row.getTitle());
-            item.setCreatorId(row.getCreatorId());
-            item.setLikeTotal("0");
-            items.add(item);
+        int size = request.resolveSize();
+        if (size < 1 || size > MAX_NOTE_PAGE_SIZE) {
+            throw new IllegalArgumentException("size must be between 1 and " + MAX_NOTE_PAGE_SIZE);
         }
-        result.setNotes(items);
-        result.setNextCursor(hasMore && !page.isEmpty() ? page.get(page.size() - 1).getId() : null);
-        if (page.isEmpty()) return result;
+
+        List<NoteDO> rows = notes.selectPublishedByCreatorCursor(request.getUserId(), cursor, size + 1);
+        boolean hasMore = rows.size() > size;
+        List<NoteDO> page = hasMore ? rows.subList(0, size) : rows;
+        List<NoteCardDTO> items = new ArrayList<>(page.size());
+        for (NoteDO row : page) items.add(toCard(row, null, null, "0"));
+        Long nextCursor = hasMore && !page.isEmpty() ? page.get(page.size() - 1).getId() : null;
+        if (page.isEmpty()) return new NoteCursorPage<>(items, null, false);
 
         CompletableFuture<FindUserByIdRspDTO> userFuture = CompletableFuture.supplyAsync(() -> {
             if (users == null || authorization == null || authorization.isBlank()) return null;
@@ -314,10 +307,9 @@ public class NoteServiceImpl implements NoteService {
         CompletableFuture.allOf(userFuture, countFuture).join();
         FindUserByIdRspDTO author = userFuture.join();
         if (author != null) {
-            items.forEach(item -> {
-                item.setNickname(author.nickName());
-                item.setAvatar(author.avatar());
-            });
+            items.replaceAll(item -> new NoteCardDTO(item.noteId(), item.type(), item.cover(), item.videoUri(),
+                    item.title(), item.creatorId(), author.nickName(), author.avatar(), item.likeTotal(),
+                    item.isTop(), item.visible(), item.status(), item.createTime()));
         }
         Map<Long, Long> likes = new HashMap<>();
         for (FindNoteCountsByIdRspDTO count : countFuture.join()) {
@@ -325,8 +317,60 @@ public class NoteServiceImpl implements NoteService {
                 likes.putIfAbsent(count.noteId(), count.likeTotal());
             }
         }
-        items.forEach(item -> item.setLikeTotal(Long.toString(likes.getOrDefault(item.getNoteId(), 0L))));
-        return result;
+        items.replaceAll(item -> new NoteCardDTO(item.noteId(), item.type(), item.cover(), item.videoUri(),
+                item.title(), item.creatorId(), item.nickname(), item.avatar(),
+                Long.toString(likes.getOrDefault(item.noteId(), 0L)), item.isTop(), item.visible(),
+                item.status(), item.createTime()));
+        return new NoteCursorPage<>(items, nextCursor, hasMore);
+    }
+
+    /** Page through a user's active likes or collections, returning public note cards. */
+    @Override
+    public PagedItems<UserInteractionNoteView> findUserInteractionNotes(long userId, boolean collections, int page, int limit) {
+        if (userId <= 0) throw new IllegalArgumentException("userId must be positive");
+        if (page < 1 || limit < 1 || limit > 100) {
+            throw new IllegalArgumentException("page must be positive and limit must be between 1 and 100");
+        }
+        int offset = Math.multiplyExact(page - 1, limit);
+        long total = collections ? notes.countUserCollectedNotes(userId) : notes.countUserLikedNotes(userId);
+        List<UserInteractionNoteRow> rows = collections
+                ? notes.selectUserCollectedNotes(userId, offset, limit)
+                : notes.selectUserLikedNotes(userId, offset, limit);
+        Map<Long, FindUserByIdRspDTO> authors = Map.of();
+        List<Long> creatorIds = rows.stream().map(UserInteractionNoteRow::getCreatorId).filter(Objects::nonNull)
+                .distinct().toList();
+        if (!creatorIds.isEmpty() && users != null) {
+            try {
+                Response<List<FindUserByIdRspDTO>> response = users.findPublicFeedAuthors(new FindUsersByIdsReqDTO(creatorIds));
+                if (response != null && response.isSuccess() && response.getData() != null) {
+                    authors = response.getData().stream().filter(Objects::nonNull)
+                            .collect(java.util.stream.Collectors.toMap(FindUserByIdRspDTO::id,
+                                    java.util.function.Function.identity(), (first, ignored) -> first));
+                }
+            } catch (RuntimeException exception) {
+                log.warn("查询互动列表作者资料失败, userId: {}", userId, exception);
+            }
+        }
+        Map<Long, FindUserByIdRspDTO> authorMap = authors;
+        List<UserInteractionNoteView> items = rows.stream().map(row -> {
+            FindUserByIdRspDTO author = authorMap.get(row.getCreatorId());
+            return new UserInteractionNoteView(row.getNoteId(), row.getType(), row.getCover(), row.getVideoUri(),
+                    row.getTitle(), row.getCreatorId(), author == null ? null : author.nickName(),
+                    author == null ? null : author.avatar(), row.getLikeTotal() == null ? 0 : row.getLikeTotal(),
+                    row.getCollectTotal() == null ? 0 : row.getCollectTotal(),
+                    row.getCommentTotal() == null ? 0 : row.getCommentTotal(), !collections, collections,
+                    row.getIsTop(), row.getVisible(), row.getStatus(), row.getCreateTime());
+        }).toList();
+        int pages = total == 0 ? 0 : Math.toIntExact((total + limit - 1) / limit);
+        return new PagedItems<>(items, page, limit, total, pages);
+    }
+
+    private static NoteCardDTO toCard(NoteDO note, String nickname, String avatar, String likeTotal) {
+        String images = note.getImgUris();
+        String cover = images == null || images.isBlank() ? note.getVideoUri() : images.split(",", 2)[0];
+        return new NoteCardDTO(note.getId(), note.getType(), cover, note.getVideoUri(), note.getTitle(),
+                note.getCreatorId(), nickname, avatar, likeTotal, note.getIsTop(), note.getVisible(),
+                note.getStatus(), note.getCreateTime());
     }
 
     /** 更新笔记正文和元数据，并校验请求用户为笔记作者。 */
@@ -448,7 +492,7 @@ public class NoteServiceImpl implements NoteService {
 
     /** 校验笔记，并通过点赞 ZSet 原子检查和移除当前用户的点赞关系。 */
     @Override
-    public void unlikeNote(long userId, long noteId) {
+    public InteractionResult unlikeNote(long userId, long noteId) {
         ensureLikeableNote(noteId);
         ensureUserNoteLikeStateLoaded(userId);
         Long result = enqueueLikeEvent(userId, noteId, NoteUnlikeEvent.Action.UNLIKE,
@@ -457,16 +501,124 @@ public class NoteServiceImpl implements NoteService {
         if (state == null) {
             throw new IllegalStateException("取消点赞 Lua 脚本返回未知结果: " + result);
         }
-        if (state == NoteUnlikeLuaResultEnum.NOTE_NOT_LIKED) {
-            throw new BizException(ResponseCodeEnum.NOTE_NOT_LIKED);
-        }
+        // A repeated unlike is already the desired state; Lua emits no second event.
+        return new InteractionResult(false, state == NoteUnlikeLuaResultEnum.NOTE_LIKED);
     }
 
     @Override
-    public void likeNote(long userId, long noteId) {
+    public InteractionResult likeNote(long userId, long noteId) {
         ensureLikeableNote(noteId);
         ensureUserNoteLikeStateLoaded(userId);
-        enqueueLikeEvent(userId, noteId, NoteUnlikeEvent.Action.LIKE, "lua/note_like_check_and_add.lua");
+        Long result = enqueueLikeEvent(userId, noteId, NoteUnlikeEvent.Action.LIKE,
+                "lua/note_like_check_and_add.lua");
+        if (result == null || (result != 0L && result != 1L)) {
+            throw new IllegalStateException("点赞 Lua 脚本返回未知结果: " + result);
+        }
+        return new InteractionResult(true, result == 1L);
+    }
+
+    @Override
+    public InteractionResult collectNote(long userId, long noteId) {
+        requireCollectionMapper();
+        ensureCollectionableNote(noteId);
+        ensureUserNoteCollectionStateLoaded(userId);
+        Long result = enqueueCollectionEvent(userId, noteId, NoteUnlikeEvent.Action.COLLECT,
+                "lua/note_collect_check_and_add.lua");
+        if (result == null || (result != 0L && result != 1L)) throw new IllegalStateException("收藏 Lua 脚本返回未知结果: " + result);
+        return new InteractionResult(true, result == 1L);
+    }
+
+    @Override
+    public InteractionResult uncollectNote(long userId, long noteId) {
+        requireCollectionMapper();
+        ensureCollectionableNote(noteId);
+        ensureUserNoteCollectionStateLoaded(userId);
+        Long result = enqueueCollectionEvent(userId, noteId, NoteUnlikeEvent.Action.UNCOLLECT,
+                "lua/note_uncollect_check_and_remove.lua");
+        if (result == null || (result != 0L && result != 1L)) throw new IllegalStateException("取消收藏 Lua 脚本返回未知结果: " + result);
+        return new InteractionResult(false, result == 1L);
+    }
+
+    private void requireCollectionMapper() {
+        if (noteLikes == null) throw new IllegalStateException("笔记收藏数据访问未配置");
+    }
+
+    private void evictCollectCountAfterCommit(long noteId) {
+        if (redis == null) return;
+        Runnable evict = () -> {
+            try {
+                redis.opsForHash().delete("count:note:" + noteId, "collectTotal");
+            } catch (RuntimeException exception) {
+                log.warn("失效笔记收藏计数缓存失败, noteId: {}", noteId, exception);
+            }
+        };
+        if (!TransactionSynchronizationManager.isSynchronizationActive()) {
+            evict.run();
+            return;
+        }
+        TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+            @Override
+            public void afterCommit() {
+                evict.run();
+            }
+        });
+    }
+
+    private void ensureCollectionableNote(long noteId) {
+        if (notes.selectByPrimaryKey(noteId) == null) throw notFound();
+        if (redis == null) throw new IllegalStateException("Redis 未配置，无法更新笔记收藏状态");
+    }
+
+    private void ensureUserNoteCollectionStateLoaded(long userId) {
+        String loadedKey = RedisKeyConstants.buildUserNoteCollectLoadedKey(userId);
+        if (Boolean.TRUE.equals(redis.hasKey(loadedKey))) return;
+        String lockKey = RedisKeyConstants.buildUserNoteCollectLoadLockKey(userId);
+        String token = UUID.randomUUID().toString();
+        for (int attempt = 0; attempt < 200; attempt++) {
+            if (Boolean.TRUE.equals(redis.opsForValue().setIfAbsent(lockKey, token, Duration.ofSeconds(60)))) {
+                try {
+                    if (Boolean.TRUE.equals(redis.hasKey(loadedKey))) return;
+                    String zsetKey = RedisKeyConstants.buildUserNoteCollectZSetKey(userId);
+                    List<String> ids;
+                    if (Boolean.TRUE.equals(redis.hasKey(zsetKey))) {
+                        var existing = redis.opsForZSet().range(zsetKey, 0, -1);
+                        ids = existing == null ? new ArrayList<>() : new ArrayList<>(existing);
+                    } else {
+                        List<Long> stored = noteLikes.selectCollectionNoteIdsByUserId(userId);
+                        ids = stored == null ? new ArrayList<>() : stored.stream().filter(Objects::nonNull).map(Object::toString).toList();
+                        for (String id : ids) redis.opsForZSet().add(zsetKey, id, 0D);
+                    }
+                    DefaultRedisScript<Long> rebuild = new DefaultRedisScript<>();
+                    rebuild.setLocation(new ClassPathResource("lua/note_like_rbitmap_rebuild.lua"));
+                    rebuild.setResultType(Long.class);
+                    redis.execute(rebuild, List.of(RedisKeyConstants.buildUserNoteCollectRBitmapKey(userId)), ids.toArray());
+                    redis.opsForValue().set(loadedKey, "1");
+                    return;
+                } finally {
+                    redis.execute(new DefaultRedisScript<>("if redis.call('get', KEYS[1]) == ARGV[1] then return redis.call('del', KEYS[1]) else return 0 end", Long.class), List.of(lockKey), token);
+                }
+            }
+            if (Boolean.TRUE.equals(redis.hasKey(loadedKey))) return;
+            LockSupport.parkNanos(Duration.ofMillis(50).toNanos());
+            if (Thread.currentThread().isInterrupted()) throw new IllegalStateException("等待笔记收藏状态初始化被中断");
+        }
+        throw new IllegalStateException("初始化笔记收藏状态超时");
+    }
+
+    private Long enqueueCollectionEvent(long userId, long noteId, NoteUnlikeEvent.Action action, String scriptPath) {
+        long now = System.currentTimeMillis();
+        try {
+            String event = objectMapper.writeValueAsString(new NoteUnlikeEvent(UUID.randomUUID(), userId, noteId, action, now));
+            DefaultRedisScript<Long> script = new DefaultRedisScript<>();
+            script.setLocation(new ClassPathResource(scriptPath));
+            script.setResultType(Long.class);
+            return redis.execute(script, List.of(RedisKeyConstants.buildUserNoteCollectZSetKey(userId),
+                    RedisKeyConstants.NOTE_LIKE_UNLIKE_OUTBOX_KEY, RedisKeyConstants.NOTE_LIKE_UNLIKE_OUTBOX_SEQUENCE_KEY,
+                    RedisKeyConstants.buildUserNoteCollectRBitmapKey(userId), RedisKeyConstants.buildUserNoteCollectLoadedKey(userId)),
+                    Long.toString(noteId), event, Long.toString(now));
+        } catch (JsonProcessingException e) {
+            throw new IllegalStateException("无法序列化笔记收藏事件", e);
+        }
     }
 
     /** 首次操作时恢复精确 ZSet，并从完整关系集建立 64 位 Roaring Bitmap。 */

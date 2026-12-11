@@ -4,13 +4,13 @@ import com.xiaohongshu.common.Response;
 import com.xiaohongshu.common.constant.GlobalConstants;
 import com.xiaohongshu.note.api.FindMyNotesRequest;
 import com.xiaohongshu.note.api.NoteRequest;
+import com.xiaohongshu.note.api.NoteCardDTO;
+import com.xiaohongshu.note.api.NoteCursorPage;
 import com.xiaohongshu.note.api.NoteView;
 import com.xiaohongshu.note.api.PublishNoteRequest;
 import com.xiaohongshu.note.api.PublishedNoteView;
-import com.xiaohongshu.note.model.vo.FindMyNoteListRspVO;
 import com.xiaohongshu.note.model.vo.PublishNoteReqVO;
 import com.xiaohongshu.note.model.vo.FindPublishedNoteListReqVO;
-import com.xiaohongshu.note.model.vo.FindPublishedNoteListRspVO;
 import com.xiaohongshu.note.service.NoteService;
 import com.xiaohongshu.note.service.NoteService.Note;
 import jakarta.validation.Valid;
@@ -49,20 +49,20 @@ public class NoteController {
      *
      * @param userId  请求头透传的当前用户 ID
      * @param request 分页查询请求体（可选）
-     * @return 包装 {@link FindMyNoteListRspVO} 的统一成功响应
+     * @return 笔记卡片游标分页结果
      */
     @PostMapping("/mine")
-    public Response<FindMyNoteListRspVO> findMine(
+    public Response<NoteCursorPage<NoteCardDTO>> findMine(
             @RequestHeader(value = GlobalConstants.USER_ID_HEADER, required = false) Long userId,
             @RequestBody(required = false) @Valid FindMyNotesRequest request) {
         Long cursor = request == null ? null : request.cursor();
         int size = request == null ? 20 : request.resolveSize();
-        return Response.success(FindMyNoteListRspVO.from(notes.findMine(requireUser(userId), cursor, size)));
+        return Response.success(notes.findMine(requireUser(userId), cursor, size));
     }
 
     /** 查询个人主页中指定作者已发布的笔记列表。 */
     @PostMapping("/published")
-    public Response<FindPublishedNoteListRspVO> findPublishedNotes(
+    public Response<NoteCursorPage<NoteCardDTO>> findPublishedNotes(
             @RequestHeader(HttpHeaders.AUTHORIZATION) String authorization,
             @Valid @RequestBody FindPublishedNoteListReqVO request) {
         return Response.success(notes.findPublishedNotes(request, authorization));

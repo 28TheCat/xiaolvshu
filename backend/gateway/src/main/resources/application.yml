@@ -47,7 +47,7 @@ spring:
               order: -1
               uri: ${USER_SERVER:lb://user}
               predicates:
-                - Path=/api/user/me,/api/user/profile,/api/user/profile/{xiaohongshuId},/api/user/update,/api/user/findByIds
+                - Path=/api/user/me,/api/user/profile,/api/user/profile/{xiaohongshuId},/api/user/update,/api/user/findByIds,/api/user/feed-authors
               filters:
                 - StripPrefix=1
             - id: search
@@ -57,11 +57,26 @@ spring:
                 - Path=/api/search,/api/search/**
               filters:
                 - StripPrefix=1
+            - id: feed
+              order: -1
+              uri: ${NOTE_SERVER:lb://note}
+              predicates:
+                - Path=/api/feed/**
+              filters:
+                - StripPrefix=1
             - id: note
               order: -1
               uri: ${NOTE_SERVER:lb://note}
               predicates:
-                - Path=/api/notes,/api/notes/**,/api/note/**,/api/visible/onlyme
+                - Path=/api/notes,/api/notes/**,/api/note/**,/api/posts/**,/api/visible/onlyme
+              filters:
+                - StripPrefix=1
+            - id: user-note-interactions
+              order: -1
+              uri: ${NOTE_SERVER:lb://note}
+              predicates:
+                - Path=/api/users/{userId}/likes,/api/users/{userId}/collections
+                - Method=GET
               filters:
                 - StripPrefix=1
             - id: kv

@@ -57,6 +57,12 @@ public class UserProfileController {
         return Response.success(profiles.findByIds(StpUtil.getLoginIdAsLong(), request.ids()));
     }
 
+    /** 批量返回推荐卡片公开展示所需的作者昵称和头像。 */
+    @PostMapping("/feed-authors")
+    public Response<List<FindUserByIdRspDTO>> findFeedAuthors(@Valid @RequestBody FindUsersByIdsReqDTO request) {
+        return Response.success(profiles.findPublicSummariesByIds(request.ids()));
+    }
+
     @PostMapping("/profile")
     public Response<FindUserProfileRspDTO> findProfile(@Valid @RequestBody FindUserProfileReqDTO request) {
         return Response.success(profiles.findPublicProfile(StpUtil.getLoginIdAsLong(), request.userId()));

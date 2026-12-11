@@ -7,14 +7,15 @@ import { getDefaultAvatar } from '@/utils/imageUtils'
 // 转换后端数据格式为前端瀑布流需要的格式
 function transformPostData(backendPost) {
 
-  const likeCount = backendPost.like_count || 0
+  const likeCount = backendPost.like_count ?? backendPost.likeTotal ?? 0
   const liked = backendPost.liked || false
 
 
-  const collectCount = backendPost.collect_count || 0
-  const commentCount = backendPost.comment_count || 0
+  const collectCount = backendPost.collect_count ?? backendPost.collectTotal ?? 0
+  const commentCount = backendPost.comment_count ?? backendPost.commentTotal ?? 0
 
-  const images = (backendPost.images || []).map(image =>
+  const sourceImages = backendPost.images?.length ? backendPost.images : (backendPost.cover ? [backendPost.cover] : [])
+  const images = sourceImages.map(image =>
     typeof image === 'string' ? image : image?.url || image?.uri
   ).filter(Boolean)
 
@@ -25,42 +26,42 @@ function transformPostData(backendPost) {
     content: backendPost.content,
     images,
     // 视频相关字段
-    video_url: backendPost.video_url || backendPost.video?.url || backendPost.video,
+    video_url: backendPost.video_url || backendPost.videoUri || backendPost.video?.url || backendPost.video,
     cover_url: backendPost.cover_url || backendPost.video?.coverUrl || backendPost.video?.cover_url,
     videos: backendPost.videos || [],
-    avatar: backendPost.user_avatar || getDefaultAvatar(backendPost.author_account || backendPost.author_auto_id),
+    avatar: backendPost.user_avatar || backendPost.avatar || getDefaultAvatar(backendPost.author_account || backendPost.author_auto_id || backendPost.creatorId),
     author: backendPost.nickname || '匿名用户',
     location: backendPost.location || '',
     // 统计数据 - 统一使用后端字段名
     view_count: backendPost.view_count || 0,
-    like_count: backendPost.like_count || 0,
-    comment_count: backendPost.comment_count || 0,
-    collect_count: backendPost.collect_count || 0,
+    like_count: likeCount,
+    comment_count: commentCount,
+    collect_count: collectCount,
     // 兼容旧的字段名
     likeCount: likeCount,
     collectCount: collectCount,
     commentCount: commentCount,
     // 状态字段
     liked: liked,
-    collected: backendPost.collected || false,
+    collected: backendPost.collected ?? backendPost.isCollected ?? false,
     // 认证状态字段
     verified: backendPost.verified || 0,
     author_verified: backendPost.verified || 0,
     // 其他字段
-    created_at: backendPost.created_at || backendPost.createdAt,
+    created_at: backendPost.created_at || backendPost.createTime || backendPost.createdAt,
     path: `/post?id=${backendPost.id || backendPost.noteId}`,
-    category: backendPost.category,
-    type: backendPost.type || 1,
-    author_auto_id: backendPost.author_auto_id,
+    category: backendPost.category || backendPost.topicName,
+    type: backendPost.type ?? 1,
+    author_auto_id: backendPost.author_auto_id || backendPost.creatorId,
     author_account: backendPost.author_account,
-    user_id: backendPost.user_id,
+    user_id: backendPost.user_id || backendPost.creatorId,
     // 保留原始数据以备需要
     originalData: {
       content: backendPost.content,
       images: backendPost.images || [],
       tags: backendPost.tags || [],
       createdAt: backendPost.created_at,
-      userId: backendPost.user_id
+      userId: backendPost.user_id || backendPost.creatorId
     },
     // 笔记状态：0-已发布，1-草稿，2-待审核
     status: backendPost.status
@@ -81,7 +82,8 @@ export async function getPostList(params = {}) {
     type,
     sort,
     status,
-    seed
+    seed,
+    cursor
   } = params
 
   try {
@@ -99,11 +101,14 @@ export async function getPostList(params = {}) {
           }
         }).then(res => res.json())
 
-        if (response && response.code === 200 && response.data && response.data.collections) {
+        if (response && (response.success === true || response.code === 200) && response.data && (response.data.items || response.data.collections)) {
+          const items = response.data.items || response.data.collections
           return {
-            posts: response.data.collections.map(transformPostData),
+            posts: items.map(post => ({ ...transformPostData(post), collected: true })),
             pagination: response.data.pagination,
-            hasMore: response.data.pagination.page < response.data.pagination.pages
+            hasMore: response.data.pagination
+              ? response.data.pagination.page < response.data.pagination.pages
+              : response.data.page < response.data.pages
           }
         }
       } else if (type === 'likes') {
@@ -114,11 +119,14 @@ export async function getPostList(params = {}) {
           }
         }).then(res => res.json())
 
-        if (response && response.code === 200 && response.data && response.data.posts) {
+        if (response && (response.success === true || response.code === 200) && response.data && (response.data.items || response.data.posts)) {
+          const items = response.data.items || response.data.posts
           return {
-            posts: response.data.posts.map(transformPostData),
+            posts: items.map(post => ({ ...transformPostData(post), liked: true })),
             pagination: response.data.pagination,
-            hasMore: response.data.pagination.page < response.data.pagination.pages
+            hasMore: response.data.pagination
+              ? response.data.pagination.page < response.data.pagination.pages
+              : response.data.page < response.data.pages
           }
         }
       } else if (type === 'posts') {
@@ -215,6 +223,22 @@ export async function getPostList(params = {}) {
       response = await request.get('/posts/following', {
         params: { page, limit }
       })
+    } else if (category === 'recommend') {
+      response = await request.post('/feed/recommend', {
+        scene: 'HOME',
+        cursor: cursor || null,
+        size: limit,
+        seed: seed || undefined
+      })
+
+      if (response?.success && response.data) {
+        return {
+          posts: (response.data.posts || []).map(transformPostData),
+          seed: response.data.seed,
+          nextCursor: response.data.nextCursor,
+          hasMore: response.data.hasMore === true
+        }
+      }
     } else {
       // 否则使用普通的获取笔记列表API
       const apiParams = { page, limit }

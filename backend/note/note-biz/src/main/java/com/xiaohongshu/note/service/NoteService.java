@@ -3,8 +3,10 @@ package com.xiaohongshu.note.service;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.xiaohongshu.note.api.PublishNoteRequest;
 import com.xiaohongshu.note.api.NoteCursorPage;
+import com.xiaohongshu.note.api.PagedItems;
+import com.xiaohongshu.note.api.UserInteractionNoteView;
+import com.xiaohongshu.note.api.NoteCardDTO;
 import com.xiaohongshu.note.model.vo.FindPublishedNoteListReqVO;
-import com.xiaohongshu.note.model.vo.FindPublishedNoteListRspVO;
 import com.xiaohongshu.note.model.vo.UpdateNoteReqVO;
 import com.xiaohongshu.note.model.vo.TopNoteReqVO;
 import com.xiaohongshu.note.model.vo.UpdateNoteVisibleOnlyMeReqVO;
@@ -41,10 +43,12 @@ public interface NoteService {
      * @param size    单页最大返回条数
      * @return 游标分页结果
      */
-    NoteCursorPage findMine(long ownerId, Long cursor, int size);
+    NoteCursorPage<NoteCardDTO> findMine(long ownerId, Long cursor, int size);
 
     /** 查询指定作者已发布笔记及主页展示数据。 */
-    FindPublishedNoteListRspVO findPublishedNotes(FindPublishedNoteListReqVO request, String authorization);
+    NoteCursorPage<NoteCardDTO> findPublishedNotes(FindPublishedNoteListReqVO request, String authorization);
+
+    PagedItems<UserInteractionNoteView> findUserInteractionNotes(long userId, boolean collections, int page, int limit);
 
     /**
      * 在单个事务中更新笔记元数据、失效详情缓存并同步正文存储。
@@ -84,7 +88,7 @@ public interface NoteService {
      * @param userId 操作用户 ID
      * @param noteId 笔记 ID
      */
-    void unlikeNote(long userId, long noteId);
+    InteractionResult unlikeNote(long userId, long noteId);
 
     /**
      * 为指定笔记添加当前用户的点赞。
@@ -92,7 +96,13 @@ public interface NoteService {
      * @param userId 操作用户 ID
      * @param noteId 笔记 ID
      */
-    void likeNote(long userId, long noteId);
+    InteractionResult likeNote(long userId, long noteId);
+
+    /** Ensure the current user has an active collection relation for the note. */
+    InteractionResult collectNote(long userId, long noteId);
+
+    /** Ensure the current user has no active collection relation for the note. */
+    InteractionResult uncollectNote(long userId, long noteId);
 
     /**
      * 删除指定笔记的本地详情缓存。
@@ -148,6 +158,9 @@ public interface NoteService {
 
     /** 笔记发布结果及其公开标识。 */
     record PublishedNote(UUID noteId, PublishPayload payload) {}
+
+    /** Current interaction state and whether this request changed it. */
+    record InteractionResult(boolean active, boolean changed) {}
 
     /** 笔记发布相关的标题、正文、媒体、分类及状态信息。 */
     record PublishPayload(String title, String content, List<JsonNode> images, JsonNode video,

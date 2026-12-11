@@ -4,6 +4,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.xiaohongshu.note.constant.MQConstants;
 import com.xiaohongshu.common.constant.RedisKeyConstants;
 import com.xiaohongshu.note.model.dto.NoteUnlikeEvent;
+import java.io.IOException;
 import java.util.Set;
 import org.apache.rocketmq.client.producer.SendResult;
 import org.apache.rocketmq.client.producer.SendStatus;
@@ -46,22 +47,31 @@ public class NoteUnlikeEventPublisher {
 
         String key = RedisKeyConstants.NOTE_LIKE_UNLIKE_OUTBOX_KEY;
         ZSetOperations<String, String> pending = redis.opsForZSet();
-        Set<String> events = pending.range(key, 0, BATCH_SIZE - 1);
+        Set<ZSetOperations.TypedTuple<String>> events = pending.rangeWithScores(key, 0, BATCH_SIZE - 1);
         if (events == null) {
             return;
         }
-        for (String event : events) {
+        for (ZSetOperations.TypedTuple<String> queued : events) {
             try {
-                NoteUnlikeEvent noteEvent = json.readValue(event, NoteUnlikeEvent.class);
+                String queuedEvent = queued.getValue();
+                NoteUnlikeEvent noteEvent = json.readValue(queuedEvent, NoteUnlikeEvent.class);
+                String eventBody = queuedEvent;
+                if (noteEvent.sequence() == 0 && queued.getScore() != null) {
+                    noteEvent = new NoteUnlikeEvent(noteEvent.eventId(), noteEvent.userId(), noteEvent.noteId(),
+                            noteEvent.action(), noteEvent.occurredAt(), queued.getScore().longValue());
+                    eventBody = json.writeValueAsString(noteEvent);
+                }
+                String finalEventBody = eventBody;
+                String shardingKey = Long.toString(noteEvent.noteId());
                 SendResult result = retryTemplate.execute(context ->
-                        mq.syncSendOrderly(MQConstants.TOPIC_NOTE_LIKE_UNLIKE, event,
-                                Long.toString(noteEvent.noteId()), SEND_TIMEOUT_MS));
+                        mq.syncSendOrderly(MQConstants.TOPIC_NOTE_LIKE_UNLIKE, finalEventBody,
+                                shardingKey, SEND_TIMEOUT_MS));
                 if (result.getSendStatus() != SendStatus.SEND_OK) {
                     log.warn("笔记点赞事件待重试，Broker 发送状态: {}", result.getSendStatus());
                     return;
                 }
-                pending.remove(key, event);
-            } catch (Exception exception) {
+                pending.remove(key, queuedEvent);
+            } catch (IOException | RuntimeException exception) {
                 log.warn("发送或确认笔记点赞事件失败，稍后重试", exception);
                 return;
             }

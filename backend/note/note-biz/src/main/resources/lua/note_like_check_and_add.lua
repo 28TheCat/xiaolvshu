@@ -33,5 +33,7 @@ local tail = redis.call('ZREVRANGE', KEYS[2], 0, 0, 'WITHSCORES')
 local tailScore = tail[2] and tonumber(tail[2]) or 0
 local sequence = math.max(current, tailScore, tonumber(ARGV[3])) + 1
 redis.call('SET', KEYS[3], sequence)
-redis.call('ZADD', KEYS[2], sequence, ARGV[2])
+local event = cjson.decode(ARGV[2])
+event.sequence = sequence
+redis.call('ZADD', KEYS[2], sequence, cjson.encode(event))
 return 1

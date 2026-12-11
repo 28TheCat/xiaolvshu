@@ -1,6 +1,8 @@
 package com.xiaohongshu.note.mapper;
 
 import com.xiaohongshu.note.model.dataobject.NoteDO;
+import com.xiaohongshu.note.feed.FeedEngagementRow;
+import com.xiaohongshu.note.model.dataobject.UserInteractionNoteRow;
 import org.apache.ibatis.annotations.Param;
 import java.util.List;
 
@@ -28,6 +30,30 @@ public interface NoteDOMapper {
     /** 按主键游标倒序查询指定作者已发布的笔记。 */
     List<NoteDO> selectPublishedByCreatorCursor(@Param("creatorId") long creatorId,
             @Param("cursor") Long cursor, @Param("limit") int limit);
+
+    /** 按发布时间查询公开、已审核通过的推荐候选笔记。 */
+    List<NoteDO> selectFeedCandidates(@Param("limit") int limit);
+
+    /** 重新校验推荐快照中的笔记当前仍然公开且审核通过。 */
+    List<Long> selectVisibleFeedCandidateIds(@Param("ids") List<Long> ids);
+
+    /** 批量查询推荐候选的互动计数。 */
+    List<FeedEngagementRow> selectFeedEngagement(@Param("ids") List<Long> ids);
+
+    /** 按近期点赞与收藏行为统计用户的主题兴趣。 */
+    List<String> selectUserInterestedTopics(@Param("userId") long userId);
+
+    /** Page through a user's active likes, newest interactions first. */
+    List<UserInteractionNoteRow> selectUserLikedNotes(@Param("userId") long userId,
+            @Param("offset") int offset, @Param("limit") int limit);
+
+    long countUserLikedNotes(@Param("userId") long userId);
+
+    /** Page through a user's active collections, newest interactions first. */
+    List<UserInteractionNoteRow> selectUserCollectedNotes(@Param("userId") long userId,
+            @Param("offset") int offset, @Param("limit") int limit);
+
+    long countUserCollectedNotes(@Param("userId") long userId);
 
     /** 按主键更新非空字段。 */
     int updateByPrimaryKeySelective(NoteDO row);

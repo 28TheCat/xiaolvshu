@@ -56,6 +56,119 @@
     order by id desc
     limit #{limit,jdbcType=INTEGER}
   </select>
+  <select id="selectFeedCandidates" resultMap="BaseResultMap">
+    select <include refid="Base_Column_List" />
+    from t_note
+    where `status` = 1
+      and visible = 0
+    order by create_time desc, id desc
+    limit #{limit,jdbcType=INTEGER}
+  </select>
+  <select id="selectVisibleFeedCandidateIds" resultType="java.lang.Long">
+    select id
+    from t_note
+    where `status` = 1
+      and visible = 0
+      and id in
+      <foreach collection="ids" item="id" open="(" separator="," close=")">
+        #{id,jdbcType=BIGINT}
+      </foreach>
+  </select>
+  <select id="selectFeedEngagement" resultType="com.xiaohongshu.note.feed.FeedEngagementRow">
+    select requested.note_id as noteId,
+           coalesce(l.like_total, 0) as likeTotal,
+           coalesce(c.collect_total, 0) as collectTotal,
+           coalesce(cm.comment_total, 0) as commentTotal
+    from (
+      <foreach collection="ids" item="id" separator=" union all ">
+        select #{id,jdbcType=BIGINT} as note_id
+      </foreach>
+    ) requested
+    left join t_note_like_count l on l.note_id = requested.note_id
+    left join (
+      select note_id, count(*) as collect_total
+      from t_note_collection
+      where status = 0 and note_id in
+      <foreach collection="ids" item="id" open="(" separator="," close=")">#{id}</foreach>
+      group by note_id
+    ) c on c.note_id = requested.note_id
+    left join (
+      select note_id, count(*) as comment_total
+      from t_comment
+      where note_id in
+      <foreach collection="ids" item="id" open="(" separator="," close=")">#{id}</foreach>
+      group by note_id
+    ) cm on cm.note_id = requested.note_id
+  </select>
+  <select id="selectUserInterestedTopics" resultType="java.lang.String">
+    select topic_name
+    from (
+      select activity.topic_name, sum(activity.activity_count) as total
+      from (
+        select n.topic_name, count(*) as activity_count
+        from t_note_like liked
+        join t_note n on n.id = liked.note_id
+        where liked.user_id = #{userId,jdbcType=BIGINT}
+          and n.`status` = 1 and n.visible = 0 and n.topic_name is not null and n.topic_name != ''
+        group by n.topic_name
+        union all
+        select n.topic_name, count(*) as activity_count
+        from t_note_collection collected
+        join t_note n on n.id = collected.note_id
+        where collected.user_id = #{userId,jdbcType=BIGINT} and collected.status = 0
+          and n.`status` = 1 and n.visible = 0 and n.topic_name is not null and n.topic_name != ''
+        group by n.topic_name
+      ) activity
+      group by activity.topic_name
+    ) interests
+    order by total desc
+    limit 10
+  </select>
+  <sql id="UserInteractionNoteColumns">
+    n.id as noteId, n.`type` as type,
+    coalesce(nullif(substring_index(n.img_uris, ',', 1), ''), n.video_uri) as cover,
+    n.video_uri as videoUri, n.title as title, n.creator_id as creatorId,
+    coalesce(lc.like_total, 0) as likeTotal, coalesce(cc.collect_total, 0) as collectTotal,
+    coalesce(cm.comment_total, 0) as commentTotal,
+    n.is_top as isTop, n.visible as visible,
+    n.`status` as status, n.create_time as createTime
+  </sql>
+  <select id="selectUserLikedNotes" resultType="com.xiaohongshu.note.model.dataobject.UserInteractionNoteRow">
+    select <include refid="UserInteractionNoteColumns" />
+    from t_note_like relation
+    join t_note n on n.id = relation.note_id
+    left join t_note_like_count lc on lc.note_id = n.id
+    left join (select note_id, count(*) as collect_total from t_note_collection where status=0 group by note_id) cc on cc.note_id=n.id
+    left join (select note_id, count(*) as comment_total from t_comment group by note_id) cm on cm.note_id=n.id
+    where relation.user_id = #{userId} and relation.status = 0
+      and n.`status` = 1 and n.visible = 0
+    order by relation.create_time desc, n.id desc
+    limit #{limit} offset #{offset}
+  </select>
+  <select id="countUserLikedNotes" resultType="long">
+    select count(*) from t_note_like relation
+    join t_note n on n.id = relation.note_id
+    where relation.user_id = #{userId} and relation.status = 0
+      and n.`status` = 1 and n.visible = 0
+  </select>
+  <select id="selectUserCollectedNotes" resultType="com.xiaohongshu.note.model.dataobject.UserInteractionNoteRow">
+    select <include refid="UserInteractionNoteColumns" />
+    from t_note_collection relation
+    join t_note n on n.id = relation.note_id
+    left join t_note_like_count lc on lc.note_id = n.id
+    left join (select note_id, count(*) as collect_total from t_note_collection where status=0 group by note_id) cc on cc.note_id=n.id
+    left join (select note_id, count(*) as comment_total from t_comment group by note_id) cm on cm.note_id=n.id
+    where relation.user_id = #{userId} and relation.status = 0
+      and n.`status` = 1 and n.visible = 0
+    order by relation.create_time desc, n.id desc
+    limit #{limit} offset #{offset}
+  </select>
+  <select id="countUserCollectedNotes" resultType="long">
+    select count(*) from t_note_collection relation
+    join t_note n on n.id = relation.note_id
+    where relation.user_id = #{userId} and relation.status = 0
+      and n.`status` = 1 and n.visible = 0
+  </select>
   <delete id="deleteByPrimaryKey" parameterType="java.lang.Long">
     delete from t_note
     where id = #{id,jdbcType=BIGINT}

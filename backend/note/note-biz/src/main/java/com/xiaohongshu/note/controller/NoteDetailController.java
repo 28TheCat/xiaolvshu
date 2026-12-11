@@ -109,8 +109,7 @@ public class NoteDetailController {
             throw new org.springframework.web.server.ResponseStatusException(
                     org.springframework.http.HttpStatus.UNAUTHORIZED);
         }
-        notes.likeNote(userId, request.getId());
-        return Response.success();
+        return Response.success(notes.likeNote(userId, request.getId()));
     }
 
     /** 取消当前用户对指定笔记的点赞。 */
@@ -122,7 +121,6 @@ public class NoteDetailController {
             throw new org.springframework.web.server.ResponseStatusException(
                     org.springframework.http.HttpStatus.UNAUTHORIZED);
         }
-        notes.unlikeNote(userId, request.getId());
-        return Response.success();
+        return Response.success(notes.unlikeNote(userId, request.getId()));
     }
 }

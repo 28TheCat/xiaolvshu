@@ -2,5 +2,10 @@ package com.xiaohongshu.note.api;
 
 import java.util.List;
 
-/** 笔记游标分页结果。 */
-public record NoteCursorPage(List<NoteSummaryView> items, Long nextCursor, boolean hasMore) {}
+/** 通用游标分页结果；游标是本页最后一条记录的 ID。 */
+public record NoteCursorPage<T>(List<T> items, Long nextCursor, boolean hasMore) {
+    public NoteCursorPage {
+        items = items == null ? List.of() : List.copyOf(items);
+        if (!hasMore) nextCursor = null;
+    }
+}
