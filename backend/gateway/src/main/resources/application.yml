@@ -75,7 +75,7 @@ spring:
               order: -1
               uri: ${COMMENT_SERVER:lb://comment}
               predicates:
-                - Path=/api/comment/publish,/api/comment/child/list
+                - Path=/api/comment/publish,/api/comment/child/list,/api/comment/like,/api/comment/unlike
                 - Method=POST
               filters:
                 - StripPrefix=1

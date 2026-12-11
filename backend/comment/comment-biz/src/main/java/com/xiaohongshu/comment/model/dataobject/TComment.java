@@ -1,6 +1,7 @@
 package com.xiaohongshu.comment.model.dataobject;
 
 import jakarta.annotation.Generated;
+import java.math.BigDecimal;
 import java.time.LocalDateTime;
 
 public class TComment {
@@ -30,6 +31,9 @@ public class TComment {
 
     @Generated(value="org.mybatis.generator.api.MyBatisGenerator", comments="Source field: t_comment.like_total")
     private Long likeTotal;
+
+    @Generated(value="org.mybatis.generator.api.MyBatisGenerator", comments="Source field: t_comment.heat")
+    private BigDecimal heat;
 
     @Generated(value="org.mybatis.generator.api.MyBatisGenerator", comments="Source field: t_comment.parent_id")
     private Long parentId;
@@ -137,6 +141,16 @@ public class TComment {
     @Generated(value="org.mybatis.generator.api.MyBatisGenerator", comments="Source field: t_comment.like_total")
     public void setLikeTotal(Long likeTotal) {
         this.likeTotal = likeTotal;
+    }
+
+    @Generated(value="org.mybatis.generator.api.MyBatisGenerator", comments="Source field: t_comment.heat")
+    public BigDecimal getHeat() {
+        return heat;
+    }
+
+    @Generated(value="org.mybatis.generator.api.MyBatisGenerator", comments="Source field: t_comment.heat")
+    public void setHeat(BigDecimal heat) {
+        this.heat = heat;
     }
 
     @Generated(value="org.mybatis.generator.api.MyBatisGenerator", comments="Source field: t_comment.parent_id")

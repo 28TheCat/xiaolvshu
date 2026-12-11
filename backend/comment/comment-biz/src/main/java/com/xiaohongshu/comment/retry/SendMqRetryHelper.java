@@ -13,8 +13,11 @@ import org.springframework.core.task.TaskExecutor;
 import org.springframework.retry.support.RetryTemplate;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.data.redis.core.ZSetOperations;
+import org.springframework.data.redis.core.script.DefaultRedisScript;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
+import java.time.Duration;
+import java.util.List;
 import java.util.Set;
 import java.util.UUID;
 
@@ -31,7 +34,12 @@ public class SendMqRetryHelper {
     private final TaskExecutor mqExecutor;
     private final StringRedisTemplate redis;
     private static final String OUTBOX_KEY = "comment:mq:send:outbox";
+    private static final String OUTBOX_LEASE_PREFIX = "comment:mq:send:outbox:lease:";
     private static final int OUTBOX_BATCH_SIZE = 32;
+    private static final Duration OUTBOX_LEASE_DURATION = Duration.ofMinutes(5);
+    private static final DefaultRedisScript<Long> RELEASE_LEASE = new DefaultRedisScript<>(
+            "if redis.call('get', KEYS[1]) == ARGV[1] then return redis.call('del', KEYS[1]) else return 0 end",
+            Long.class);
 
     public SendMqRetryHelper(DefaultMQProducer producer, ObjectMapper objectMapper,
                              RetryTemplate retryTemplate,
@@ -112,8 +120,15 @@ public class SendMqRetryHelper {
         Set<String> events = pending.range(OUTBOX_KEY, 0, OUTBOX_BATCH_SIZE - 1);
         if (events == null || events.isEmpty()) return;
         for (String value : events) {
+            String leaseToken = UUID.randomUUID().toString();
+            String leaseKey;
             try {
                 PendingMessage event = objectMapper.readValue(value, PendingMessage.class);
+                leaseKey = OUTBOX_LEASE_PREFIX + event.eventId();
+                Boolean claimed = redis.opsForValue().setIfAbsent(leaseKey, leaseToken, OUTBOX_LEASE_DURATION);
+                if (!Boolean.TRUE.equals(claimed)) {
+                    continue;
+                }
                 retryTemplate.execute(context -> {
                     byte[] body = objectMapper.writeValueAsBytes(
                             objectMapper.readValue(event.payload(), CommentDTO.class));
@@ -125,6 +140,14 @@ public class SendMqRetryHelper {
                         event.topic(), event.tag(), event.eventId());
             } catch (Exception exception) {
                 log.warn("MQ 补偿发送仍失败，保留记录稍后重试", exception);
+            } finally {
+                try {
+                    PendingMessage event = objectMapper.readValue(value, PendingMessage.class);
+                    leaseKey = OUTBOX_LEASE_PREFIX + event.eventId();
+                    redis.execute(RELEASE_LEASE, List.of(leaseKey), leaseToken);
+                } catch (Exception releaseFailure) {
+                    log.warn("MQ 补偿租约释放失败，等待租约过期后重试", releaseFailure);
+                }
             }
         }
     }

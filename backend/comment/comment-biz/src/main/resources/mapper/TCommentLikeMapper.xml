@@ -1,6 +1,60 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="com.xiaohongshu.comment.mapper.TCommentLikeMapper">
+  <select id="selectLastSequenceForUpdate" resultType="java.lang.Long">
+    SELECT last_sequence FROM t_comment_like_event_state
+    WHERE comment_id = #{commentId} AND user_id = #{userId}
+    FOR UPDATE
+  </select>
+  <insert id="saveLastSequences">
+    INSERT INTO t_comment_like_event_state (comment_id, user_id, last_sequence)
+    VALUES
+    <foreach collection="events" item="event" separator=",">
+      (#{event.commentId}, #{event.userId}, #{event.sequence})
+    </foreach>
+    ON DUPLICATE KEY UPDATE last_sequence = GREATEST(last_sequence, VALUES(last_sequence))
+  </insert>
+  <insert id="insertLikes">
+    INSERT IGNORE INTO t_comment_like (user_id, comment_id, create_time)
+    VALUES
+    <foreach collection="events" item="event" separator=",">
+      (#{event.userId}, #{event.commentId}, CURRENT_TIMESTAMP)
+    </foreach>
+  </insert>
+  <delete id="deleteLikes">
+    DELETE FROM t_comment_like WHERE
+    <foreach collection="events" item="event" separator=" OR ">
+      (user_id = #{event.userId} AND comment_id = #{event.commentId})
+    </foreach>
+  </delete>
+  <update id="refreshLikeCounts">
+    UPDATE t_comment c
+    SET like_total = (SELECT COUNT(*) FROM t_comment_like l WHERE l.comment_id = c.id),
+        heat = (SELECT COUNT(*) FROM t_comment_like l WHERE l.comment_id = c.id)
+    WHERE c.id IN
+    <foreach collection="commentIds" item="commentId" open="(" separator="," close=")">
+      #{commentId}
+    </foreach>
+  </update>
+  <select id="existsByUserIdAndCommentId" resultType="boolean">
+    select exists(select 1 from t_comment_like where user_id = #{userId} and comment_id = #{commentId})
+  </select>
+  <select id="selectCommentIdsByUserId" resultType="java.lang.Long">
+    select comment_id from t_comment_like where user_id = #{userId}
+  </select>
+  <insert id="insertLike">
+    insert into t_comment_like (user_id, comment_id, create_time)
+    values (#{userId}, #{commentId}, current_timestamp)
+  </insert>
+  <delete id="deleteByUserIdAndCommentId">
+    delete from t_comment_like where user_id = #{userId} and comment_id = #{commentId}
+  </delete>
+  <delete id="deleteByCommentIds">
+    delete from t_comment_like where comment_id in
+    <foreach collection="commentIds" item="commentId" open="(" separator="," close=")">
+      #{commentId}
+    </foreach>
+  </delete>
   <resultMap id="BaseResultMap" type="com.xiaohongshu.comment.model.dataobject.TCommentLike">
     <!--
       Generated Code - @mbg.generated

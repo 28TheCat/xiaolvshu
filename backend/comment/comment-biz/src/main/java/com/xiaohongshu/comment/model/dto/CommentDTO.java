@@ -19,6 +19,12 @@ public class CommentDTO {
     /** 评论正文 UUID。 */
     private String contentId;
 
+    /** 评论主键，由分布式 ID 服务生成。 */
+    private Long commentId;
+
+    /** 评论正文是否为空（纯图片评论）。 */
+    private Boolean contentEmpty;
+
     /** 评论内容。 */
     private String content;
 
@@ -27,6 +33,15 @@ public class CommentDTO {
 
     /** 回复的哪个评论（评论 ID）。 */
     private Long replyCommentId;
+
+    /** 所属一级评论 ID；一级评论为 0。 */
+    private Long parentCommentId;
+
+    /** 评论层级：一级为 0，二级为 1。 */
+    private Byte level;
+
+    /** 被回复用户 ID。 */
+    private Long replyUserId;
 
     /** 发布时间。 */
     private LocalDateTime createTime;

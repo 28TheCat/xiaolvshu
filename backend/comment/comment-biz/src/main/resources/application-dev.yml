@@ -20,16 +20,21 @@ spring:
           max-idle: 10
 
 # 开启后创建 RocketMQ 生产者；NameServer 和 Broker 必须可达。
+comment:
+  persistence:
+    # 每个评论服务实例最多允许每秒写入的评论记录数。
+    max-inserts-per-second: ${COMMENT_DB_MAX_INSERTS_PER_SECOND:500}
+
 rocketmq:
-  enabled: ${ROCKETMQ_ENABLED:false}
+  enabled: ${ROCKETMQ_ENABLED:true}
   name-server: ${ROCKETMQ_NAME_SERVER:127.0.0.1:9876}
   producer-group: ${ROCKETMQ_COMMENT_PRODUCER_GROUP:xiaohongshu-comment-producer}
   consumer:
-    enabled: ${ROCKETMQ_COMMENT_CONSUMER_ENABLED:false}
+    enabled: ${ROCKETMQ_COMMENT_CONSUMER_ENABLED:true}
     group: ${ROCKETMQ_COMMENT_CONSUMER_GROUP:xiaohongshu-comment-consumer}
     topic: ${ROCKETMQ_COMMENT_CONSUMER_TOPIC:PublishCommentTopic}
     tag: ${ROCKETMQ_COMMENT_CONSUMER_TAG:*}
-    # 广播模式下，同一消费组的每个实例都会收到完整消息。
-    message-model: ${ROCKETMQ_COMMENT_CONSUMER_MESSAGE_MODEL:BROADCASTING}
-    batch-size: ${ROCKETMQ_COMMENT_CONSUMER_BATCH_SIZE:32}
-    max-reconsume-times: 0
+    # 集群模式下，同一消费组的实例分摊消息；失败消息由 RocketMQ 重试。
+    message-model: ${ROCKETMQ_COMMENT_CONSUMER_MESSAGE_MODEL:CLUSTERING}
+    batch-size: ${ROCKETMQ_COMMENT_CONSUMER_BATCH_SIZE:30}
+    max-reconsume-times: ${ROCKETMQ_COMMENT_CONSUMER_MAX_RECONSUME_TIMES:16}
