@@ -9,6 +9,11 @@ logging:
 spring:
   application:
     name: search
+  datasource:
+    url: "${SEARCH_DB_URL:${DB_URL:${AUTH_DB_URL:jdbc:mysql://127.0.0.1:13306/xiaohongshu_auth?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai}}}"
+    username: "${SEARCH_DB_USERNAME:${DB_USERNAME:root}}"
+    password: "${SEARCH_DB_PASSWORD:${DB_PASSWORD:${MYSQL_ROOT_PASSWORD:}}}"
+    driver-class-name: com.mysql.cj.jdbc.Driver
   config:
     import:
       - "optional:file:./config/credentials.local.yml"
@@ -16,6 +21,10 @@ spring:
       - "optional:file:../../config/credentials.local.yml"
       - "optional:file:../../../config/credentials.local.yml"
       - "${SEARCH_NACOS_CONFIG_IMPORT:optional:nacos:search.properties?refreshEnabled=true&preference=remote}"
+
+search:
+  ik:
+    dictionary-path: ${IK_DICTIONARY_PATH:./backend/data/ik/custom.dic}
   profiles:
     default: dev
   cloud:

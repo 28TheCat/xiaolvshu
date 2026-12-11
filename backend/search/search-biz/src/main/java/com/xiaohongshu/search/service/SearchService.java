@@ -68,7 +68,11 @@ public interface SearchService {
      */
     void updateUserFansTotal(String id, int fansTotal);
 
+    void updateUserCounts(String id, int noteTotal, int fansTotal);
+
     void updateNoteLikeTotal(String id, int likeTotal);
+
+    void updateNoteCounts(String id, int likeTotal, int collectTotal, int commentTotal);
 
     UserSearchDocument findUserForNote(String id);
 

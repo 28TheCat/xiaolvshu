@@ -160,10 +160,31 @@ public class SearchServiceImpl implements SearchService {
     }
 
     @Override
+    public void updateUserCounts(String id, int noteTotal, int fansTotal) {
+        long userId = parseId(id);
+        userRepository.findById(Long.toString(userId)).ifPresent(user -> {
+            user.setNoteTotal(Math.max(0, noteTotal));
+            user.setFansTotal(Math.max(0, fansTotal));
+            userRepository.save(user);
+        });
+    }
+
+    @Override
     public void updateNoteLikeTotal(String id, int likeTotal) {
         long noteId = parseId(id);
         noteRepository.findById(Long.toString(noteId)).ifPresent(note -> {
             note.setLikeTotal(Math.max(0, likeTotal));
+            noteRepository.save(note);
+        });
+    }
+
+    @Override
+    public void updateNoteCounts(String id, int likeTotal, int collectTotal, int commentTotal) {
+        long noteId = parseId(id);
+        noteRepository.findById(Long.toString(noteId)).ifPresent(note -> {
+            note.setLikeTotal(Math.max(0, likeTotal));
+            note.setCollectTotal(Math.max(0, collectTotal));
+            note.setCommentTotal(Math.max(0, commentTotal));
             noteRepository.save(note);
         });
     }
