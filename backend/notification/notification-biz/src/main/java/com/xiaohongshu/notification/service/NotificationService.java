@@ -15,8 +15,6 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.*;
-import java.time.LocalDateTime;
-import java.time.format.DateTimeFormatter;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
@@ -103,7 +101,7 @@ public class NotificationService {
             Object read = item.get("is_read");
             if (read instanceof Number number) item.put("is_read", number.intValue());
             // BIGINT identifiers must remain strings in JSON to avoid JavaScript precision loss.
-            item.replaceAll((key, value) -> (key.equals("id") || key.endsWith("_id")) && value instanceof Number
+            item.replaceAll((key, value) -> (key.equals("id") || key.endsWith("_id") || key.endsWith("Id")) && value instanceof Number
                     ? value.toString() : value);
         }
         enrich(items, userId);
@@ -167,20 +165,21 @@ public class NotificationService {
                 SELECT u.id, u.xiaohongshu_id, u.nickname, u.avatar,
                        COALESCE(c.following_total, 0) AS following_total, COALESCE(c.fans_total, 0) AS fans_total
                 FROM t_user u LEFT JOIN t_user_count c ON c.user_id=u.id
-                WHERE u.id IN (:ids)
+                WHERE u.status=0 AND u.is_deleted=0 AND u.id IN (:ids)
                 """, Map.of("ids", ids)).stream().collect(Collectors.toMap(r -> asLong(r.get("id")), Function.identity(), (a,b) -> a));
     }
 
     private Map<Long, Map<String, Object>> fetchNotes(Set<Long> ids) {
         if (ids.isEmpty()) return new HashMap<>();
-        return jdbc.queryForList("SELECT id, creator_id, img_uris FROM t_note WHERE id IN (:ids)", Map.of("ids", ids))
+        return jdbc.queryForList("SELECT id, creator_id, img_uris FROM t_note WHERE status=1 AND visible=0 AND id IN (:ids)", Map.of("ids", ids))
                 .stream().collect(Collectors.toMap(r -> asLong(r.get("id")), Function.identity(), (a,b) -> a));
     }
 
     private Map<Long, Map<String, Object>> fetchComments(Set<Long> ids) {
         if (ids.isEmpty()) return new HashMap<>();
         return jdbc.queryForList("""
-                SELECT id, note_id, content_uuid, is_content_empty, like_total, parent_id, create_time
+                SELECT id, note_id, content_uuid, is_content_empty, like_total, parent_id,
+                       DATE_FORMAT(create_time, '%Y-%m') AS create_month
                 FROM t_comment WHERE id IN (:ids)
                 """, Map.of("ids", ids)).stream()
                 .collect(Collectors.toMap(r -> asLong(r.get("id")), Function.identity(), (a,b) -> a));
@@ -188,13 +187,12 @@ public class NotificationService {
 
     private Map<Long, String> fetchCommentContents(Collection<Map<String, Object>> comments) {
         Map<Long, List<Map<String, Object>>> byNote = comments.stream()
-                .filter(c -> c.get("content_uuid") != null && c.get("create_time") != null)
+                .filter(c -> c.get("content_uuid") != null && c.get("create_month") != null)
                 .collect(Collectors.groupingBy(c -> asLong(c.get("note_id"))));
         Map<Long, String> result = new HashMap<>();
         byNote.forEach((noteId, rows) -> {
             List<FindCommentContentReqDTO> keys = rows.stream().map(c -> new FindCommentContentReqDTO(
-                    ((LocalDateTime)c.get("create_time")).format(DateTimeFormatter.ofPattern("yyyy-MM")),
-                    c.get("content_uuid").toString())).toList();
+                    c.get("create_month").toString(), c.get("content_uuid").toString())).toList();
             try {
                 Response<List<FindCommentContentRspDTO>> response = keyValue.batchFindCommentContent(
                         new BatchFindCommentContentReqDTO(noteId, keys));
