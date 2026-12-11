@@ -4,8 +4,10 @@
   <parent><groupId>com.xiaohongshu</groupId><artifactId>notification</artifactId><version>0.0.1-SNAPSHOT</version><relativePath>../pom.xml</relativePath></parent>
   <artifactId>notification-biz</artifactId><description>通知服务业务层</description>
   <dependencies>
+    <dependency><groupId>org.apache.rocketmq</groupId><artifactId>rocketmq-spring-boot-starter</artifactId><version>2.3.2</version></dependency>
     <dependency><groupId>com.xiaohongshu</groupId><artifactId>notification-api</artifactId><version>${project.version}</version></dependency>
     <dependency><groupId>com.xiaohongshu</groupId><artifactId>common</artifactId></dependency>
+    <dependency><groupId>com.xiaohongshu</groupId><artifactId>kv-api</artifactId><version>${project.version}</version></dependency>
     <dependency><groupId>org.springframework.boot</groupId><artifactId>spring-boot-starter-web</artifactId></dependency>
     <dependency><groupId>org.springframework.boot</groupId><artifactId>spring-boot-starter-validation</artifactId></dependency>
     <dependency><groupId>com.alibaba.cloud</groupId><artifactId>spring-cloud-starter-alibaba-nacos-discovery</artifactId></dependency>

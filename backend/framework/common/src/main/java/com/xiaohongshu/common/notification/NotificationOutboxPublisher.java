@@ -6,11 +6,13 @@ import org.slf4j.LoggerFactory;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.apache.rocketmq.spring.core.RocketMQTemplate;
 import org.springframework.beans.factory.ObjectProvider;
 
 /** At-least-once relay from each service's local MySQL outbox to RocketMQ. */
 @Component
+@ConditionalOnProperty(prefix = "notification.outbox", name = "enabled", havingValue = "true")
 public class NotificationOutboxPublisher {
     private static final Logger log = LoggerFactory.getLogger(NotificationOutboxPublisher.class);
     public static final String TOPIC = "NotificationEventTopic";
