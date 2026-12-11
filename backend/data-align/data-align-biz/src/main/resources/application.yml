@@ -4,40 +4,11 @@ server:
 
 logging:
   file:
-    name: ${LOG_DIR:./backend/logs}/${spring.application.name}.log
+    name: ${LOG_DIR:./logs}/${spring.application.name}.log
 
 spring:
-  config:
-    import:
-      - "optional:file:./config/credentials.local.yml"
-      - "optional:file:../config/credentials.local.yml"
-      - "optional:file:../../config/credentials.local.yml"
-      - "optional:file:../../../config/credentials.local.yml"
-      - "${DATA_ALIGN_NACOS_CONFIG_IMPORT:optional:nacos:data-align.yaml?refreshEnabled=true&preference=remote}"
   profiles:
     default: dev
-  application:
-    name: data-align
-  cloud:
-    nacos:
-      config:
-        server-addr: ${NACOS_SERVER_ADDR:127.0.0.1:8848}
-        file-extension: yaml
-        namespace: ${NACOS_NAMESPACE:xiaohongshu}
-        group: ${NACOS_GROUP:DEFAULT_GROUP}
-        username: ${NACOS_USERNAME:}
-        password: ${NACOS_PASSWORD:}
-        refresh-enabled: true
-      discovery:
-        enabled: ${NACOS_DISCOVERY_ENABLED:true}
-        register-enabled: ${NACOS_DISCOVERY_REGISTER_ENABLED:true}
-        server-addr: ${NACOS_SERVER_ADDR:127.0.0.1:8848}
-        namespace: ${NACOS_NAMESPACE:xiaohongshu}
-        group: ${NACOS_GROUP:DEFAULT_GROUP}
-        username: ${NACOS_USERNAME:}
-        password: ${NACOS_PASSWORD:}
-        ip: ${NACOS_DISCOVERY_IP:127.0.0.1}
-
 mybatis:
   mapper-locations: classpath*:mapper/**/*.xml
   configuration:

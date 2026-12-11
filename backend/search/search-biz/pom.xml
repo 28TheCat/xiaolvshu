@@ -12,6 +12,7 @@
     <artifactId>search-biz</artifactId>
     <description>搜索服务业务层</description>
     <dependencies>
+        <dependency><groupId>org.springframework.cloud</groupId><artifactId>spring-cloud-starter-bootstrap</artifactId></dependency>
         <dependency>
             <groupId>com.alibaba.otter</groupId>
             <artifactId>canal.client</artifactId>

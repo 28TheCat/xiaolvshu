@@ -4,37 +4,11 @@ server:
 
 logging:
   file:
-    name: ${LOG_DIR:./backend/logs}/${spring.application.name}.log
+    name: ${LOG_DIR:./logs}/${spring.application.name}.log
 
 spring:
-  application:
-    name: count
-  config:
-    import:
-      - "optional:file:./config/credentials.local.yml"
-      - "optional:file:../config/credentials.local.yml"
-      - "optional:file:../../config/credentials.local.yml"
-      - "optional:file:../../../config/credentials.local.yml"
-      - "${COUNT_NACOS_CONFIG_IMPORT:optional:nacos:count.properties?refreshEnabled=true&preference=remote}"
   profiles:
     default: dev
-  cloud:
-    nacos:
-      discovery:
-        enabled: ${NACOS_DISCOVERY_ENABLED:true}
-        server-addr: ${NACOS_SERVER_ADDR:127.0.0.1:8848}
-        namespace: ${NACOS_NAMESPACE:xiaohongshu}
-        group: ${NACOS_GROUP:DEFAULT_GROUP}
-        username: ${NACOS_USERNAME:}
-        password: ${NACOS_PASSWORD:}
-        ip: ${NACOS_DISCOVERY_IP:127.0.0.1}
-      config:
-        server-addr: ${NACOS_SERVER_ADDR:127.0.0.1:8848}
-        namespace: ${NACOS_NAMESPACE:xiaohongshu}
-        group: ${NACOS_GROUP:DEFAULT_GROUP}
-        username: ${NACOS_USERNAME:}
-        password: ${NACOS_PASSWORD:}
-
 mybatis:
   mapper-locations: classpath*:mapper/**/*.xml
   configuration:

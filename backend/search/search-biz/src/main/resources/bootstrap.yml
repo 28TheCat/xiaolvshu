@@ -5,6 +5,7 @@ spring:
       - "optional:file:../config/credentials.local.yml"
       - "optional:file:../../config/credentials.local.yml"
       - "optional:file:../../../config/credentials.local.yml"
+      - "${SEARCH_NACOS_CONFIG_IMPORT:optional:nacos:search.properties?refreshEnabled=true&preference=remote}"
   application:
     name: search
   cloud:
@@ -17,9 +18,12 @@ spring:
         group: ${NACOS_GROUP:DEFAULT_GROUP}
         username: ${NACOS_USERNAME:}
         password: ${NACOS_PASSWORD:}
+        access-key: ${NACOS_ACCESS_KEY:}
+        secret-key: ${NACOS_SECRET_KEY:}
         refresh-enabled: true
       discovery:
         enabled: ${NACOS_DISCOVERY_ENABLED:true}
+        register-enabled: ${NACOS_DISCOVERY_REGISTER_ENABLED:true}
         server-addr: ${NACOS_SERVER_ADDR:127.0.0.1:8848}
         namespace: ${NACOS_NAMESPACE:xiaohongshu}
         group: ${NACOS_GROUP:DEFAULT_GROUP}

@@ -5,15 +5,6 @@ logging:
   file:
     name: ${LOG_DIR:./logs}/${spring.application.name}.log
 spring:
-  application:
-    name: gateway
-  config:
-    import:
-      - "optional:file:./config/credentials.local.yml"
-      - "optional:file:../config/credentials.local.yml"
-      - "optional:file:../../config/credentials.local.yml"
-      - "optional:file:../../../config/credentials.local.yml"
-      - "${GATEWAY_NACOS_CONFIG_IMPORT:optional:nacos:gateway.properties?refreshEnabled=true&preference=remote}"
   cloud:
     refresh:
       never-refreshable: dataSource,com.zaxxer.hikari.HikariDataSource
@@ -90,8 +81,15 @@ spring:
               order: -1
               uri: ${COMMENT_SERVER:lb://comment}
               predicates:
-                - Path=/api/comment/publish,/api/comment/list,/api/comment/child/list,/api/comment/top,/api/comment/like,/api/comment/unlike
+                - Path=/api/comment/publish,/api/comment/reply,/api/comment/edit,/api/comment/delete,/api/comment/list,/api/comment/child/list,/api/comment/top,/api/comment/like,/api/comment/unlike
                 - Method=POST
+              filters:
+                - StripPrefix=1
+            - id: notification
+              order: -1
+              uri: ${NOTIFICATION_SERVER:lb://notification}
+              predicates:
+                - Path=/api/notifications,/api/notifications/**
               filters:
                 - StripPrefix=1
             - id: user-relation
@@ -148,21 +146,6 @@ spring:
                 - Path=/api/**
               filters:
                 - StripPrefix=1
-    nacos:
-      discovery:
-        enabled: ${NACOS_DISCOVERY_ENABLED:true}
-        server-addr: ${NACOS_SERVER_ADDR:127.0.0.1:8848}
-        namespace: ${NACOS_NAMESPACE:xiaohongshu}
-        group: ${NACOS_GROUP:DEFAULT_GROUP}
-        username: ${NACOS_USERNAME:}
-        password: ${NACOS_PASSWORD:}
-        ip: ${NACOS_DISCOVERY_IP:127.0.0.1}
-      config:
-        server-addr: ${NACOS_SERVER_ADDR:127.0.0.1:8848}
-        namespace: ${NACOS_NAMESPACE:xiaohongshu}
-        group: ${NACOS_GROUP:DEFAULT_GROUP}
-        username: ${NACOS_USERNAME:}
-        password: ${NACOS_PASSWORD:}
   datasource:
     url: "${DB_URL:${AUTH_DB_URL:jdbc:mysql://127.0.0.1:13306/xiaohongshu_auth}}"
     username: "${DB_USERNAME:root}"

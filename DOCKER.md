@@ -362,7 +362,7 @@ AlarmInterface mailAlarmHelper(JavaMailSender sender,
 
 ## Nacos 服务注册与配置中心
 
-认证、网关、用户、评论及对象存储服务默认注册到 `127.0.0.1:8848` 的 `DEFAULT_GROUP`，并监听各自的 Data ID。使用 Nacos 3.x，服务端的 8848 和 9848 端口需要对客户端可达。
+后端业务服务默认通过各模块的 `bootstrap.yml` 注册到 `127.0.0.1:8848` 的 `DEFAULT_GROUP`，并导入表中的 Data ID。通知服务名为 `notification`，默认端口为 `8092`。使用 Nacos 3.x，服务端的 8848 和 9848 端口需要对客户端可达。
 
 | 服务名 | Data ID | 导入覆盖变量 |
 | --- | --- | --- |
@@ -370,7 +370,15 @@ AlarmInterface mailAlarmHelper(JavaMailSender sender,
 | `gateway` | `gateway.properties` | `GATEWAY_NACOS_CONFIG_IMPORT` |
 | `user` | `user.properties` | `USER_NACOS_CONFIG_IMPORT` |
 | `comment` | `comment.properties` | `COMMENT_NACOS_CONFIG_IMPORT` |
+| `user-relation` | `user-relation.properties` | `USER_RELATION_NACOS_CONFIG_IMPORT` |
+| `note` | `note.properties` | `NOTE_NACOS_CONFIG_IMPORT` |
+| `count` | `count.properties` | `COUNT_NACOS_CONFIG_IMPORT` |
+| `search` | `search.properties` | `SEARCH_NACOS_CONFIG_IMPORT` |
+| `data-align` | `data-align.yaml` | `DATA_ALIGN_NACOS_CONFIG_IMPORT` |
+| `notification` | `notification.yaml` | `NOTIFICATION_NACOS_CONFIG_IMPORT` |
 | `object-storage` | `object-storage.properties` | `STORAGE_NACOS_CONFIG_IMPORT` |
+| `kv` | `kv.properties` | `KV_NACOS_CONFIG_IMPORT` |
+| `distributed-id-generator` | `distributed-id-generator.properties` | `ID_GENERATOR_NACOS_CONFIG_IMPORT` |
 
 连接参数可通过 `NACOS_SERVER_ADDR`、`NACOS_NAMESPACE`（命名空间 ID）、`NACOS_GROUP`、`NACOS_USERNAME` 和 `NACOS_PASSWORD` 设置。认证配置中心还支持 `NACOS_ACCESS_KEY` 和 `NACOS_SECRET_KEY`。凭据通过部署环境注入。跨主机或容器部署时，`NACOS_DISCOVERY_IP` 应设置为网关可达的实例地址，服务监听地址也应保证该地址可达。本机默认注册 `127.0.0.1`。
 

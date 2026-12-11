@@ -15,6 +15,7 @@
     <description>计数服务业务层</description>
 
     <dependencies>
+        <dependency><groupId>org.springframework.cloud</groupId><artifactId>spring-cloud-starter-bootstrap</artifactId></dependency>
         <!-- 快手 Buffer Trigger：用于流量聚合 -->
         <dependency>
             <groupId>com.github.phantomthief</groupId>
