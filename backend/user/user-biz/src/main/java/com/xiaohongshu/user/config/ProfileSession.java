@@ -1,4 +1,4 @@
-package com.xiaohongshu.user;
+package com.xiaohongshu.user.config;
 
 import cn.dev33.satoken.interceptor.SaInterceptor;
 import cn.dev33.satoken.stp.StpLogic;

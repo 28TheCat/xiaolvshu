@@ -9,7 +9,7 @@ import com.xiaohongshu.common.BizException;
 import com.xiaohongshu.common.CommonErrorCode;
 import com.xiaohongshu.common.constant.RedisKeyConstants;
 import com.xiaohongshu.common.utils.ParamUtils;
-import com.xiaohongshu.user.UserProfileValidator;
+import com.xiaohongshu.user.service.UserProfileValidator;
 import com.xiaohongshu.user.api.UpdateUserProfile;
 import com.xiaohongshu.user.api.UserProfile;
 import com.xiaohongshu.user.api.UserSummary;

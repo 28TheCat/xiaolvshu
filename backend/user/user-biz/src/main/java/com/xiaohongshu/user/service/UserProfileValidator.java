@@ -1,4 +1,4 @@
-package com.xiaohongshu.user;
+package com.xiaohongshu.user.service;
 
 import com.xiaohongshu.common.utils.ParamUtils;
 import com.xiaohongshu.common.BizException;

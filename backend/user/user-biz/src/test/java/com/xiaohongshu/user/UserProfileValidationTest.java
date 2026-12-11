@@ -1,5 +1,6 @@
 package com.xiaohongshu.user;
 
+import com.xiaohongshu.user.exception.GlobalExceptionHandler;
 import cn.dev33.satoken.stp.StpUtil;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.xiaohongshu.common.UserContext;

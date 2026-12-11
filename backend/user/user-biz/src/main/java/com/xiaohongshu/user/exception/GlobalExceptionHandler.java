@@ -1,4 +1,4 @@
-package com.xiaohongshu.user;
+package com.xiaohongshu.user.exception;
 
 import cn.dev33.satoken.exception.NotLoginException;
 import cn.dev33.satoken.exception.NotPermissionException;
