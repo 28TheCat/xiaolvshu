@@ -4,6 +4,7 @@ package com.xiaohongshu.note.constant;
 public final class MQConstants {
 
     public static final String TOPIC_NOTE_LIKE_UNLIKE = "NoteUnlikeTopic";
+    /** DB writer consumer group; the count service uses a separate group on this topic. */
     public static final String GROUP_NOTE_LIKE_UNLIKE = "xiaohashu_note_group_" + TOPIC_NOTE_LIKE_UNLIKE;
 
     /** Note publish/delete events used by count and alignment services. */

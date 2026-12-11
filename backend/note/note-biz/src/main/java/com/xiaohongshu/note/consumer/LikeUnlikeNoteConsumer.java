@@ -26,7 +26,7 @@ import org.springframework.stereotype.Component;
 @ConditionalOnProperty(prefix = "rocketmq.consumer", name = "enabled", havingValue = "true")
 public class LikeUnlikeNoteConsumer implements SmartLifecycle {
     private static final Logger log = LoggerFactory.getLogger(LikeUnlikeNoteConsumer.class);
-    private static final int CONSUME_BATCH_SIZE = 100;
+    private static final int CONSUME_BATCH_SIZE = 30;
     private static final double MAX_EVENTS_PER_SECOND = 5000.0;
 
     private final ObjectMapper json;

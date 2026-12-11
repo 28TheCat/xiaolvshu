@@ -45,6 +45,17 @@
     order by id desc
     limit #{limit,jdbcType=INTEGER}
   </select>
+  <select id="selectPublishedByCreatorCursor" resultMap="BaseResultMap">
+    select <include refid="Base_Column_List" />
+    from t_note
+    where creator_id = #{creatorId,jdbcType=BIGINT}
+      and `status` = 1
+    <if test="cursor != null">
+      and id &lt; #{cursor,jdbcType=BIGINT}
+    </if>
+    order by id desc
+    limit #{limit,jdbcType=INTEGER}
+  </select>
   <delete id="deleteByPrimaryKey" parameterType="java.lang.Long">
     delete from t_note
     where id = #{id,jdbcType=BIGINT}

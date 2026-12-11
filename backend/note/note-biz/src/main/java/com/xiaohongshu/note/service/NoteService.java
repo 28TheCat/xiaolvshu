@@ -3,6 +3,8 @@ package com.xiaohongshu.note.service;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.xiaohongshu.note.api.PublishNoteRequest;
 import com.xiaohongshu.note.api.NoteCursorPage;
+import com.xiaohongshu.note.model.vo.FindPublishedNoteListReqVO;
+import com.xiaohongshu.note.model.vo.FindPublishedNoteListRspVO;
 import com.xiaohongshu.note.model.vo.UpdateNoteReqVO;
 import com.xiaohongshu.note.model.vo.TopNoteReqVO;
 import com.xiaohongshu.note.model.vo.UpdateNoteVisibleOnlyMeReqVO;
@@ -40,6 +42,9 @@ public interface NoteService {
      * @return 游标分页结果
      */
     NoteCursorPage findMine(long ownerId, Long cursor, int size);
+
+    /** 查询指定作者已发布笔记及主页展示数据。 */
+    FindPublishedNoteListRspVO findPublishedNotes(FindPublishedNoteListReqVO request, String authorization);
 
     /**
      * 在单个事务中更新笔记元数据、失效详情缓存并同步正文存储。

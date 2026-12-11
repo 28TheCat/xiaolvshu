@@ -25,6 +25,10 @@ public interface NoteDOMapper {
     List<NoteDO> selectMineByCursor(@Param("creatorId") long creatorId,
             @Param("cursor") Long cursor, @Param("limit") int limit);
 
+    /** 按主键游标倒序查询指定作者已发布的笔记。 */
+    List<NoteDO> selectPublishedByCreatorCursor(@Param("creatorId") long creatorId,
+            @Param("cursor") Long cursor, @Param("limit") int limit);
+
     /** 按主键更新非空字段。 */
     int updateByPrimaryKeySelective(NoteDO row);
 

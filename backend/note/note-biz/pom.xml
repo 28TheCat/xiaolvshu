@@ -26,6 +26,10 @@
             <version>2.3.2</version>
         </dependency>
         <dependency>
+            <groupId>org.apache.rocketmq</groupId>
+            <artifactId>rocketmq-client</artifactId>
+        </dependency>
+        <dependency>
             <groupId>com.xiaohongshu</groupId>
             <artifactId>note-api</artifactId>
             <version>${project.version}</version>
@@ -42,6 +46,11 @@
         <dependency>
             <groupId>com.xiaohongshu</groupId>
             <artifactId>user-api</artifactId>
+            <version>${project.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>com.xiaohongshu</groupId>
+            <artifactId>count-api</artifactId>
             <version>${project.version}</version>
         </dependency>
         <dependency>

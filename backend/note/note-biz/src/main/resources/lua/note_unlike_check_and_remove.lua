@@ -1,11 +1,35 @@
--- KEYS[1]: 用户笔记点赞 ZSet key
--- KEYS[2]: 取消点赞待发送事件 ZSet key
--- ARGV[1]: 笔记 ID
--- ARGV[2]: 事件 JSON
--- ARGV[3]: 入队时间（毫秒）
+-- KEYS: user like ZSet, shared outbox, outbox sequence, user Roaring64 bitmap, loaded marker.
+-- ARGV: note ID, event JSON, event time.
 -- 返回 0 表示未点赞，1 表示已移除点赞关系。
-if redis.call('ZSCORE', KEYS[1], ARGV[1]) == false then
+local bitmapReady = redis.call('EXISTS', KEYS[4]) == 1
+if not bitmapReady and redis.call('EXISTS', KEYS[5]) == 1 then
+    local likeIds = redis.call('ZRANGE', KEYS[1], 0, -1)
+    local chunkSize = 128
+    for first = 1, #likeIds, chunkSize do
+        local args = {KEYS[4]}
+        local last = math.min(first + chunkSize - 1, #likeIds)
+        for index = first, last do args[#args + 1] = likeIds[index] end
+        if first == 1 then
+            redis.call('R64.SETINTARRAY', unpack(args))
+        else
+            redis.call('R64.APPENDINTARRAY', unpack(args))
+        end
+    end
+    bitmapReady = redis.call('EXISTS', KEYS[4]) == 1
+end
+if bitmapReady then
+    if redis.call('R64.GETBIT', KEYS[4], ARGV[1]) == 0 then return 0 end
+elseif redis.call('ZSCORE', KEYS[1], ARGV[1]) == false then
     return 0
 end
-redis.call('ZADD', KEYS[2], ARGV[3], ARGV[2])
-return redis.call('ZREM', KEYS[1], ARGV[1])
+local current = tonumber(redis.call('GET', KEYS[3]) or '0')
+local tail = redis.call('ZREVRANGE', KEYS[2], 0, 0, 'WITHSCORES')
+local tailScore = tail[2] and tonumber(tail[2]) or 0
+local sequence = math.max(current, tailScore, tonumber(ARGV[3])) + 1
+redis.call('SET', KEYS[3], sequence)
+redis.call('ZADD', KEYS[2], sequence, ARGV[2])
+local removed = redis.call('ZREM', KEYS[1], ARGV[1])
+if bitmapReady and removed == 1 then
+    redis.call('R64.SETBIT', KEYS[4], ARGV[1], 0)
+end
+return removed

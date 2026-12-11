@@ -2,21 +2,22 @@ package com.xiaohongshu.note.controller;
 
 import com.xiaohongshu.common.Response;
 import com.xiaohongshu.common.constant.GlobalConstants;
+import com.xiaohongshu.note.api.FindMyNotesRequest;
 import com.xiaohongshu.note.api.NoteRequest;
 import com.xiaohongshu.note.api.NoteView;
-import com.xiaohongshu.note.api.NoteCursorPage;
 import com.xiaohongshu.note.api.PublishNoteRequest;
 import com.xiaohongshu.note.api.PublishedNoteView;
+import com.xiaohongshu.note.model.vo.FindMyNoteListRspVO;
 import com.xiaohongshu.note.model.vo.PublishNoteReqVO;
+import com.xiaohongshu.note.model.vo.FindPublishedNoteListReqVO;
+import com.xiaohongshu.note.model.vo.FindPublishedNoteListRspVO;
 import com.xiaohongshu.note.service.NoteService;
 import com.xiaohongshu.note.service.NoteService.Note;
-import jakarta.validation.constraints.Max;
-import jakarta.validation.constraints.Min;
-import jakarta.validation.constraints.Positive;
 import jakarta.validation.Valid;
 import java.net.URI;
 import java.util.UUID;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -46,17 +47,25 @@ public class NoteController {
     /**
      * 查询当前登录用户的笔记列表，按 ID 倒序游标分页。
      *
-     * @param userId 请求头透传的当前用户 ID
-     * @param cursor 游标位置（可选）
-     * @param size   每页大小，范围 1~100，默认 20
-     * @return 包装 {@link NoteCursorPage} 的统一成功响应
+     * @param userId  请求头透传的当前用户 ID
+     * @param request 分页查询请求体（可选）
+     * @return 包装 {@link FindMyNoteListRspVO} 的统一成功响应
      */
-    @GetMapping("/mine")
-    public Response<NoteCursorPage> findMine(
+    @PostMapping("/mine")
+    public Response<FindMyNoteListRspVO> findMine(
             @RequestHeader(value = GlobalConstants.USER_ID_HEADER, required = false) Long userId,
-            @RequestParam(required = false) @Positive Long cursor,
-            @RequestParam(defaultValue = "20") @Min(1) @Max(100) int size) {
-        return Response.success(notes.findMine(requireUser(userId), cursor, size));
+            @RequestBody(required = false) @Valid FindMyNotesRequest request) {
+        Long cursor = request == null ? null : request.cursor();
+        int size = request == null ? 20 : request.resolveSize();
+        return Response.success(FindMyNoteListRspVO.from(notes.findMine(requireUser(userId), cursor, size)));
+    }
+
+    /** 查询个人主页中指定作者已发布的笔记列表。 */
+    @PostMapping("/published")
+    public Response<FindPublishedNoteListRspVO> findPublishedNotes(
+            @RequestHeader(HttpHeaders.AUTHORIZATION) String authorization,
+            @Valid @RequestBody FindPublishedNoteListReqVO request) {
+        return Response.success(notes.findPublishedNotes(request, authorization));
     }
 
     /**

@@ -8,12 +8,14 @@ import org.mybatis.spring.annotation.MapperScan;
 import com.xiaohongshu.idgenerator.api.DistributedIdGeneratorClient;
 import com.xiaohongshu.kv.api.KeyValueFeignApi;
 import com.xiaohongshu.user.api.UserFeignApi;
+import com.xiaohongshu.count.api.CountFeignApi;
 
 /** 笔记微服务启动入口及基础设施客户端配置。 */
 @SpringBootApplication
 @ConfigurationPropertiesScan
 @MapperScan("com.xiaohongshu.note.mapper")
-@EnableFeignClients(clients = {KeyValueFeignApi.class, DistributedIdGeneratorClient.class, UserFeignApi.class})
+@EnableFeignClients(clients = {KeyValueFeignApi.class, DistributedIdGeneratorClient.class,
+        UserFeignApi.class, CountFeignApi.class})
 public class NoteServiceApplication {
     /** 启动 Spring Boot 笔记服务。 */
     public static void main(String[] args) {

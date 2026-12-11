@@ -19,19 +19,25 @@ public final class RedisKeyConstants {
 
     /** 用户笔记点赞 ZSet 键前缀。 */
     private static final String USER_NOTE_LIKE_ZSET_KEY_PREFIX = "user:note:like:";
+    /** 用户笔记点赞 64 位 Roaring Bitmap 键前缀。 */
+    private static final String USER_NOTE_LIKE_RBITMAP_KEY_PREFIX = "rbitmap:user:note:like:";
+    private static final String USER_NOTE_LIKE_LOADED_KEY_PREFIX = "user:note:like:loaded:";
+    private static final String USER_NOTE_LIKE_LOAD_LOCK_KEY_PREFIX = "user:note:like:load-lock:";
 
-    /** 取消点赞待发送事件，成员为事件 JSON，分数为入队时间。 */
+    /** 点赞状态待发送 outbox，成员为事件 JSON，分数为严格递增的入队顺序。 */
     public static final String NOTE_UNLIKE_OUTBOX_KEY = "note:unlike:outbox";
     public static final String NOTE_LIKE_UNLIKE_OUTBOX_KEY = NOTE_UNLIKE_OUTBOX_KEY;
+    /** Monotonic enqueue-order score for the like/unlike outbox. */
+    public static final String NOTE_LIKE_UNLIKE_OUTBOX_SEQUENCE_KEY = "note:unlike:outbox:sequence";
 
-    /** 当日笔记点赞变更布隆过滤器：笔记 ID。 */
-    public static final String BLOOM_TODAY_NOTE_LIKE_NOTE_ID_LIST_KEY = "bloom:dataAlign:note:like:noteIds";
+    /** 当日笔记点赞变更 RedisBloom 过滤器：笔记 ID。 */
+    public static final String BLOOM_TODAY_NOTE_LIKE_NOTE_ID_LIST_KEY = "redisbloom:v2:dataAlign:note:like:noteIds:";
 
-    /** 当日笔记点赞变更布隆过滤器：笔记发布者 ID。 */
-    public static final String BLOOM_TODAY_NOTE_LIKE_USER_ID_LIST_KEY = "bloom:dataAlign:note:like:userIds";
+    /** 当日笔记点赞变更 RedisBloom 过滤器：笔记发布者 ID。 */
+    public static final String BLOOM_TODAY_NOTE_LIKE_USER_ID_LIST_KEY = "redisbloom:v2:dataAlign:note:like:userIds:";
 
-    /** 当日笔记发布、删除变更布隆过滤器：发布者 ID。 */
-    public static final String BLOOM_TODAY_USER_NOTE_OPERATE_LIST_KEY = "bloom:dataAlign:user:note:operators:";
+    /** 当日笔记发布、删除变更发布者 ID RedisBloom 过滤器。 */
+    public static final String BLOOM_TODAY_USER_NOTE_OPERATE_LIST_KEY = "redisbloom:v2:dataAlign:user:note:operators:";
 
     private RedisKeyConstants() {
     }
@@ -61,6 +67,19 @@ public final class RedisKeyConstants {
     /** 构建用户笔记点赞 ZSet 键。 */
     public static String buildUserNoteLikeZSetKey(Long userId) {
         return USER_NOTE_LIKE_ZSET_KEY_PREFIX + userId;
+    }
+
+    /** 构建用户笔记点赞 64 位 Roaring Bitmap 键。 */
+    public static String buildUserNoteLikeRBitmapKey(Long userId) {
+        return USER_NOTE_LIKE_RBITMAP_KEY_PREFIX + userId;
+    }
+
+    public static String buildUserNoteLikeLoadedKey(Long userId) {
+        return USER_NOTE_LIKE_LOADED_KEY_PREFIX + userId;
+    }
+
+    public static String buildUserNoteLikeLoadLockKey(Long userId) {
+        return USER_NOTE_LIKE_LOAD_LOCK_KEY_PREFIX + userId;
     }
 
     /** 构建指定日期的笔记点赞变更笔记 ID 布隆过滤器键。 */

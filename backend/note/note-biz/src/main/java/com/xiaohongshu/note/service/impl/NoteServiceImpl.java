@@ -5,6 +5,8 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.xiaohongshu.note.rpc.DistributedIdGeneratorRpcService;
 import com.xiaohongshu.note.rpc.NoteContentRpcService;
+import com.xiaohongshu.note.rpc.CountRpcService;
+import com.xiaohongshu.count.model.dto.rsp.FindNoteCountsByIdRspDTO;
 import com.xiaohongshu.note.constant.MQConstants;
 import com.xiaohongshu.note.mapper.TopicDOMapper;
 import com.xiaohongshu.note.enums.NoteStatusEnum;
@@ -13,12 +15,16 @@ import com.xiaohongshu.note.enums.NoteVisibilityEnum;
 import com.xiaohongshu.note.enums.ResponseCodeEnum;
 import com.xiaohongshu.common.BizException;
 import com.xiaohongshu.note.mapper.NoteDOMapper;
+import com.xiaohongshu.note.mapper.NoteLikeMapper;
 import com.xiaohongshu.note.model.dataobject.NoteDO;
 import com.xiaohongshu.note.model.dto.NoteUnlikeEvent;
 import com.xiaohongshu.note.api.PublishNoteRequest;
 import com.xiaohongshu.note.api.NoteCursorPage;
 import com.xiaohongshu.note.api.NoteSummaryView;
 import com.xiaohongshu.note.model.vo.FindNoteDetailRspVO;
+import com.xiaohongshu.note.model.vo.FindPublishedNoteListReqVO;
+import com.xiaohongshu.note.model.vo.FindPublishedNoteListRspVO;
+import com.xiaohongshu.note.model.vo.PublishedNoteItemVO;
 import com.xiaohongshu.note.model.vo.UpdateNoteReqVO;
 import com.xiaohongshu.note.model.vo.TopNoteReqVO;
 import com.xiaohongshu.note.model.vo.UpdateNoteVisibleOnlyMeReqVO;
@@ -35,7 +41,12 @@ import com.xiaohongshu.note.service.NoteService.Note;
 import com.xiaohongshu.note.service.NoteService.PublishPayload;
 import com.xiaohongshu.note.service.NoteService.PublishedNote;
 import java.util.List;
+import java.util.ArrayList;
 import java.util.Map;
+import java.util.HashMap;
+import java.util.Objects;
+import java.util.concurrent.CompletionException;
+import java.time.Duration;
 import java.time.LocalDateTime;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
@@ -43,6 +54,7 @@ import java.util.concurrent.CompletionException;
 import java.util.concurrent.Executor;
 import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.locks.LockSupport;
 import java.util.concurrent.TimeoutException;
 import org.apache.rocketmq.spring.core.RocketMQTemplate;
 import org.apache.rocketmq.client.producer.SendCallback;
@@ -78,7 +90,11 @@ public class NoteServiceImpl implements NoteService {
     private final Executor noteDetailExecutor;
     private final long detailTimeoutNanos;
     @Autowired(required = false)
+    private CountRpcService countRpcService;
+    @Autowired(required = false)
     private StringRedisTemplate redis;
+    @Autowired(required = false)
+    private NoteLikeMapper noteLikes;
     @Autowired(required = false)
     private NoteDetailCache detailCache;
     @Autowired(required = false)
@@ -247,6 +263,72 @@ public class NoteServiceImpl implements NoteService {
         return new NoteCursorPage(items, nextCursor, hasMore);
     }
 
+    /** 并发读取作者资料和笔记计数，组装个人主页已发布笔记列表。 */
+    @Override
+    public FindPublishedNoteListRspVO findPublishedNotes(FindPublishedNoteListReqVO request,
+            String authorization) {
+        if (request == null || request.getUserId() == null || request.getUserId() <= 0) {
+            throw new IllegalArgumentException("userId must be positive");
+        }
+        Long cursor = request.getCursor();
+        if (cursor != null && cursor <= 0) throw new IllegalArgumentException("cursor must be positive");
+
+        List<NoteDO> rows = notes.selectPublishedByCreatorCursor(request.getUserId(), cursor, 21);
+        boolean hasMore = rows.size() > 20;
+        List<NoteDO> page = hasMore ? rows.subList(0, 20) : rows;
+        FindPublishedNoteListRspVO result = new FindPublishedNoteListRspVO();
+        List<PublishedNoteItemVO> items = new ArrayList<>(page.size());
+        for (NoteDO row : page) {
+            PublishedNoteItemVO item = new PublishedNoteItemVO();
+            item.setNoteId(row.getId());
+            item.setType(row.getType());
+            item.setCover(row.getImgUris() == null || row.getImgUris().isBlank()
+                    ? row.getVideoUri() : row.getImgUris().split(",", 2)[0]);
+            item.setVideoUri(row.getVideoUri());
+            item.setTitle(row.getTitle());
+            item.setCreatorId(row.getCreatorId());
+            item.setLikeTotal("0");
+            items.add(item);
+        }
+        result.setNotes(items);
+        result.setNextCursor(hasMore && !page.isEmpty() ? page.get(page.size() - 1).getId() : null);
+        if (page.isEmpty()) return result;
+
+        CompletableFuture<FindUserByIdRspDTO> userFuture = CompletableFuture.supplyAsync(() -> {
+            if (users == null || authorization == null || authorization.isBlank()) return null;
+            FindUserByIdReqDTO userRequest = new FindUserByIdReqDTO();
+            userRequest.setId(request.getUserId());
+            Response<FindUserByIdRspDTO> response = users.findById(authorization, userRequest);
+            return response == null || !response.isSuccess() ? null : response.getData();
+        }, noteDetailExecutor).exceptionally(failure -> {
+            log.warn("查询主页作者资料失败, userId: {}", request.getUserId(), failure);
+            return null;
+        });
+        CompletableFuture<List<FindNoteCountsByIdRspDTO>> countFuture = CompletableFuture.supplyAsync(() ->
+                countRpcService == null ? List.<FindNoteCountsByIdRspDTO>of()
+                        : countRpcService.findByNoteIds(page.stream().map(NoteDO::getId).toList()),
+                noteDetailExecutor).exceptionally(failure -> {
+            log.warn("查询主页笔记计数失败, userId: {}", request.getUserId(), failure);
+            return List.<FindNoteCountsByIdRspDTO>of();
+        });
+        CompletableFuture.allOf(userFuture, countFuture).join();
+        FindUserByIdRspDTO author = userFuture.join();
+        if (author != null) {
+            items.forEach(item -> {
+                item.setNickname(author.nickName());
+                item.setAvatar(author.avatar());
+            });
+        }
+        Map<Long, Long> likes = new HashMap<>();
+        for (FindNoteCountsByIdRspDTO count : countFuture.join()) {
+            if (count != null && count.noteId() != null && count.likeTotal() != null) {
+                likes.putIfAbsent(count.noteId(), count.likeTotal());
+            }
+        }
+        items.forEach(item -> item.setLikeTotal(Long.toString(likes.getOrDefault(item.getNoteId(), 0L))));
+        return result;
+    }
+
     /** 更新笔记正文和元数据，并校验请求用户为笔记作者。 */
     @Override
     @Transactional(rollbackFor = Exception.class)
@@ -368,6 +450,7 @@ public class NoteServiceImpl implements NoteService {
     @Override
     public void unlikeNote(long userId, long noteId) {
         ensureLikeableNote(noteId);
+        ensureUserNoteLikeStateLoaded(userId);
         Long result = enqueueLikeEvent(userId, noteId, NoteUnlikeEvent.Action.UNLIKE,
                 "lua/note_unlike_check_and_remove.lua");
         NoteUnlikeLuaResultEnum state = NoteUnlikeLuaResultEnum.valueOf(result);
@@ -382,7 +465,58 @@ public class NoteServiceImpl implements NoteService {
     @Override
     public void likeNote(long userId, long noteId) {
         ensureLikeableNote(noteId);
+        ensureUserNoteLikeStateLoaded(userId);
         enqueueLikeEvent(userId, noteId, NoteUnlikeEvent.Action.LIKE, "lua/note_like_check_and_add.lua");
+    }
+
+    /** 首次操作时恢复精确 ZSet，并从完整关系集建立 64 位 Roaring Bitmap。 */
+    private void ensureUserNoteLikeStateLoaded(long userId) {
+        if (noteLikes == null) return;
+        String loadedKey = RedisKeyConstants.buildUserNoteLikeLoadedKey(userId);
+        if (Boolean.TRUE.equals(redis.hasKey(loadedKey))) return;
+        String lockKey = RedisKeyConstants.buildUserNoteLikeLoadLockKey(userId);
+        String token = UUID.randomUUID().toString();
+        for (int attempt = 0; attempt < 200; attempt++) {
+            Boolean acquired = redis.opsForValue().setIfAbsent(lockKey, token, Duration.ofSeconds(60));
+            if (Boolean.TRUE.equals(acquired)) {
+                try {
+                    if (Boolean.TRUE.equals(redis.hasKey(loadedKey))) return;
+                    String zsetKey = RedisKeyConstants.buildUserNoteLikeZSetKey(userId);
+                    List<String> bitmapArgs = new ArrayList<>();
+                    if (Boolean.TRUE.equals(redis.hasKey(zsetKey))) {
+                        var existingLikeIds = redis.opsForZSet().range(zsetKey, 0, -1);
+                        if (existingLikeIds != null) bitmapArgs.addAll(existingLikeIds);
+                    } else {
+                        List<Long> ids = noteLikes.selectNoteIdsByUserId(userId);
+                        if (ids != null) {
+                            for (Long id : ids) {
+                                if (id == null) continue;
+                                String noteId = id.toString();
+                                redis.opsForZSet().add(zsetKey, noteId, 0D);
+                                bitmapArgs.add(noteId);
+                            }
+                        }
+                    }
+                    DefaultRedisScript<Long> rebuild = new DefaultRedisScript<>();
+                    rebuild.setLocation(new ClassPathResource("lua/note_like_rbitmap_rebuild.lua"));
+                    rebuild.setResultType(Long.class);
+                    redis.execute(rebuild,
+                            List.of(RedisKeyConstants.buildUserNoteLikeRBitmapKey(userId)), bitmapArgs.toArray());
+                    redis.opsForValue().set(loadedKey, "1");
+                    return;
+                } finally {
+                    redis.execute(new DefaultRedisScript<>(
+                            "if redis.call('get', KEYS[1]) == ARGV[1] then return redis.call('del', KEYS[1]) else return 0 end",
+                            Long.class), List.of(lockKey), token);
+                }
+            }
+            if (Boolean.TRUE.equals(redis.hasKey(loadedKey))) return;
+            LockSupport.parkNanos(Duration.ofMillis(50).toNanos());
+            if (Thread.currentThread().isInterrupted()) {
+                throw new IllegalStateException("等待笔记点赞状态初始化被中断");
+            }
+        }
+        throw new IllegalStateException("初始化笔记点赞状态超时");
     }
 
     private void ensureLikeableNote(long noteId) {
@@ -406,7 +540,10 @@ public class NoteServiceImpl implements NoteService {
         script.setResultType(Long.class);
         return redis.execute(script,
                 List.of(RedisKeyConstants.buildUserNoteLikeZSetKey(userId),
-                        RedisKeyConstants.NOTE_LIKE_UNLIKE_OUTBOX_KEY),
+                        RedisKeyConstants.NOTE_LIKE_UNLIKE_OUTBOX_KEY,
+                        RedisKeyConstants.NOTE_LIKE_UNLIKE_OUTBOX_SEQUENCE_KEY,
+                        RedisKeyConstants.buildUserNoteLikeRBitmapKey(userId),
+                        RedisKeyConstants.buildUserNoteLikeLoadedKey(userId)),
                 Long.toString(noteId), event, Long.toString(occurredAt));
     }
 
