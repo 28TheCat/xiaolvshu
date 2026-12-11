@@ -14,6 +14,8 @@ import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
+import org.springframework.beans.factory.annotation.Autowired;
+import com.xiaohongshu.common.notification.NotificationOutboxWriter;
 
 /** 将 RocketMQ 评论事件按批次幂等写入 MySQL。 */
 @Service
@@ -23,6 +25,7 @@ public class CommentBatchPersistenceService {
 
     private final TCommentMapper commentMapper;
     private final StringRedisTemplate redis;
+    @Autowired private NotificationOutboxWriter notificationOutbox;
 
     public CommentBatchPersistenceService(TCommentMapper commentMapper, StringRedisTemplate redis) {
         this.commentMapper = commentMapper;
@@ -42,6 +45,16 @@ public class CommentBatchPersistenceService {
         if (newComments.isEmpty()) return 0;
 
         int inserted = commentMapper.batchInsertPublishedComments(newComments);
+        for (TComment comment : newComments) {
+            if (Objects.equals(comment.getLevel(), (byte) 0)) {
+                Long recipient = comment.getNoteId() == null ? null : notificationOutbox.noteAuthor(comment.getNoteId());
+                if (recipient != null) notificationOutbox.append("comment", comment.getId().toString(), recipient,
+                        comment.getUserId(), 1, "有人评论了你的笔记", java.util.Map.of("noteId", comment.getNoteId(), "commentId", comment.getId()));
+            } else if (comment.getReplyUserId() != null) {
+                notificationOutbox.append("comment", comment.getId().toString(), comment.getReplyUserId(),
+                        comment.getUserId(), 5, "有人回复了你的评论", java.util.Map.of("noteId", comment.getNoteId(), "commentId", comment.getId(), "parentId", comment.getParentId()));
+            }
+        }
         List<Long> repliedParentIds = newComments.stream()
                 .filter(comment -> Objects.equals(comment.getLevel(), (byte) 1))
                 .map(TComment::getParentId)

@@ -693,14 +693,31 @@ public class CommentServiceImpl implements CommentService {
                 }
                 List<FindCommentItemRspVO> page = orderedIds.stream().map(Long::valueOf)
                         .map(itemById::get).filter(Objects::nonNull).toList();
-                return PageResponse.success(setCommentCountData(page), pageNo, total, pageSize);
+                return PageResponse.success(setCommentLikedData(setCommentCountData(page)), pageNo, total, pageSize);
             }
         }
 
         List<TComment> roots = commentMapper.selectTopLevelPageList(noteId, offset, pageSize);
         List<FindCommentItemRspVO> items = buildTopLevelItems(noteId, roots, authorization);
         cacheCommentDetails(items);
-        return PageResponse.success(setCommentCountData(items), pageNo, total, pageSize);
+        return PageResponse.success(setCommentLikedData(setCommentCountData(items)), pageNo, total, pageSize);
+    }
+
+    /** 将当前用户的点赞关系附加到一级评论结果；点赞状态不写入共享评论缓存。 */
+    private List<FindCommentItemRspVO> setCommentLikedData(List<FindCommentItemRspVO> items) {
+        if (items == null || items.isEmpty()) return items == null ? List.of() : items;
+        Long userId = UserContext.getUserId();
+        if (userId == null) return items;
+
+        ensureUserLikeStateLoaded(userId);
+        String userLikeKey = RedisKeyConstants.buildUserCommentLikeKey(userId);
+        return items.stream().map(item -> {
+            boolean liked = item.commentId() != null
+                    && redisTemplate.opsForZSet().score(userLikeKey, item.commentId().toString()) != null;
+            return new FindCommentItemRspVO(item.commentId(), item.userId(), item.avatar(), item.nickname(),
+                    item.content(), item.imageUrl(), item.createTime(), item.likeTotal(), item.childCommentTotal(),
+                    item.firstReplyComment(), item.isTop(), liked);
+        }).toList();
     }
 
     /** 从独立的评论计数 Hash 读取一级评论及首条回复的点赞数、子评论数。 */

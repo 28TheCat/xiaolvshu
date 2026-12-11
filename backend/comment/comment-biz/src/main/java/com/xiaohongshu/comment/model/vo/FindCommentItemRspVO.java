@@ -12,5 +12,13 @@ public record FindCommentItemRspVO(
         Long likeTotal,
         Long childCommentTotal,
         FindChildCommentItemRspVO firstReplyComment,
-        boolean isTop) {
+        boolean isTop,
+        boolean liked) {
+
+    public FindCommentItemRspVO(Long commentId, Long userId, String avatar, String nickname, String content,
+            String imageUrl, String createTime, Long likeTotal, Long childCommentTotal,
+            FindChildCommentItemRspVO firstReplyComment, boolean isTop) {
+        this(commentId, userId, avatar, nickname, content, imageUrl, createTime, likeTotal, childCommentTotal,
+                firstReplyComment, isTop, false);
+    }
 }

@@ -19,6 +19,8 @@ import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.beans.factory.ObjectProvider;
 import com.xiaohongshu.comment.constant.RedisKeyConstants;
+import org.springframework.beans.factory.annotation.Autowired;
+import com.xiaohongshu.common.notification.NotificationOutboxWriter;
 
 /** 合并同一批中的重复操作，再批量持久化评论点赞关系。 */
 @Service
@@ -27,6 +29,7 @@ public class CommentLikePersistenceService {
     private final TCommentMapper comments;
     private final StringRedisTemplate redis;
     private final ObjectProvider<SendMqRetryHelper> cacheInvalidationPublisher;
+    @Autowired private NotificationOutboxWriter notificationOutbox;
 
     public CommentLikePersistenceService(TCommentLikeMapper likes, TCommentMapper comments,
             StringRedisTemplate redis, ObjectProvider<SendMqRetryHelper> cacheInvalidationPublisher) {
@@ -59,8 +62,17 @@ public class CommentLikePersistenceService {
             List<CommentLikeEvent> validUnlikes = valid.stream()
                     .filter(event -> event.action() == CommentLikeEvent.Action.UNLIKE)
                     .toList();
+            Set<UserCommentKey> alreadyLiked = new java.util.HashSet<>();
+            validLikes.stream().filter(e -> likes.existsByUserIdAndCommentId(e.userId(), e.commentId()))
+                    .forEach(e -> alreadyLiked.add(new UserCommentKey(e.userId(), e.commentId())));
             // Apply after locking the affected comments so concurrently processed batches cannot lose count updates.
             if (!validLikes.isEmpty()) likes.insertLikes(validLikes);
+            for (CommentLikeEvent event : validLikes) {
+                if (alreadyLiked.contains(new UserCommentKey(event.userId(), event.commentId()))) continue;
+                Long recipient = notificationOutbox == null ? null : notificationOutbox.commentAuthor(event.commentId());
+                if (recipient != null) notificationOutbox.append("comment-like", event.eventId().toString(), recipient,
+                        event.userId(), 2, "有人赞了你的评论", Map.of("commentId", event.commentId(), "sequence", event.sequence()));
+            }
             if (!validUnlikes.isEmpty()) likes.deleteLikes(validUnlikes);
             List<CommentLikeEvent> versioned = valid.stream().filter(event -> event.sequence() > 0).toList();
             if (!versioned.isEmpty()) likes.saveLastSequences(versioned);
