@@ -47,12 +47,12 @@ export const userApi = {
 
   // 搜索用户
   searchUsers(keyword, params = {}) {
-    return request.get('/users/search', { params: { keyword, ...params } })
+    return request.post('/search/users', { q: keyword, page: params.page || 1, size: params.size || params.limit || 20 })
   },
 
   // 获取互相关注列表
   getMutualFollows(userId, params = {}) {
-    return request.get(`/users/${userId}/mutual-follows`, { params })
+    return Promise.resolve({ success: false, data: null, message: '后端暂未提供互相关注列表接口' })
   },
 
   // 获取关注列表
@@ -109,7 +109,7 @@ export const postApi = {
 
   // 搜索笔记
   searchPosts(keyword, params = {}) {
-    return request.get('/search', { params: { q: keyword, type: 'note', ...params } })
+    return request.post('/search/notes', { q: keyword, page: params.page || 1, size: params.size || params.limit || 20 })
   },
 
   // 创建笔记
@@ -158,7 +158,20 @@ export const postApi = {
 
   // 获取用户笔记
   getUserPosts(userId, params = {}) {
-    return request.get(`/users/${userId}/posts`, { params })
+    return request.post('/notes/published', {
+      userId: Number(userId),
+      cursor: params.cursor ? Number(params.cursor) : null
+    }).then(response => {
+      if (!response?.success || !response.data) return response
+      return {
+        ...response,
+        data: {
+          posts: response.data.notes || [],
+          nextCursor: response.data.nextCursor,
+          pagination: { nextCursor: response.data.nextCursor }
+        }
+      }
+    })
   },
 
   // 获取用户收藏
@@ -177,12 +190,20 @@ export const commentApi = {
       return Promise.reject(new Error('笔记ID无效'))
     }
 
-    const url = `/posts/${postId}/comments`
-
-    return request.get(url, { params })
+    return request.post('/comment/list', {
+      noteId: Number(postId),
+      pageNo: Number(params.pageNo || params.page || 1)
+    })
       .then(response => {
-        // 响应已经在拦截器中被处理成 {success, data, message} 格式
-        return response
+        if (!response?.success || !response.data) return response
+        const comments = (response.data || []).map(item => ({
+          id: item.commentId, user_id: item.userId, user_auto_id: item.userId,
+          user_display_id: item.userId, user_avatar: item.avatar, nickname: item.nickname,
+          content: item.content, image_url: item.imageUrl, created_at: item.createTime,
+          like_count: item.likeTotal, reply_count: item.childCommentTotal, liked: false,
+          first_reply: item.firstReplyComment
+        }))
+        return { ...response, data: { comments, pagination: { total: response.totalCount, page: response.pageNo, pageSize: response.pageSize } } }
       })
       .catch(error => {
         console.error(`获取笔记[${postId}]评论失败:`, error.message)
@@ -203,11 +224,19 @@ export const commentApi = {
       return Promise.reject(new Error('评论ID无效'))
     }
 
-    const url = `/comments/${commentId}/replies`
-
-    return request.get(url, { params })
+    return request.post('/comment/child/list', {
+      parentCommentId: Number(commentId),
+      pageNo: Number(params.pageNo || params.page || 1)
+    })
       .then(response => {
-        return response
+        if (!response?.success || !response.data) return response
+        const comments = (response.data || []).map(item => ({
+          id: item.commentId, user_id: item.userId, user_auto_id: item.userId,
+          user_display_id: item.userId, user_avatar: item.avatar, nickname: item.nickname,
+          content: item.content, image_url: item.imageUrl, created_at: item.createTime,
+          like_count: item.likeTotal, parent_id: Number(commentId), reply_to_username: item.replyUserName
+        }))
+        return { ...response, data: { comments, pagination: { total: response.totalCount, page: response.pageNo, pageSize: response.pageSize } } }
       })
       .catch(error => {
         console.error(`获取评论[${commentId}]回复失败:`, error.message)
@@ -232,22 +261,22 @@ export const commentApi = {
 
   // 删除评论
   deleteComment(commentId) {
-    return request.delete(`/comments/${commentId}`)
+    return request.post('/comment/delete', { commentId: Number(commentId) })
   },
 
   // 置顶/取消置顶评论
   pinComment(commentId, pinned) {
-    return request.put(`/comments/${commentId}/pin`, { pinned })
+    return Promise.resolve({ success: false, data: null, message: '后端暂未提供评论置顶接口' })
   },
 
   // 点赞评论
   likeComment(commentId) {
-    return request.post('/likes', { target_type: 2, target_id: commentId })
+    return request.post('/comment/like', { commentId: Number(commentId) })
   },
 
   // 取消点赞评论
   unlikeComment(commentId) {
-    return request.delete('/likes', { data: { target_type: 2, target_id: commentId } })
+    return request.post('/comment/unlike', { commentId: Number(commentId) })
   }
 }
 
@@ -459,42 +488,31 @@ export const searchApi = {
   // 统一搜索接口
   search(params = {}) {
     const { keyword, limit, ...rest } = params
-    return request.get('/search', {
-      params: { ...rest, q: params.q || keyword, size: params.size || limit }
-    })
+    return request.post('/search', { ...rest, q: params.q || keyword, size: params.size || limit })
   },
 
   // 搜索笔记（支持关键词和标签）
   searchPosts(keyword = '', tag = '', params = {}) {
-    return request.get('/search', {
-      params: {
+    return request.post('/search/notes', {
         q: keyword,
         tag,
-        type: 'note',
         size: params.size || params.limit,
         ...params
-      }
     })
   },
 
   // 搜索用户
   searchUsers(keyword = '', params = {}) {
-    return request.get('/search', {
-      params: {
+    return request.post('/search/users', {
         q: keyword,
-        type: 'users',
         size: params.size || params.limit,
         ...params
-      }
     })
   },
 
   // 搜索联想
   getSuggest(keyword = '', limit = 5, config = {}) {
-    return request.get('/search', {
-      params: { q: keyword, page: 1, size: limit },
-      ...config
-    }).then(response => {
+    return request.post('/search', { q: keyword, page: 1, size: limit }, config).then(response => {
       if (!response?.success || !response.data) return response
       const items = response.data.items || []
       return {
