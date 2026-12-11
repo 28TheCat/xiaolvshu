@@ -3,6 +3,8 @@ server:
   address: ${ID_GENERATOR_BIND_ADDRESS:0.0.0.0}
 
 spring:
+  config:
+    import: classpath:bootstrap.yml
 leaf:
   segment:
     enable: ${LEAF_SEGMENT_ENABLED:false}

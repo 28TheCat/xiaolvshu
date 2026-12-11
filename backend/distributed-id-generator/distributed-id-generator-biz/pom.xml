@@ -12,7 +12,6 @@
     <artifactId>distributed-id-generator-biz</artifactId>
     <description>Leaf ID 生成微服务实现</description>
     <dependencies>
-        <dependency><groupId>org.springframework.cloud</groupId><artifactId>spring-cloud-starter-bootstrap</artifactId></dependency>
         <dependency>
             <groupId>com.xiaohongshu</groupId>
             <artifactId>distributed-id-generator-api</artifactId>

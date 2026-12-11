@@ -2,6 +2,8 @@ server:
   address: ${STORAGE_BIND_ADDRESS:127.0.0.1}
   port: ${STORAGE_PORT:8083}
 spring:
+  config:
+    import: classpath:bootstrap.yml
   servlet:
     multipart:
       max-file-size: 100MB

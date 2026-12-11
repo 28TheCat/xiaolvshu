@@ -4,7 +4,7 @@
 
 ## 初始化与升级
 
-新数据库执行 [`notification.sql`](notification-biz/src/main/resources/db/notification.sql)。已有数据库按顺序执行 `migration/V1__notification_idempotent_soft_delete.sql`、`migration/V2__notification_contract_fields.sql`。服务默认端口 `8092`，可用 `NOTIFICATION_PORT`、`NOTIFICATION_DB_URL`、`NOTIFICATION_DB_USERNAME`、`NOTIFICATION_DB_PASSWORD` 配置。
+新数据库执行 [`notification.sql`](notification-biz/src/main/resources/db/notification.sql)。已有旧版数据库按顺序执行 `migration/V1__notification_idempotent_soft_delete.sql`、`migration/V2__notification_contract_fields.sql`、`migration/V3__notification_source_event_idempotency.sql`。服务默认端口 `8092`，可用 `NOTIFICATION_PORT`、`NOTIFICATION_DB_URL`、`NOTIFICATION_DB_USERNAME`、`NOTIFICATION_DB_PASSWORD` 配置。
 
 ## 对外接口契约
 
@@ -25,4 +25,4 @@
 
 ## 服务间写入
 
-其他后端调用 `NotificationFeignApi` 的 `POST /notification/internal`。调用方提供收件人、发起人内部 ID、事件类型、稳定的 `eventKey` 和 JSON `payload`。payload 暂存列表 DTO 的业务展示字段；生产端应批量提供用户资料和笔记/评论展示数据，查询端再按页批量补齐。当前服务已保留结构化笔记/评论 ID 列，但用户资料及内容展示字段仍由 payload 提供，尚未接入独立批量查询接口。
+其他后端通过 `NotificationFeignApi` 的 `POST /notification/internal` 或可靠 outbox 消费者写入通知，事件键按来源、事件 ID 和收件人保证幂等。列表查询按当前页批量读取共享 MySQL 中的用户、笔记、评论元数据，再按笔记分组调用 KV 评论正文批量接口补齐评论内容；关联对象已删除或 KV 不可用时列表仍返回，展示字段为空。`from_verified` 当前默认 `0`，用户表尚无认证标记字段。

@@ -5,6 +5,8 @@ logging:
   file:
     name: ${LOG_DIR:./logs}/${spring.application.name}.log
 spring:
+  config:
+    import: classpath:bootstrap.yml
   cloud:
     refresh:
       never-refreshable: dataSource,com.zaxxer.hikari.HikariDataSource

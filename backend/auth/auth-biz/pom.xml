@@ -13,7 +13,6 @@
     <name>auth-biz</name>
     <description>认证服务启动模块与业务实现</description>
     <dependencies>
-        <dependency><groupId>org.springframework.cloud</groupId><artifactId>spring-cloud-starter-bootstrap</artifactId></dependency>
         <dependency><groupId>com.xiaohongshu</groupId><artifactId>auth-api</artifactId><version>${project.version}</version></dependency>
         <dependency><groupId>com.xiaohongshu</groupId><artifactId>nacos-config-compat</artifactId><version>${revision}</version></dependency>
         <dependency><groupId>com.xiaohongshu</groupId><artifactId>user-api</artifactId><version>${revision}</version></dependency>
