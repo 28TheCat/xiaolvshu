@@ -5,7 +5,7 @@ spring:
       - "optional:file:../config/credentials.local.yml"
       - "optional:file:../../config/credentials.local.yml"
       - "optional:file:../../../config/credentials.local.yml"
-      - "${STORAGE_NACOS_CONFIG_IMPORT:optional:nacos:object-storage.properties?refreshEnabled=true&preference=remote}"
+      - "${STORAGE_NACOS_CONFIG_IMPORT:optional:nacos:object-storage.yaml?refreshEnabled=true&preference=remote}"
   application:
     name: object-storage
   cloud:

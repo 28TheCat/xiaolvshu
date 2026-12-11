@@ -5,7 +5,7 @@ spring:
       - "optional:file:../config/credentials.local.yml"
       - "optional:file:../../config/credentials.local.yml"
       - "optional:file:../../../config/credentials.local.yml"
-      - "${COUNT_NACOS_CONFIG_IMPORT:optional:nacos:count.properties?refreshEnabled=true&preference=remote}"
+      - "${COUNT_NACOS_CONFIG_IMPORT:optional:nacos:count.yaml?refreshEnabled=true&preference=remote}"
   application:
     name: count
   cloud:

@@ -5,7 +5,7 @@ spring:
       - "optional:file:../config/credentials.local.yml"
       - "optional:file:../../config/credentials.local.yml"
       - "optional:file:../../../config/credentials.local.yml"
-      - "${USER_RELATION_NACOS_CONFIG_IMPORT:optional:nacos:user-relation.properties?refreshEnabled=true&preference=remote}"
+      - "${USER_RELATION_NACOS_CONFIG_IMPORT:optional:nacos:user-relation.yaml?refreshEnabled=true&preference=remote}"
   application:
     name: user-relation
   cloud:

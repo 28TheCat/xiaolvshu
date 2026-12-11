@@ -5,7 +5,7 @@ spring:
       - "optional:file:../config/credentials.local.yml"
       - "optional:file:../../config/credentials.local.yml"
       - "optional:file:../../../config/credentials.local.yml"
-      - "${SEARCH_NACOS_CONFIG_IMPORT:optional:nacos:search.properties?refreshEnabled=true&preference=remote}"
+      - "${SEARCH_NACOS_CONFIG_IMPORT:optional:nacos:search.yaml?refreshEnabled=true&preference=remote}"
   application:
     name: search
   cloud:

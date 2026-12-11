@@ -5,7 +5,7 @@ spring:
       - "optional:file:../config/credentials.local.yml"
       - "optional:file:../../config/credentials.local.yml"
       - "optional:file:../../../config/credentials.local.yml"
-      - "${NACOS_CONFIG_IMPORT:optional:nacos:xiaohashu-auth?refreshEnabled=true&preference=remote}"
+      - "${NACOS_CONFIG_IMPORT:optional:nacos:auth.yaml?refreshEnabled=true&preference=remote}"
   application:
     name: auth
   cloud:

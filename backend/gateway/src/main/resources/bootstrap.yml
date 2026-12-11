@@ -5,7 +5,7 @@ spring:
       - "optional:file:../config/credentials.local.yml"
       - "optional:file:../../config/credentials.local.yml"
       - "optional:file:../../../config/credentials.local.yml"
-      - "${GATEWAY_NACOS_CONFIG_IMPORT:optional:nacos:gateway.properties?refreshEnabled=true&preference=remote}"
+      - "${GATEWAY_NACOS_CONFIG_IMPORT:optional:nacos:gateway.yaml?refreshEnabled=true&preference=remote}"
   application:
     name: gateway
   cloud:

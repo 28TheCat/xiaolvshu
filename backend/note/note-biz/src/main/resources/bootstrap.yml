@@ -5,7 +5,7 @@ spring:
       - "optional:file:../config/credentials.local.yml"
       - "optional:file:../../config/credentials.local.yml"
       - "optional:file:../../../config/credentials.local.yml"
-      - "${NOTE_NACOS_CONFIG_IMPORT:optional:nacos:note.properties?refreshEnabled=true&preference=remote}"
+      - "${NOTE_NACOS_CONFIG_IMPORT:optional:nacos:note.yaml?refreshEnabled=true&preference=remote}"
   application:
     name: note
   cloud:

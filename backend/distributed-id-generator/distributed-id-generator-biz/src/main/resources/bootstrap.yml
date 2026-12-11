@@ -5,7 +5,7 @@ spring:
       - "optional:file:../config/credentials.local.yml"
       - "optional:file:../../config/credentials.local.yml"
       - "optional:file:../../../config/credentials.local.yml"
-      - "${ID_GENERATOR_NACOS_CONFIG_IMPORT:optional:nacos:distributed-id-generator.properties?refreshEnabled=true&preference=remote}"
+      - "${ID_GENERATOR_NACOS_CONFIG_IMPORT:optional:nacos:distributed-id-generator.yaml?refreshEnabled=true&preference=remote}"
   application:
     name: distributed-id-generator
   cloud:

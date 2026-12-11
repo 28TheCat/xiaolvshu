@@ -5,7 +5,7 @@ spring:
       - "optional:file:../config/credentials.local.yml"
       - "optional:file:../../config/credentials.local.yml"
       - "optional:file:../../../config/credentials.local.yml"
-      - "${COMMENT_NACOS_CONFIG_IMPORT:optional:nacos:comment.properties?refreshEnabled=true&preference=remote}"
+      - "${COMMENT_NACOS_CONFIG_IMPORT:optional:nacos:comment.yaml?refreshEnabled=true&preference=remote}"
   application:
     name: comment
   cloud:
