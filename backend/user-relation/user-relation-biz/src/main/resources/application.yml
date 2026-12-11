@@ -8,15 +8,6 @@ user-relation:
     consume-rate-per-second: ${USER_RELATION_MQ_CONSUME_RATE:5000}
 
 spring:
-  application:
-    name: user-relation
-  config:
-    import:
-      - "optional:file:./config/credentials.local.yml"
-      - "optional:file:../config/credentials.local.yml"
-      - "optional:file:../../config/credentials.local.yml"
-      - "optional:file:../../../config/credentials.local.yml"
-      - "${USER_RELATION_NACOS_CONFIG_IMPORT:optional:nacos:user-relation.properties?refreshEnabled=true&preference=remote}"
   profiles:
     default: dev
   data:
@@ -25,23 +16,6 @@ spring:
       port: ${REDIS_PORT:6379}
       password: ${REDIS_PASSWORD:}
       database: ${REDIS_DATABASE:0}
-  cloud:
-    nacos:
-      discovery:
-        enabled: ${NACOS_DISCOVERY_ENABLED:true}
-        server-addr: ${NACOS_SERVER_ADDR:127.0.0.1:8848}
-        namespace: ${NACOS_NAMESPACE:xiaohongshu}
-        group: ${NACOS_GROUP:DEFAULT_GROUP}
-        username: ${NACOS_USERNAME:}
-        password: ${NACOS_PASSWORD:}
-        ip: ${NACOS_DISCOVERY_IP:127.0.0.1}
-      config:
-        server-addr: ${NACOS_SERVER_ADDR:127.0.0.1:8848}
-        namespace: ${NACOS_NAMESPACE:xiaohongshu}
-        group: ${NACOS_GROUP:DEFAULT_GROUP}
-        username: ${NACOS_USERNAME:}
-        password: ${NACOS_PASSWORD:}
-
 mybatis:
   mapper-locations: classpath*:mapper/**/*.xml
   configuration:
