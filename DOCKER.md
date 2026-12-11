@@ -260,9 +260,9 @@ curl.exe -fsS http://127.0.0.1:8081/api/upload/single -H "Authorization: Bearer 
 
 媒体地址可保存到帖子或头像记录。持有地址的访客可以读取对应媒体，网关经对象存储服务从私有 Bucket 取回内容。生产前端使用同域 `/api` 转发；如果前面还有反向代理，将请求体上限设为至少 111 MB。后端切换时保留完整对象 key 和 `Content-Type`，媒体对象存放在 `media/` 前缀下。
 
-## Redis 7.2
+## Redis 7.4
 
-本地 Redis 监听 `127.0.0.1:6379`，认证使用 `config/credentials.local.yml` 中的 `REDIS_PASSWORD`。数据保存在 `xiaohongshu-redis-data` 卷中。
+本地 Redis 监听 `127.0.0.1:6379`，认证使用 `config/credentials.local.yml` 中的 `REDIS_PASSWORD`。数据保存在 `xiaohongshu-redis-data` 卷中。镜像基于 Redis 7.4.12，并内置 redis-roaring v1.7.5 和 RedisBloom v2.8.24。笔记 Snowflake ID 点赞位图必须使用 `R64.GETBIT` / `R64.SETBIT`；`R.*` 只支持 32 位 offset。Redis 7.4 是 Roaring 模块声明的完整功能兼容版本；RedisBloom 提供评论点赞用的 `BF.*` 命令。
 
 ```powershell
 ./dev.ps1 compose up -d redis
@@ -411,7 +411,7 @@ docker logs --tail 50 xiaohongshu-rocketmq-broker
 
 RocketMQ Dashboard 2.1.0 源码保存在 `docker/rocketmq/dashboard-source`，来自 [Apache RocketMQ Dashboard](https://github.com/apache/rocketmq-dashboard/tree/rocketmq-dashboard-2.1.0)，使用 Apache License 2.0。Compose 使用对应的 `apacherocketmq/rocketmq-dashboard:2.1.0` 镜像，管理页面为 [http://127.0.0.1:18082](http://127.0.0.1:18082)。Broker 通告 `host.docker.internal`，使 Dashboard 容器和宿主机客户端都能访问 Broker。控制台未配置登录认证，仅绑定本机，不要将端口暴露到公网。
 
-评论服务消费者通过 `rocketmq.consumer.message-model` 设置消费模式，支持 `BROADCASTING` 和 `CLUSTERING`；开发配置默认为广播模式。设置 `ROCKETMQ_ENABLED=true` 和 `ROCKETMQ_COMMENT_CONSUMER_ENABLED=true` 后启动评论服务，所有使用相同消费者组的服务实例都会各自收到订阅 Topic 的消息。广播模式下消费失败不会像集群模式那样重试，因此消费逻辑应具备幂等性，并做好失败记录或补偿。
+评论服务消费者使用 RocketMQ 客户端按批拉取评论发布消息，并调用 KV 服务的批量接口写入 Cassandra。开发配置默认启用消费者，每批最多 30 条，使用 `CLUSTERING` 模式让同一消费组的评论服务实例分摊消息；消费失败最多重试 16 次。启动本地开发环境前先运行 NameServer 和 Broker；如需临时禁用，可将 `ROCKETMQ_ENABLED=false` 或 `ROCKETMQ_COMMENT_CONSUMER_ENABLED=false`。可用 `ROCKETMQ_COMMENT_CONSUMER_BATCH_SIZE`、`ROCKETMQ_COMMENT_CONSUMER_MESSAGE_MODEL` 和 `ROCKETMQ_COMMENT_CONSUMER_MAX_RECONSUME_TIMES` 调整批次大小、消费模式和重试次数。生产配置未启用该消费者。批量写入使用按正文 ID 覆盖的 Cassandra 写入，重试时可安全重放。
 
 认证服务依赖 Apache RocketMQ 的 remoting Java 客户端。默认不启用生产者；启动认证服务前设置以下环境变量启用：
 
@@ -444,9 +444,21 @@ mvn -pl auth -am test '-Dtest=RocketMqIntegrationTest' '-Dsurefire.failIfNoSpeci
 docker exec xiaohongshu-rocketmq-broker sh mqadmin updateTopic -n namesrv:9876 -b 127.0.0.1:10911 -t NoteUnlikeTopic
 ```
 
-笔记服务使用 `ROCKETMQ_NOTE_CONSUMER_ENABLED=true` 启用 `LikeUnlikeNoteConsumer`。点赞与取消点赞请求先原子更新用户点赞 ZSet 和 Redis outbox；发布器按笔记 ID 有序发送到 `NoteUnlikeTopic`。笔记关系消费者通过原生 RocketMQ 有序批量回调，在单个事务内批量插入/删除点赞关系并刷新批次内的笔记计数。计数服务以独立消费者组并行订阅同一 Topic，通过 Redis Lua 更新计数。
+笔记服务使用 Redis Roaring64 位图精确校验用户点赞状态，并在同一个 Lua 脚本内更新位图、用户点赞 ZSet 和 Redis outbox。位图首次使用时从当前 Redis ZSet 或 `t_note_like` 关系表重建；ZSet 继续供点赞列表和其他关系读取使用。点赞事件发布器按笔记 ID 有序发送到 `NoteUnlikeTopic`。设置 `ROCKETMQ_NOTE_CONSUMER_ENABLED=true` 后，笔记关系消费者通过原生 RocketMQ 有序批量回调，在单个事务内批量插入/删除点赞关系并刷新批次内的笔记计数。计数服务以独立消费者组并行订阅同一 Topic，通过 Redis Lua 更新计数。
 
 Outbox 依赖 Redis 持久化。计数服务的 Redis 点赞数需要从现存点赞关系回填后再作为全量计数使用；上线期间尚未完成回填的计数仅反映回填后的 MQ 事件。
+
+### 评论点赞与缓存广播
+
+启动评论服务前，确认评论数据库已有 `t_comment.heat`、`t_comment_like` 和
+`t_comment_like_event_state`，并创建点赞写库和评论详情缓存广播 Topic：
+
+```powershell
+docker exec xiaohongshu-rocketmq-broker sh mqadmin updateTopic -n namesrv:9876 -b 127.0.0.1:10911 -t CommentLikeUnlikeTopic
+docker exec xiaohongshu-rocketmq-broker sh mqadmin updateTopic -n namesrv:9876 -b 127.0.0.1:10911 -t DeleteCommentDetailLocalCacheTopic
+```
+
+Broker 默认关闭自动创建 Topic，因此评论点赞消费者和缓存广播消费者订阅前必须显式创建对应路由。评论点赞事件经 Redis outbox 按用户和评论有序投递；数据库以事件序号拒绝迟到的旧事件。`t_comment_like` 保存点赞关系，事件序号水位保存在独立的 `t_comment_like_event_state` 表。评论热度 `heat` 当前以点赞关系数初始化并随点赞/取消点赞同步更新，一级评论列表按 `heat` 倒序排列。
 
 ## 认证与权限规则
 

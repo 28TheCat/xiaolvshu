@@ -49,6 +49,7 @@
         <transmittable-thread-local.version>2.14.5</transmittable-thread-local.version>
         <mybatis-spring-boot.version>3.0.5</mybatis-spring-boot.version>
         <guava.version>33.4.8-jre</guava.version>
+        <rocketmq-client.version>5.5.0</rocketmq-client.version>
         <caffeine.version>3.3.1</caffeine.version>
         <hutool.version>5.8.40</hutool.version>
         <commons-lang3.version>3.18.0</commons-lang3.version>
@@ -83,6 +84,16 @@
                 <groupId>com.google.guava</groupId>
                 <artifactId>guava</artifactId>
                 <version>${guava.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>org.apache.rocketmq</groupId>
+                <artifactId>rocketmq-client</artifactId>
+                <version>${rocketmq-client.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>org.apache.rocketmq</groupId>
+                <artifactId>rocketmq-common</artifactId>
+                <version>${rocketmq-client.version}</version>
             </dependency>
             <dependency>
                 <groupId>com.github.ben-manes.caffeine</groupId>

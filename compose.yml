@@ -116,12 +116,19 @@ services:
       - canal-data:/home/admin/canal-server/logs
 
   redis:
-    image: redis:7.2.3
+    build:
+      context: ./docker/redis
+      args:
+        REDIS_VERSION: 7.4.12
+        REDIS_BUILD_VERSION: 7.2.3
+        REDIS_ROARING_VERSION: v1.7.5
+        REDISBLOOM_VERSION: v2.8.24
+    image: xiaohongshu-redis:7.4.12-roaring64-v1.7.5-bloom-v2.8.24
     container_name: xiaohongshu-redis
     restart: unless-stopped
     environment:
       REDIS_PASSWORD: "${REDIS_PASSWORD:?run dev.ps1 compose}"
-    command: ["sh", "-c", "exec redis-server --appendonly yes --requirepass \"$$REDIS_PASSWORD\""]
+    command: ["sh", "-c", "exec redis-server --loadmodule /usr/local/lib/libredis-roaring.so --loadmodule /usr/local/lib/redisbloom.so --appendonly yes --requirepass \"$$REDIS_PASSWORD\""]
     ports:
       - "127.0.0.1:6379:6379"
     volumes:
@@ -271,11 +278,12 @@ services:
     container_name: xiaohongshu-logstash-note-index
     restart: unless-stopped
     profiles: ["search-index"]
-    command: ["-f", "/usr/share/logstash/config/sync-es-note-index/jdbc.conf"]
+    command: ["-f", "/usr/share/logstash/config/sync-es-note-index/jdbc.conf", "--path.data", "/usr/share/logstash/data/note-index"]
     env_file:
       - ./docker/logstash/logstash.env
     environment:
       ES_HOSTS: http://elasticsearch:9200
+      LS_JAVA_OPTS: -Xms256m -Xmx256m
     depends_on:
       mysql:
         condition: service_started
@@ -293,11 +301,12 @@ services:
     container_name: xiaohongshu-logstash-user-index
     restart: unless-stopped
     profiles: ["search-index"]
-    command: ["-f", "/usr/share/logstash/config/sync-es-user-index/jdbc.conf"]
+    command: ["-f", "/usr/share/logstash/config/sync-es-user-index/jdbc.conf", "--path.data", "/usr/share/logstash/data/user-index"]
     env_file:
       - ./docker/logstash/logstash.env
     environment:
       ES_HOSTS: http://elasticsearch:9200
+      LS_JAVA_OPTS: -Xms256m -Xmx256m
     depends_on:
       mysql:
         condition: service_started
