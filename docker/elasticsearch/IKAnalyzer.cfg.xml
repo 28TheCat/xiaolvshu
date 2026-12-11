@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE properties SYSTEM "http://java.sun.com/dtd/properties.dtd">
+<properties>
+    <comment>IK remote custom dictionary</comment>
+    <entry key="remote_ext_dict">http://host.docker.internal:8086/search/ik/dictionary/remote</entry>
+</properties>
