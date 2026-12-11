@@ -56,7 +56,7 @@ public class FollowUnfollowConsumer implements SmartLifecycle {
     private final TransactionTemplate transactionTemplate;
     private final FollowRelationRedisCacheWriter cacheWriter;
     private final RelationMessageStore messages;
-    private final NotificationOutboxWriter notificationOutbox;
+    @Autowired private NotificationOutboxWriter notificationOutbox;
     private final String nameServer;
     private volatile DefaultMQPushConsumer consumer;
 
@@ -79,13 +79,11 @@ public class FollowUnfollowConsumer implements SmartLifecycle {
                                   PlatformTransactionManager transactionManager,
                                   FollowRelationRedisCacheWriter cacheWriter,
                                   RelationMessageStore messages,
-                                  NotificationOutboxWriter notificationOutbox,
                                   @Value("${rocketmq.name-server}") String nameServer) {
         this.followingDOMapper = followingDOMapper;
         this.transactionTemplate = new TransactionTemplate(transactionManager);
         this.cacheWriter = cacheWriter;
         this.messages = messages;
-        this.notificationOutbox = notificationOutbox;
         this.nameServer = nameServer;
     }
 
