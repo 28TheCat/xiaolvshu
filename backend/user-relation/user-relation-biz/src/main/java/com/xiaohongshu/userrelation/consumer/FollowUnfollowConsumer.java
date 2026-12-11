@@ -26,6 +26,8 @@ import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.util.StringUtils;
 import jakarta.annotation.Resource;
+import org.springframework.beans.factory.annotation.Autowired;
+import com.xiaohongshu.common.notification.NotificationOutboxWriter;
 
 import java.time.Instant;
 import java.time.LocalDateTime;
@@ -56,6 +58,7 @@ public class FollowUnfollowConsumer implements SmartLifecycle {
     private final FollowRelationRedisCacheWriter cacheWriter;
     private final RelationMessageStore messages;
     private final String nameServer;
+    @Autowired private NotificationOutboxWriter notificationOutbox;
     private volatile DefaultMQPushConsumer consumer;
 
     @Resource(name = "followUnfollowMqConsumerRateLimiter")
@@ -166,6 +169,8 @@ public class FollowUnfollowConsumer implements SmartLifecycle {
 
             boolean changed = follow ? insertRelation(follower, followed, event.getEventTime())
                     : deleteRelation(follower, followed);
+            if (changed && follow && notificationOutbox != null) notificationOutbox.append("follow",
+                    event.getEventId(), followed, follower, 3, "有人关注了你", Map.of("userId", follower));
             messages.advanceVersion(follower, followed, event.getEventTime());
             return true;
         });
@@ -248,6 +253,13 @@ public class FollowUnfollowConsumer implements SmartLifecycle {
             if (!inserts.isEmpty()) {
                 followingDOMapper.insertFollowBatch(inserts);
                 followingDOMapper.insertFollowerBatch(inserts);
+                for (Map.Entry<RelationKey, Boolean> entry : currentStates.entrySet()) {
+                    if (!entry.getValue() || initialStates.get(entry.getKey())) continue;
+                    FollowUserMqDTO followEvent = finalEvents.get(entry.getKey());
+                    if (followEvent != null && notificationOutbox != null) notificationOutbox.append("follow",
+                            followEvent.getEventId(), entry.getKey().followedId(), entry.getKey().followerId(),
+                            3, "有人关注了你", Map.of("userId", entry.getKey().followerId()));
+                }
             }
             if (!deletes.isEmpty()) {
                 followingDOMapper.deleteFollowBatch(deletes);

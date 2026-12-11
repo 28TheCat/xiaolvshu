@@ -1,0 +1,21 @@
+server:
+  address: ${NOTIFICATION_BIND_ADDRESS:127.0.0.1}
+  port: ${NOTIFICATION_PORT:8092}
+
+logging:
+  file:
+    name: ${LOG_DIR:./logs}/${spring.application.name}.log
+
+spring:
+  config:
+    import: classpath:bootstrap.yml
+  profiles:
+    default: dev
+  datasource:
+    url: "${NOTIFICATION_DB_URL:${DB_URL:${AUTH_DB_URL:jdbc:mysql://127.0.0.1:13306/xiaohongshu_auth?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai}}}"
+    username: "${NOTIFICATION_DB_USERNAME:${DB_USERNAME:root}}"
+    password: "${NOTIFICATION_DB_PASSWORD:${DB_PASSWORD:${MYSQL_ROOT_PASSWORD:}}}"
+    driver-class-name: com.mysql.cj.jdbc.Driver
+mybatis:
+  configuration:
+    map-underscore-to-camel-case: true

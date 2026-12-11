@@ -25,6 +25,7 @@
         <module>user-relation</module>
         <module>gateway</module>
         <module>comment</module>
+        <module>notification</module>
         <module>count</module>
         <module>note</module>
         <module>search</module>
@@ -208,6 +209,16 @@
             <dependency>
                 <groupId>com.xiaohongshu</groupId>
                 <artifactId>comment</artifactId>
+                <version>${revision}</version>
+            </dependency>
+            <dependency>
+                <groupId>com.xiaohongshu</groupId>
+                <artifactId>notification-api</artifactId>
+                <version>${revision}</version>
+            </dependency>
+            <dependency>
+                <groupId>com.xiaohongshu</groupId>
+                <artifactId>notification-biz</artifactId>
                 <version>${revision}</version>
             </dependency>
             <dependency>
