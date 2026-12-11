@@ -3,11 +3,13 @@ package com.xiaohongshu.kv.api;
 import com.xiaohongshu.kv.constant.ApiConstants;
 import com.xiaohongshu.common.Response;
 import com.xiaohongshu.kv.dto.req.DeleteNoteContentReqDTO;
+import com.xiaohongshu.kv.dto.req.DeleteCommentContentReqDTO;
 import com.xiaohongshu.kv.dto.req.AddNoteContentReqDTO;
 import com.xiaohongshu.kv.dto.req.UpdateNoteContentReqDTO;
 import com.xiaohongshu.kv.dto.resp.AddNoteContentRespDTO;
-import com.xiaohongshu.kv.dto.req.AddCommentContentReqDTO;
+import com.xiaohongshu.kv.dto.req.BatchAddCommentContentReqDTO;
 import com.xiaohongshu.kv.dto.req.FindCommentContentReqDTO;
+import com.xiaohongshu.kv.dto.req.BatchFindCommentContentReqDTO;
 import com.xiaohongshu.kv.dto.req.FindNoteContentReqDTO;
 import com.xiaohongshu.kv.dto.rsp.FindNoteContentRspDTO;
 import com.xiaohongshu.kv.dto.rsp.FindCommentContentRspDTO;
@@ -94,10 +96,14 @@ public interface KeyValueFeignApi extends StoredNoteOperations {
      * @return 统一成功响应
      */
     @PostMapping(PREFIX + "/comment/content/batchAdd")
-    Response<Void> batchAddCommentContent(@RequestBody List<AddCommentContentReqDTO> requests);
+    Response<Void> batchAddCommentContent(@RequestBody BatchAddCommentContentReqDTO request);
 
     @PostMapping(PREFIX + "/comment/content/batchFind")
-    Response<List<FindCommentContentRspDTO>> batchFindCommentContent(@RequestBody List<FindCommentContentReqDTO> requests);
+    Response<List<FindCommentContentRspDTO>> batchFindCommentContent(@RequestBody BatchFindCommentContentReqDTO request);
+
+    /** 删除评论正文内容。 */
+    @PostMapping(PREFIX + "/comment/content/delete")
+    Response<Void> deleteCommentContent(@RequestBody DeleteCommentContentReqDTO request);
 
     /**
      * 删除笔记正文内容。

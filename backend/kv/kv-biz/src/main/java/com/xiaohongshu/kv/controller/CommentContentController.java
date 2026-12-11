@@ -1,8 +1,9 @@
 package com.xiaohongshu.kv.controller;
 
 import com.xiaohongshu.common.Response;
-import com.xiaohongshu.kv.dto.req.AddCommentContentReqDTO;
-import com.xiaohongshu.kv.dto.req.FindCommentContentReqDTO;
+import com.xiaohongshu.kv.dto.req.BatchAddCommentContentReqDTO;
+import com.xiaohongshu.kv.dto.req.BatchFindCommentContentReqDTO;
+import com.xiaohongshu.kv.dto.req.DeleteCommentContentReqDTO;
 import com.xiaohongshu.kv.dto.rsp.FindCommentContentRspDTO;
 import com.xiaohongshu.kv.service.NoteContentService;
 import jakarta.validation.Valid;
@@ -23,13 +24,18 @@ public class CommentContentController {
     }
 
     @PostMapping("/batchAdd")
-    public Response<Void> batchAdd(@Valid @RequestBody List<@Valid AddCommentContentReqDTO> requests) {
-        return noteContentService.batchAddCommentContent(requests);
+    public Response<Void> batchAdd(@Valid @RequestBody BatchAddCommentContentReqDTO request) {
+        return noteContentService.batchAddCommentContent(request.comments());
     }
 
     @PostMapping("/batchFind")
     public Response<List<FindCommentContentRspDTO>> batchFind(
-            @Valid @RequestBody List<@Valid FindCommentContentReqDTO> requests) {
-        return noteContentService.batchFindCommentContent(requests);
+            @Valid @RequestBody BatchFindCommentContentReqDTO request) {
+        return noteContentService.batchFindCommentContent(request);
+    }
+
+    @PostMapping("/delete")
+    public Response<Void> delete(@Valid @RequestBody DeleteCommentContentReqDTO request) {
+        return noteContentService.deleteCommentContent(request);
     }
 }

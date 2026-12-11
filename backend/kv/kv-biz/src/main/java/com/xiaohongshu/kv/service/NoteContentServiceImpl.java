@@ -4,6 +4,7 @@ import java.util.UUID;
 import java.util.List;
 
 import org.springframework.stereotype.Service;
+import org.springframework.data.cassandra.core.CassandraTemplate;
 
 import com.datastax.oss.driver.api.core.CqlSession;
 import com.datastax.oss.driver.api.core.cql.SimpleStatement;
@@ -17,8 +18,10 @@ import com.xiaohongshu.kv.domain.repository.CommentContentRepository;
 import com.xiaohongshu.kv.dto.req.AddCommentContentReqDTO;
 import com.xiaohongshu.kv.dto.req.AddNoteContentReqDTO;
 import com.xiaohongshu.kv.dto.req.DeleteNoteContentReqDTO;
+import com.xiaohongshu.kv.dto.req.DeleteCommentContentReqDTO;
 import com.xiaohongshu.kv.dto.req.FindNoteContentReqDTO;
 import com.xiaohongshu.kv.dto.req.FindCommentContentReqDTO;
+import com.xiaohongshu.kv.dto.req.BatchFindCommentContentReqDTO;
 import com.xiaohongshu.kv.dto.req.UpdateNoteContentReqDTO;
 import com.xiaohongshu.kv.dto.resp.AddNoteContentRespDTO;
 import com.xiaohongshu.kv.dto.rsp.FindNoteContentRspDTO;
@@ -31,12 +34,14 @@ public class NoteContentServiceImpl implements NoteContentService {
     private final NoteContentRepository repository;
     private final CqlSession cqlSession;
     private final CommentContentRepository commentContentRepository;
+    private final CassandraTemplate cassandraTemplate;
 
     public NoteContentServiceImpl(NoteContentRepository repository, CqlSession cqlSession,
-            CommentContentRepository commentContentRepository) {
+            CommentContentRepository commentContentRepository, CassandraTemplate cassandraTemplate) {
         this.repository = repository;
         this.cqlSession = cqlSession;
         this.commentContentRepository = commentContentRepository;
+        this.cassandraTemplate = cassandraTemplate;
     }
 
     @Override
@@ -58,21 +63,27 @@ public class NoteContentServiceImpl implements NoteContentService {
                                 request.noteId(), request.yearMonth(), UUID.fromString(request.contentId())),
                         request.content()))
                 .toList();
-        commentContentRepository.saveAll(contents);
+        cassandraTemplate.batchOps().insert(contents).execute();
         return Response.success(null);
     }
 
     @Override
-    public Response<List<FindCommentContentRspDTO>> batchFindCommentContent(List<FindCommentContentReqDTO> requests) {
-        if (requests == null || requests.isEmpty()) {
+    public Response<List<FindCommentContentRspDTO>> batchFindCommentContent(BatchFindCommentContentReqDTO request) {
+        if (request == null || request.commentContentKeys() == null || request.commentContentKeys().isEmpty()) {
             return Response.success(List.of());
         }
-        List<FindCommentContentRspDTO> contents = requests.stream()
-                .map(request -> commentContentRepository.findById(new CommentContentKey(
-                                request.noteId(), request.yearMonth(), UUID.fromString(request.contentId())))
-                        .map(content -> new FindCommentContentRspDTO(request.contentId(), content.getContent()))
-                        .orElse(null))
-                .filter(java.util.Objects::nonNull)
+        List<FindCommentContentReqDTO> keys = request.commentContentKeys();
+        List<String> yearMonths = keys.stream().map(FindCommentContentReqDTO::yearMonth).distinct().toList();
+        List<UUID> contentIds = keys.stream().map(key -> UUID.fromString(key.contentId())).distinct().toList();
+        java.util.Set<String> requestedKeys = keys.stream()
+                .map(key -> key.yearMonth() + ":" + key.contentId().toLowerCase(java.util.Locale.ROOT))
+                .collect(java.util.stream.Collectors.toSet());
+        List<FindCommentContentRspDTO> contents = commentContentRepository
+                .findByKeyNoteIdAndKeyYearMonthInAndKeyContentIdIn(request.noteId(), yearMonths, contentIds).stream()
+                .filter(content -> requestedKeys.contains(content.getKey().getYearMonth() + ":"
+                        + content.getKey().getContentId().toString().toLowerCase(java.util.Locale.ROOT)))
+                .map(content -> new FindCommentContentRspDTO(
+                        content.getKey().getContentId().toString(), content.getContent()))
                 .toList();
         return Response.success(contents);
     }
@@ -106,6 +117,13 @@ public class NoteContentServiceImpl implements NoteContentService {
             throw new BizException(ResponseCodeEnum.NOTE_CONTENT_NOT_FOUND);
         }
         repository.deleteById(uuid);
+        return Response.success(null);
+    }
+
+    @Override
+    public Response<Void> deleteCommentContent(DeleteCommentContentReqDTO request) {
+        commentContentRepository.deleteByKeyNoteIdAndKeyYearMonthAndKeyContentId(
+                request.noteId(), request.yearMonth(), UUID.fromString(request.contentId()));
         return Response.success(null);
     }
 }

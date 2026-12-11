@@ -14,6 +14,7 @@ import java.util.UUID;
 import org.junit.jupiter.api.Test;
 
 import com.datastax.oss.driver.api.core.CqlSession;
+import org.springframework.data.cassandra.core.CassandraTemplate;
 import com.xiaohongshu.common.BizException;
 import com.xiaohongshu.kv.domain.repository.CommentContentRepository;
 import com.xiaohongshu.kv.domain.repository.NoteContentRepository;
@@ -33,7 +34,7 @@ class NoteContentServiceImplTest {
         }).when(repository).deleteById(primaryKey);
 
         NoteContentServiceImpl service = new NoteContentServiceImpl(
-                repository, mock(CqlSession.class), mock(CommentContentRepository.class));
+                repository, mock(CqlSession.class), mock(CommentContentRepository.class), mock(CassandraTemplate.class));
         DeleteNoteContentReqDTO request = new DeleteNoteContentReqDTO();
         request.setUuid(primaryKey);
 
@@ -48,7 +49,7 @@ class NoteContentServiceImplTest {
         when(repository.existsById(primaryKey)).thenReturn(false);
 
         NoteContentServiceImpl service = new NoteContentServiceImpl(
-                repository, mock(CqlSession.class), mock(CommentContentRepository.class));
+                repository, mock(CqlSession.class), mock(CommentContentRepository.class), mock(CassandraTemplate.class));
         DeleteNoteContentReqDTO request = new DeleteNoteContentReqDTO();
         request.setUuid(primaryKey);
 
