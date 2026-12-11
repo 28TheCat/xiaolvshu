@@ -29,6 +29,17 @@
     where id = #{id,jdbcType=BIGINT}
       and `status` = 1
   </select>
+  <select id="selectAnyById" resultMap="BaseResultMap">
+    select <include refid="Base_Column_List" /> from t_note where id = #{id}
+  </select>
+  <select id="selectAuditQueue" resultMap="BaseResultMap">
+    select <include refid="Base_Column_List" /> from t_note
+    where `status` = coalesce(#{status}, 0)
+    order by create_time desc, id desc limit #{limit} offset #{offset}
+  </select>
+  <select id="countAuditQueue" resultType="long">
+    select count(*) from t_note where `status` = coalesce(#{status}, 0)
+  </select>
   <select id="selectByContentUuid" resultMap="BaseResultMap">
     select <include refid="Base_Column_List" />
     from t_note
@@ -38,7 +49,7 @@
     select <include refid="Base_Column_List" />
     from t_note
     where creator_id = #{creatorId,jdbcType=BIGINT}
-      and `status` in (0, 1, 3)
+      and `status` in (0, 1, 3, 4, 5)
     <if test="cursor != null">
       and id &lt; #{cursor,jdbcType=BIGINT}
     </if>
@@ -376,11 +387,18 @@
   </update>
   <update id="updateTopStatus" parameterType="com.xiaohongshu.note.model.dataobject.NoteDO">
     update t_note
-    set is_top = #{isTop,jdbcType=BIT},
+    set is_top = case when id = #{id,jdbcType=BIGINT} then #{isTop,jdbcType=BIT} else 0 end,
       update_time = #{updateTime,jdbcType=TIMESTAMP}
-    where id = #{id,jdbcType=BIGINT}
-      and creator_id = #{creatorId,jdbcType=BIGINT}
-      and `status` = 1
+    where creator_id = #{creatorId,jdbcType=BIGINT}
+      and ((id = #{id,jdbcType=BIGINT} and `status` = 1) or is_top = 1)
+  </update>
+  <select id="selectTopNoteIdsByCreator" resultType="long">
+    select id from t_note where creator_id = #{creatorId,jdbcType=BIGINT} and is_top = 1
+  </select>
+  <update id="transitionStatus">
+    update t_note
+    set `status` = #{to,jdbcType=TINYINT}, update_time = current_timestamp
+    where id = #{id,jdbcType=BIGINT} and `status` = #{from,jdbcType=TINYINT}
   </update>
   <update id="updateByPrimaryKey" parameterType="com.xiaohongshu.note.model.dataobject.NoteDO">
     update t_note

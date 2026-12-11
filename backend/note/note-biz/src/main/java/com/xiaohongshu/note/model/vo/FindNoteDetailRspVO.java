@@ -17,6 +17,7 @@ public class FindNoteDetailRspVO {
     private String videoUri;
     private String updateTime;
     private Integer visible;
+    private Integer status;
 
     public Long getId() {
         return id;
@@ -121,4 +122,8 @@ public class FindNoteDetailRspVO {
     public void setVisible(Integer visible) {
         this.visible = visible;
     }
+
+    public Integer getStatus() { return status; }
+
+    public void setStatus(Integer status) { this.status = status; }
 }

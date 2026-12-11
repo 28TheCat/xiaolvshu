@@ -16,6 +16,7 @@
     <description>笔记服务业务层</description>
 
     <dependencies>
+        <dependency><groupId>org.springframework.cloud</groupId><artifactId>spring-cloud-starter-bootstrap</artifactId></dependency>
         <dependency>
             <groupId>com.xiaohongshu</groupId>
             <artifactId>oss-api</artifactId>

@@ -22,6 +22,13 @@ public interface NoteDOMapper {
     /** 按主键查询笔记元数据。 */
     NoteDO selectByPrimaryKey(Long id);
 
+    List<NoteDO> selectAuditQueue(@Param("offset") int offset, @Param("limit") int limit,
+            @Param("status") Integer status);
+
+    long countAuditQueue(@Param("status") Integer status);
+
+    NoteDO selectAnyById(@Param("id") long id);
+
     /** 根据正文 UUID 查询关联的笔记元数据。 */
     NoteDO selectByContentUuid(@Param("contentUuid") String contentUuid);
 
@@ -72,6 +79,12 @@ public interface NoteDOMapper {
 
     /** 更新笔记置顶状态，仅允许作者操作正常状态的笔记。 */
     int updateTopStatus(NoteDO row);
+
+    /** 查询作者当前所有置顶笔记，供更新后清理详情缓存。 */
+    List<Long> selectTopNoteIdsByCreator(@Param("creatorId") long creatorId);
+
+    int transitionStatus(@Param("id") long id, @Param("from") int from, @Param("to") int to,
+            @Param("reason") String reason);
 
     /** 按主键更新全部字段。 */
     int updateByPrimaryKey(NoteDO row);

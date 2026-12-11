@@ -8,6 +8,7 @@ import org.mybatis.spring.annotation.MapperScan;
 import com.xiaohongshu.idgenerator.api.DistributedIdGeneratorClient;
 import com.xiaohongshu.kv.api.KeyValueFeignApi;
 import com.xiaohongshu.user.api.UserFeignApi;
+import com.xiaohongshu.user.api.client.UserLoginClient;
 import com.xiaohongshu.count.api.CountFeignApi;
 import com.xiaohongshu.note.feed.FollowingRelationClient;
 
@@ -16,7 +17,7 @@ import com.xiaohongshu.note.feed.FollowingRelationClient;
 @ConfigurationPropertiesScan
 @MapperScan("com.xiaohongshu.note.mapper")
 @EnableFeignClients(clients = {KeyValueFeignApi.class, DistributedIdGeneratorClient.class,
-        UserFeignApi.class, CountFeignApi.class, FollowingRelationClient.class})
+        UserFeignApi.class, UserLoginClient.class, CountFeignApi.class, FollowingRelationClient.class})
 public class NoteServiceApplication {
     /** 启动 Spring Boot 笔记服务。 */
     public static void main(String[] args) {

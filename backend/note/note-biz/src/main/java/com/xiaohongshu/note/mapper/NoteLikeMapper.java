@@ -41,6 +41,9 @@ public interface NoteLikeMapper {
     @Select("SELECT COUNT(*) FROM t_note_collection WHERE user_id = #{userId} AND note_id = #{noteId} AND status = 0")
     int countActiveCollection(@Param("userId") long userId, @Param("noteId") long noteId);
 
+    @Select("SELECT COUNT(*) FROM t_note_like WHERE user_id = #{userId} AND note_id = #{noteId}")
+    int countLike(@Param("userId") long userId, @Param("noteId") long noteId);
+
     /** Remove inactive history rows before creating a new active collection row. */
     @Delete("DELETE FROM t_note_collection WHERE user_id = #{userId} AND note_id = #{noteId} AND status <> 0")
     int deleteInactiveCollections(@Param("userId") long userId, @Param("noteId") long noteId);

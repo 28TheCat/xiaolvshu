@@ -15,12 +15,15 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
+import org.springframework.beans.factory.annotation.Autowired;
+import com.xiaohongshu.common.notification.NotificationOutboxWriter;
 
 /** 批量持久化点赞关系；批内按用户和笔记合并操作。 */
 @Service
 public class NoteUnlikePersistence {
     private final NoteLikeMapper likes;
     private final StringRedisTemplate redis;
+    @Autowired private NotificationOutboxWriter notificationOutbox;
 
     public NoteUnlikePersistence(NoteLikeMapper likes, StringRedisTemplate redis) {
         this.likes = likes;
@@ -52,13 +55,32 @@ public class NoteUnlikePersistence {
         List<NoteUnlikeEvent> toUnlike = valid.stream()
                 .filter(event -> event.action() == NoteUnlikeEvent.Action.UNLIKE)
                 .toList();
+        Set<UserNoteKey> alreadyLiked = new HashSet<>();
+        toLike.stream().filter(e -> likes.countLike(e.userId(), e.noteId()) > 0)
+                .forEach(e -> alreadyLiked.add(new UserNoteKey(e.userId(), e.noteId(), false)));
         if (!toLike.isEmpty()) likes.insertLikes(toLike);
         if (!toUnlike.isEmpty()) likes.deleteLikes(toUnlike);
         List<NoteUnlikeEvent> toCollect = valid.stream().filter(event -> event.action() == NoteUnlikeEvent.Action.COLLECT).toList();
+        Set<UserNoteKey> alreadyCollected = new HashSet<>();
+        toCollect.stream().filter(e -> likes.countActiveCollection(e.userId(), e.noteId()) > 0)
+                .forEach(e -> alreadyCollected.add(new UserNoteKey(e.userId(), e.noteId(), true)));
         List<NoteUnlikeEvent> toUncollect = valid.stream().filter(event -> event.action() == NoteUnlikeEvent.Action.UNCOLLECT).toList();
         if (!toCollect.isEmpty()) {
             likes.deleteInactiveCollectionEvents(toCollect);
             likes.insertCollections(toCollect);
+        }
+        for (NoteUnlikeEvent event : toLike) {
+            if (!alreadyLiked.contains(new UserNoteKey(event.userId(), event.noteId(), false))) {
+                Long author = notificationOutbox == null ? null : notificationOutbox.noteAuthor(event.noteId());
+                if (author != null) notificationOutbox.append("note-like", event.eventId().toString(), author,
+                        event.userId(), 2, "有人赞了你的笔记", Map.of("noteId", event.noteId()));
+            }
+        }
+        for (NoteUnlikeEvent event : toCollect) {
+            if (alreadyCollected.contains(new UserNoteKey(event.userId(), event.noteId(), true))) continue;
+            Long author = notificationOutbox == null ? null : notificationOutbox.noteAuthor(event.noteId());
+            if (author != null) notificationOutbox.append("note-collection", event.eventId().toString(), author,
+                    event.userId(), 4, "有人收藏了你的笔记", Map.of("noteId", event.noteId()));
         }
         if (!toUncollect.isEmpty()) likes.deactivateCollections(toUncollect);
         List<Long> changedLikeIds = valid.stream().filter(e -> e.action() == NoteUnlikeEvent.Action.LIKE || e.action() == NoteUnlikeEvent.Action.UNLIKE).map(NoteUnlikeEvent::noteId).distinct().sorted().toList();

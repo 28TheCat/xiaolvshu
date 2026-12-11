@@ -158,7 +158,8 @@ public class FeedRecommendService {
                     item.videoUri(), item.topicName(), item.createTime(),
                     author == null ? null : author.nickName(), author == null ? null : author.avatar(),
                     item.likeTotal(), item.collectTotal(), item.commentTotal(), likedIds.contains(item.noteId()),
-                    collectedIds.contains(item.noteId()), item.isTop(), item.visible(), item.status());
+                    collectedIds.contains(item.noteId()), item.isTop(), item.visible(),
+                    com.xiaohongshu.note.enums.NoteStatusEnum.toApiCode(item.status()));
         }).toList();
     }
 

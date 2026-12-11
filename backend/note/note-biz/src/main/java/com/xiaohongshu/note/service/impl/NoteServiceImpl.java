@@ -365,7 +365,7 @@ public class NoteServiceImpl implements NoteService {
                     author == null ? null : author.avatar(), row.getLikeTotal() == null ? 0 : row.getLikeTotal(),
                     row.getCollectTotal() == null ? 0 : row.getCollectTotal(),
                     row.getCommentTotal() == null ? 0 : row.getCommentTotal(), !collections, collections,
-                    row.getIsTop(), row.getVisible(), row.getStatus(), row.getCreateTime());
+                    row.getIsTop(), row.getVisible(), NoteStatusEnum.toApiCode(row.getStatus()), row.getCreateTime());
         }).toList();
         int pages = total == 0 ? 0 : Math.toIntExact((total + limit - 1) / limit);
         return new PagedItems<>(items, page, limit, total, pages);
@@ -376,7 +376,7 @@ public class NoteServiceImpl implements NoteService {
         String cover = images == null || images.isBlank() ? note.getVideoUri() : images.split(",", 2)[0];
         return new NoteCardDTO(note.getId(), note.getType(), cover, note.getVideoUri(), note.getTitle(),
                 note.getCreatorId(), nickname, avatar, likeTotal, note.getIsTop(), note.getVisible(),
-                note.getStatus(), note.getCreateTime());
+                NoteStatusEnum.toApiCode(note.getStatus()), note.getCreateTime());
     }
 
     /** 更新笔记正文和元数据，并校验请求用户为笔记作者。 */
@@ -418,6 +418,9 @@ public class NoteServiceImpl implements NoteService {
         metadata.setType(noteType.getCode());
         metadata.setImgUris(noteType == NoteTypeEnum.IMAGE_TEXT ? String.join(",", request.getImgUris()) : "");
         metadata.setVideoUri(noteType == NoteTypeEnum.VIDEO ? request.getVideoUri() : "");
+        if (NoteStatusEnum.REJECTED.matches(metadata.getStatus())) {
+            metadata.setStatus(NoteStatusEnum.BE_EXAMINE.getCode());
+        }
         if (addContent) metadata.setContentUuid(contentUuid.toString());
         metadata.setUpdateTime(LocalDateTime.now());
         if (notes.updateByPrimaryKeySelective(metadata) != 1) throw notFound();
@@ -440,6 +443,12 @@ public class NoteServiceImpl implements NoteService {
     @Override
     @Transactional(rollbackFor = Exception.class)
     public void topNote(long ownerId, TopNoteReqVO request) {
+        NoteDO target = notes.selectByPrimaryKey(request.getId());
+        if (target == null || !Objects.equals(target.getCreatorId(), ownerId)
+                || !NoteStatusEnum.NORMAL.matches(target.getStatus())) {
+            throw new BizException(ResponseCodeEnum.NOTE_OPERATION_FORBIDDEN);
+        }
+        List<Long> previouslyPinnedIds = notes.selectTopNoteIdsByCreator(ownerId);
         NoteDO note = new NoteDO();
         note.setId(request.getId());
         note.setCreatorId(ownerId);
@@ -448,13 +457,12 @@ public class NoteServiceImpl implements NoteService {
         if (notes.updateTopStatus(note) == 0) {
             throw new BizException(ResponseCodeEnum.NOTE_OPERATION_FORBIDDEN);
         }
-
-        if (detailCache != null) detailCache.evictRedis(request.getId());
-        if (rocketMQTemplate == null) {
-            log.warn("RocketMQ 未启用，无法广播清除笔记本地缓存, noteId: {}", request.getId());
-            return;
+        for (Long previouslyPinnedId : previouslyPinnedIds) {
+            if (previouslyPinnedId != null && !Objects.equals(previouslyPinnedId, request.getId())) {
+                sendCacheInvalidationBroadcastAfterCommit(previouslyPinnedId);
+            }
         }
-        rocketMQTemplate.syncSend(MQConstants.TOPIC_DELETE_NOTE_LOCAL_CACHE, Long.toString(request.getId()));
+        sendCacheInvalidationBroadcastAfterCommit(request.getId());
     }
 
     /** 将笔记设置为仅自己可见，并同步清除 Redis 与所有实例的本地缓存。 */
@@ -713,6 +721,11 @@ public class NoteServiceImpl implements NoteService {
         }
     }
 
+    /** Invalidate cached detail after an audit decision changes visibility. */
+    public void evictAuditCache(long noteId) {
+        invalidateCacheAndBroadcast(noteId);
+    }
+
     /** Delete the shared Redis entry and synchronously broadcast local cache eviction. */
     private void invalidateCacheAndBroadcast(long noteId) {
         if (detailCache != null) {
@@ -885,6 +898,7 @@ public class NoteServiceImpl implements NoteService {
         result.setUpdateTime(metadata.getUpdateTime() == null ? null
                 : metadata.getUpdateTime().format(DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss")));
         result.setVisible(metadata.getVisible());
+        result.setStatus(NoteStatusEnum.toApiCode(metadata.getStatus()));
         if (detailCache != null) detailCache.put(noteId, result);
         return result;
     }
@@ -1069,7 +1083,7 @@ public class NoteServiceImpl implements NoteService {
         return new PublishPayload(metadata.getTitle(), envelope.content(), envelope.images(), envelope.video(),
                 envelope.imageDescriptions(), envelope.tags(), metadata.getTopicId(),
                 metadata.getType() != null && metadata.getType() == 1 ? 2 : 1,
-                NoteStatusEnum.BE_EXAMINE.matches(metadata.getStatus()) ? 2 : metadata.getStatus().intValue());
+                NoteStatusEnum.toApiCode(metadata.getStatus()));
     }
 
     /** 创建统一的资源未找到异常，避免泄露记录是否存在或归属。 */
