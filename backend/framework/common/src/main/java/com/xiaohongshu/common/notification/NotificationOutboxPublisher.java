@@ -1,6 +1,8 @@
 package com.xiaohongshu.common.notification;
 
 import java.util.List;
+import org.apache.rocketmq.client.producer.SendResult;
+import org.apache.rocketmq.client.producer.SendStatus;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -32,11 +34,15 @@ public class NotificationOutboxPublisher {
                 (rs, n) -> new Pending(rs.getLong(1), rs.getString(2)));
         for (Pending row : rows) {
             try {
-                mq.syncSend(TOPIC, row.body(), 3000);
+                SendResult result = mq.syncSend(TOPIC, row.body(), 3000);
+                if (result == null || result.getSendStatus() != SendStatus.SEND_OK) {
+                    log.warn("Broker did not confirm outbox event {}, status={}", row.id(),
+                            result == null ? null : result.getSendStatus());
+                    continue;
+                }
                 jdbc.update("DELETE FROM t_notification_outbox WHERE id=?", row.id());
             } catch (Exception failure) {
                 log.warn("Notification outbox relay failed; event {} remains pending", row.id(), failure);
-                return;
             }
         }
     }

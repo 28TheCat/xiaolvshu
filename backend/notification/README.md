@@ -25,4 +25,6 @@
 
 ## 服务间写入
 
-其他后端通过 `NotificationFeignApi` 的 `POST /notification/internal` 或可靠 outbox 消费者写入通知，事件键按来源、事件 ID 和收件人保证幂等。列表查询按当前页批量读取共享 MySQL 中的用户、笔记、评论元数据，再按笔记分组调用 KV 评论正文批量接口补齐评论内容；关联对象已删除或 KV 不可用时列表仍返回，展示字段为空。`from_verified` 当前默认 `0`，用户表尚无认证标记字段。
+业务服务使用各自数据库中的 `t_notification_outbox`：发布评论、评论点赞、笔记点赞/收藏及关注关系变更时，在业务事务内写入 outbox；共享发布器收到 RocketMQ 成功响应后删除记录，失败时保留并定时重试。部署前分别在评论、笔记、关注关系数据库执行 [`评论 outbox`](../comment/comment-biz/src/main/resources/db/notification-outbox.sql)、[`笔记 outbox`](../note/note-biz/src/main/resources/db/notification-outbox.sql)、[`关注 outbox`](../user-relation/user-relation-biz/src/main/resources/db/notification-outbox.sql)。评论数据库还需执行 [`评论作者字段迁移`](../comment/comment-biz/src/main/resources/db/notification-comment-author.sql)，并确保评论服务能通过 NoteClient 调用笔记作者查询接口。
+
+通知服务以独立消费组订阅 `NotificationEventTopic`，在数据库事务中按 `(source, source_event_id, recipient_id)` 唯一键幂等写入；listener 返回成功发生在事务提交之后，异常交由 RocketMQ 重试。业务事件不通过同步 HTTP 写通知。

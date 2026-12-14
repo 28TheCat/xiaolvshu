@@ -10,6 +10,7 @@ import lombok.Value;
 public class CommentBO {
     Long id;
     Long noteId;
+    Long noteAuthorId;
     Long userId;
     String contentUuid;
     String content;

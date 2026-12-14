@@ -1,1 +1,2 @@
 com.xiaohongshu.common.feign.UserIdFeignAutoConfiguration
+com.xiaohongshu.common.health.DevReadinessController

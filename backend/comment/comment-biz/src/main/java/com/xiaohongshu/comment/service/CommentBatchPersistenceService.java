@@ -47,7 +47,7 @@ public class CommentBatchPersistenceService {
         int inserted = commentMapper.batchInsertPublishedComments(newComments);
         for (TComment comment : newComments) {
             if (Objects.equals(comment.getLevel(), (byte) 0)) {
-                Long recipient = comment.getNoteId() == null ? null : notificationOutbox.noteAuthor(comment.getNoteId());
+                Long recipient = comment.getNoteAuthorId();
                 if (recipient != null) notificationOutbox.append("comment", comment.getId().toString(), recipient,
                         comment.getUserId(), 1, "有人评论了你的笔记", java.util.Map.of("noteId", comment.getNoteId(), "commentId", comment.getId()));
             } else if (comment.getReplyUserId() != null) {

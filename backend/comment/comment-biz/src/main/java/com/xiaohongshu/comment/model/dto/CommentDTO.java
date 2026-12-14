@@ -15,6 +15,8 @@ public class CommentDTO {
 
     /** 笔记 ID。 */
     private Long noteId;
+    /** Note author resolved by note service before publishing the comment event. */
+    private Long noteAuthorId;
 
     /** 评论正文 UUID。 */
     private String contentId;

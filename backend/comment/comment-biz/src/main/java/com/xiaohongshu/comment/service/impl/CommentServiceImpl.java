@@ -420,6 +420,10 @@ public class CommentServiceImpl implements CommentService {
 
         Long commentId = distributedIdGeneratorRpcService.nextCommentId();
         Long creatorId = UserContext.requireUserId();
+        Response<Long> authorResponse = noteClient.findAuthorId(creatorId, request.noteId());
+        if (authorResponse == null || !authorResponse.isSuccess() || authorResponse.getData() == null) {
+            throw new BizException(ResponseCodeEnum.COMMENT_NOT_FOUND);
+        }
         LocalDateTime createTime = LocalDateTime.now();
         Long parentCommentId = 0L;
         Long replyUserId = null;
@@ -463,6 +467,7 @@ public class CommentServiceImpl implements CommentService {
 
         CommentDTO publishCommentMqDTO = CommentDTO.builder()
                 .noteId(request.noteId())
+                .noteAuthorId(authorResponse.getData())
                 .commentId(commentId)
                 .contentId(UUID.randomUUID().toString())
                 .contentEmpty(contentEmpty)

@@ -10,6 +10,10 @@ public class TComment {
 
     @Generated(value="org.mybatis.generator.api.MyBatisGenerator", comments="Source field: t_comment.note_id")
     private Long noteId;
+    private Long noteAuthorId;
+
+    public Long getNoteAuthorId() { return noteAuthorId; }
+    public void setNoteAuthorId(Long noteAuthorId) { this.noteAuthorId = noteAuthorId; }
 
     @Generated(value="org.mybatis.generator.api.MyBatisGenerator", comments="Source field: t_comment.user_id")
     private Long userId;

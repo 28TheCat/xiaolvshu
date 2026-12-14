@@ -183,6 +183,7 @@ public class RocketMQConsumerConfig {
         return CommentBO.builder()
                 .id(dto.getCommentId())
                 .noteId(dto.getNoteId())
+                .noteAuthorId(dto.getNoteAuthorId())
                 .userId(dto.getCreatorId())
                 .contentUuid(dto.getContentId())
                 .content(contentEmpty ? null : content)
@@ -204,6 +205,7 @@ public class RocketMQConsumerConfig {
         TComment row = new TComment();
         row.setId(comment.getId());
         row.setNoteId(comment.getNoteId());
+        row.setNoteAuthorId(comment.getNoteAuthorId());
         row.setUserId(comment.getUserId());
         row.setContentUuid(comment.getContentUuid());
         row.setIsContentEmpty(comment.getIsContentEmpty());
