@@ -1,0 +1,3 @@
+[submodule "third_party/Leaf"]
+	path = third_party/Leaf
+	url = https://github.com/Meituan-Dianping/Leaf.git
