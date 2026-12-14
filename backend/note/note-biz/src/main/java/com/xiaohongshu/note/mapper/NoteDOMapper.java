@@ -5,6 +5,9 @@ import com.xiaohongshu.note.feed.FeedEngagementRow;
 import com.xiaohongshu.note.model.dataobject.UserInteractionNoteRow;
 import org.apache.ibatis.annotations.Param;
 import org.apache.ibatis.annotations.Insert;
+import org.apache.ibatis.annotations.Delete;
+import org.springframework.transaction.annotation.Propagation;
+import org.springframework.transaction.annotation.Transactional;
 import org.apache.ibatis.annotations.Select;
 import java.util.List;
 
@@ -27,15 +30,14 @@ public interface NoteDOMapper {
     NoteDO lockById(@Param("id") long id);
     NoteDO lockByContentUuid(@Param("uuid") String uuid);
 
-    @org.springframework.transaction.annotation.Transactional(
-            propagation = org.springframework.transaction.annotation.Propagation.REQUIRES_NEW)
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
     @Insert("INSERT INTO t_note_content_gc (uuid) VALUES (#{uuid})")
     void reserveVersion(@Param("uuid") String uuid);
 
     @Insert("INSERT INTO t_note_content_gc (uuid) VALUES (#{uuid})")
     void retireVersion(@Param("uuid") String uuid);
 
-    @org.apache.ibatis.annotations.Delete("DELETE FROM t_note_content_gc WHERE uuid=#{uuid}")
+    @Delete("DELETE FROM t_note_content_gc WHERE uuid=#{uuid}")
     int claimVersion(@Param("uuid") String uuid);
 
     List<NoteDO> selectAuditQueue(@Param("offset") int offset, @Param("limit") int limit,

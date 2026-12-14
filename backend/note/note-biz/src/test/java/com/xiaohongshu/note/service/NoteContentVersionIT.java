@@ -84,6 +84,8 @@ class NoteContentVersionIT {
             jdbc.execute("CREATE TABLE IF NOT EXISTS t_note LIKE xiaohongshu_auth.t_note");
             if (jdbc.queryForList("SHOW COLUMNS FROM t_note LIKE 'content_version_uuid'").isEmpty()) {
                 new ResourceDatabasePopulator(new ClassPathResource("db/note-content-version.sql")).execute(manager.getDataSource());
+            } else {
+                jdbc.execute("CREATE TABLE IF NOT EXISTS t_note_content_gc LIKE xiaohongshu_auth.t_note_content_gc");
             }
             var kv = new LiveKv();
             var service = new NoteServiceImpl(kv, notes, null, new ObjectMapper());

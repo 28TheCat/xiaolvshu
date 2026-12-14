@@ -62,7 +62,8 @@ class NotificationOutboxIT {
         consumer.setConsumeFromWhere(ConsumeFromWhere.CONSUME_FROM_FIRST_OFFSET);
         consumer.subscribe(NotificationOutboxPublisher.TOPIC, "*");
         var failed = new CountDownLatch(1);
-        var delivered = new CountDownLatch(2);
+        var replayed = new CountDownLatch(1);
+        var retried = new CountDownLatch(1);
         var attempts = new AtomicInteger();
         consumer.registerMessageListener((MessageListenerConcurrently) (messages, context) -> {
             String body = new String(messages.get(0).getBody(), java.nio.charset.StandardCharsets.UTF_8);
@@ -70,10 +71,12 @@ class NotificationOutboxIT {
             try {
                 attempts.incrementAndGet();
                 tx.executeWithoutResult(status -> listener.onMessage(body));
-                delivered.countDown();
+                if (messages.get(0).getReconsumeTimes() > 0) retried.countDown();
+                else replayed.countDown();
                 return ConsumeConcurrentlyStatus.CONSUME_SUCCESS;
             } catch (RuntimeException failure) {
-                failed.countDown();
+                if (org.springframework.core.NestedExceptionUtils.getMostSpecificCause(failure)
+                        .getMessage().contains("injected insert failure")) failed.countDown();
                 return ConsumeConcurrentlyStatus.RECONSUME_LATER;
             }
         });
@@ -112,7 +115,8 @@ class NotificationOutboxIT {
             jdbc.execute("DROP TRIGGER fail_delete");
             relay.publish();
             assertEquals(0, jdbc.queryForObject(pending, Integer.class, run));
-            assertTrue(delivered.await(80, TimeUnit.SECONDS), "expect broker retry and relay replay");
+            assertTrue(replayed.await(60, TimeUnit.SECONDS), "expect relay replay");
+            assertTrue(retried.await(80, TimeUnit.SECONDS), "expect broker redelivery with reconsumeTimes > 0");
             assertTrue(attempts.get() >= 3);
             assertEquals(1, jdbc.queryForObject(received, Integer.class, run));
             System.out.println("Outbox recovery passed, attempts=" + attempts.get());
