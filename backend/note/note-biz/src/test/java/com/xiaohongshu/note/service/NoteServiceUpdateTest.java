@@ -12,7 +12,7 @@ import com.xiaohongshu.common.BizException;
 import com.xiaohongshu.common.Response;
 import com.xiaohongshu.idgenerator.api.DistributedIdGeneratorClient;
 import com.xiaohongshu.kv.api.KeyValueFeignApi;
-import com.xiaohongshu.kv.dto.req.UpdateNoteContentReqDTO;
+import com.xiaohongshu.kv.dto.req.AddNoteContentReqDTO;
 import com.xiaohongshu.note.mapper.NoteDOMapper;
 import com.xiaohongshu.note.mapper.TopicDOMapper;
 import com.xiaohongshu.note.model.dataobject.NoteDO;
@@ -52,10 +52,14 @@ class NoteServiceUpdateTest {
         metadata.setContentUuid(CONTENT_UUID.toString());
         metadata.setTopicId(3L);
         metadata.setTopicName("旧话题");
-        when(notes.selectByPrimaryKey(NOTE_ID)).thenReturn(metadata);
+        when(notes.lockById(NOTE_ID)).thenReturn(metadata);
         when(notes.updateByPrimaryKeySelective(any(NoteDO.class))).thenReturn(1);
         when(topics.selectNameByPrimaryKey(9L)).thenReturn("新话题");
-        when(kv.updateNoteContent(any(UpdateNoteContentReqDTO.class))).thenReturn(Response.success());
+        when(notes.claimVersion(any())).thenReturn(1);
+        when(kv.addNoteContent(any())).thenAnswer(invocation -> {
+            com.xiaohongshu.kv.dto.req.AddNoteContentReqDTO request = invocation.getArgument(0);
+            return Response.success(new com.xiaohongshu.kv.dto.resp.AddNoteContentRespDTO(UUID.fromString(request.getUuid())));
+        });
     }
 
     @Test
@@ -74,10 +78,14 @@ class NoteServiceUpdateTest {
         assertEquals((byte) 0, metadata.getValue().getType());
         verify(cache).evict(NOTE_ID);
 
-        ArgumentCaptor<UpdateNoteContentReqDTO> content = ArgumentCaptor.forClass(UpdateNoteContentReqDTO.class);
-        verify(kv).updateNoteContent(content.capture());
-        assertEquals(CONTENT_UUID, content.getValue().uuid());
-        org.junit.jupiter.api.Assertions.assertEquals("新正文", new ObjectMapper().readTree(content.getValue().content()).path("content").asText());
+        ArgumentCaptor<AddNoteContentReqDTO> content = ArgumentCaptor.forClass(AddNoteContentReqDTO.class);
+        verify(kv).addNoteContent(content.capture());
+        assertEquals(CONTENT_UUID.toString(), metadata.getValue().getContentUuid());
+        assertEquals(metadata.getValue().getContentVersionUuid(), content.getValue().getUuid());
+        org.junit.jupiter.api.Assertions.assertNotEquals(CONTENT_UUID.toString(), content.getValue().getUuid());
+        verify(notes).retireVersion(CONTENT_UUID.toString());
+        verify(notes).reserveVersion(content.getValue().getUuid());
+        org.junit.jupiter.api.Assertions.assertEquals("新正文", new ObjectMapper().readTree(content.getValue().getContent()).path("content").asText());
     }
 
     @Test
@@ -85,12 +93,7 @@ class NoteServiceUpdateTest {
         NoteDO metadata = new NoteDO();
         metadata.setId(NOTE_ID);
         metadata.setCreatorId(OWNER_ID);
-        when(notes.selectByPrimaryKey(NOTE_ID)).thenReturn(metadata);
-        when(kv.addNoteContent(any())).thenAnswer(invocation -> {
-            com.xiaohongshu.kv.dto.req.AddNoteContentReqDTO request = invocation.getArgument(0);
-            return Response.success(new com.xiaohongshu.kv.dto.resp.AddNoteContentRespDTO(UUID.fromString(request.getUuid())));
-        });
-
+        when(notes.lockById(NOTE_ID)).thenReturn(metadata);
         service.updateNote(OWNER_ID, request(1, "视频标题", "视频正文"));
 
         ArgumentCaptor<com.xiaohongshu.kv.dto.req.AddNoteContentReqDTO> added =
@@ -113,7 +116,7 @@ class NoteServiceUpdateTest {
 
     @Test
     void mapsContentStorageFailureToUpdateError() {
-        when(kv.updateNoteContent(any(UpdateNoteContentReqDTO.class))).thenThrow(new RuntimeException("KV unavailable"));
+        org.mockito.Mockito.doThrow(new RuntimeException("KV unavailable")).when(kv).addNoteContent(any());
 
         BizException error = assertThrows(BizException.class,
                 () -> service.updateNote(OWNER_ID, request(1, "标题", "正文")));

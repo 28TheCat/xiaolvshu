@@ -5,6 +5,7 @@ import com.fasterxml.jackson.annotation.JsonAlias;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
+import jakarta.validation.constraints.Positive;
 import java.util.List;
 import java.util.Map;
 
@@ -17,5 +18,12 @@ public record PublishNoteRequest(
         Map<String, String> imageDescriptions,
         @Size(max = 10, message = "标签最多10个") List<@NotBlank(message = "标签不能为空") String> tags,
         @JsonAlias("category_id") @NotNull(message = "请选择分类") Long categoryId,
-        @NotNull(message = "笔记类型不能为空") Integer type) {
+        @NotNull(message = "笔记类型不能为空") Integer type,
+        @Size(max = 50) List<@Positive Long> mentionUserIds) {
+
+    /** Source-compatible constructor for callers that do not provide mentions. */
+    public PublishNoteRequest(String title, String content, List<JsonNode> images, JsonNode video,
+            Map<String, String> imageDescriptions, List<String> tags, Long categoryId, Integer type) {
+        this(title, content, images, video, imageDescriptions, tags, categoryId, type, List.of());
+    }
 }

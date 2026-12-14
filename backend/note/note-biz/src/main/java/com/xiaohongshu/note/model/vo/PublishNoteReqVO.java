@@ -5,6 +5,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
+import jakarta.validation.constraints.Positive;
 import java.util.List;
 import java.util.Map;
 
@@ -24,6 +25,9 @@ public class PublishNoteReqVO {
 
     @Size(max = 10, message = "标签最多10个")
     private List<@NotBlank(message = "标签不能为空") String> tags;
+
+    @Size(max = 50)
+    private List<@Positive Long> mentionUserIds;
 
     @JsonAlias("category_id")
     @NotNull(message = "请选择分类")
@@ -79,6 +83,10 @@ public class PublishNoteReqVO {
     public void setTags(List<String> tags) {
         this.tags = tags;
     }
+
+    public List<Long> getMentionUserIds() { return mentionUserIds; }
+
+    public void setMentionUserIds(List<Long> mentionUserIds) { this.mentionUserIds = mentionUserIds; }
 
     public Long getCategoryId() {
         return categoryId;

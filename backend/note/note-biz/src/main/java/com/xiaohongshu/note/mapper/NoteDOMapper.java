@@ -4,6 +4,8 @@ import com.xiaohongshu.note.model.dataobject.NoteDO;
 import com.xiaohongshu.note.feed.FeedEngagementRow;
 import com.xiaohongshu.note.model.dataobject.UserInteractionNoteRow;
 import org.apache.ibatis.annotations.Param;
+import org.apache.ibatis.annotations.Insert;
+import org.apache.ibatis.annotations.Select;
 import java.util.List;
 
 /** 笔记元数据的数据访问接口。 */
@@ -21,6 +23,20 @@ public interface NoteDOMapper {
 
     /** 按主键查询笔记元数据。 */
     NoteDO selectByPrimaryKey(Long id);
+
+    NoteDO lockById(@Param("id") long id);
+    NoteDO lockByContentUuid(@Param("uuid") String uuid);
+
+    @org.springframework.transaction.annotation.Transactional(
+            propagation = org.springframework.transaction.annotation.Propagation.REQUIRES_NEW)
+    @Insert("INSERT INTO t_note_content_gc (uuid) VALUES (#{uuid})")
+    void reserveVersion(@Param("uuid") String uuid);
+
+    @Insert("INSERT INTO t_note_content_gc (uuid) VALUES (#{uuid})")
+    void retireVersion(@Param("uuid") String uuid);
+
+    @org.apache.ibatis.annotations.Delete("DELETE FROM t_note_content_gc WHERE uuid=#{uuid}")
+    int claimVersion(@Param("uuid") String uuid);
 
     List<NoteDO> selectAuditQueue(@Param("offset") int offset, @Param("limit") int limit,
             @Param("status") Integer status);
@@ -85,6 +101,13 @@ public interface NoteDOMapper {
 
     int transitionStatus(@Param("id") long id, @Param("from") int from, @Param("to") int to,
             @Param("reason") String reason);
+
+    @Insert("<script>INSERT INTO t_note_mention (note_id, user_id) VALUES "
+            + "<foreach collection='userIds' item='userId' separator=','>(#{noteId},#{userId})</foreach></script>")
+    int insertMentions(@Param("noteId") long noteId, @Param("userIds") List<Long> userIds);
+
+    @Select("SELECT user_id FROM t_note_mention WHERE note_id = #{noteId} ORDER BY user_id")
+    List<Long> selectMentionUserIds(@Param("noteId") long noteId);
 
     /** 按主键更新全部字段。 */
     int updateByPrimaryKey(NoteDO row);

@@ -5,6 +5,11 @@ import com.xiaohongshu.common.constant.GlobalConstants;
 import com.xiaohongshu.note.mapper.NoteDOMapper;
 import com.xiaohongshu.note.enums.NoteStatusEnum;
 import com.xiaohongshu.note.security.NoteAuditAccess;
+import com.xiaohongshu.common.notification.NotificationOutboxWriter;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -22,6 +27,7 @@ public class NoteAuditController {
     private final NoteAuditAccess auditAccess;
     private final NoteDOMapper notes;
     private final com.xiaohongshu.note.service.impl.NoteServiceImpl noteService;
+    @Autowired private NotificationOutboxWriter notificationOutbox;
 
     public NoteAuditController(NoteAuditAccess auditAccess, NoteDOMapper notes,
             com.xiaohongshu.note.service.impl.NoteServiceImpl noteService) {
@@ -50,10 +56,22 @@ public class NoteAuditController {
     }
 
     @PutMapping("/{noteId}/approve")
+    @Transactional(rollbackFor = Exception.class)
     public Response<?> approve(@RequestHeader(value = GlobalConstants.USER_ID_HEADER, required = false) Long userId,
             @PathVariable long noteId) {
         auditAccess.requireAuditAccess(userId);
-        transition(noteId, NoteStatusEnum.NORMAL.getCode());
+        if (noteId <= 0 || notes.transitionStatus(noteId, NoteStatusEnum.BE_EXAMINE.getCode(),
+                NoteStatusEnum.NORMAL.getCode(), null) != 1) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "笔记不处于待审核状态");
+        }
+        var note = notes.selectByPrimaryKey(noteId);
+        for (Long recipientId : notes.selectMentionUserIds(noteId)) {
+            notificationOutbox.append("note-mention", noteId + ":" + recipientId, recipientId,
+                    note.getCreatorId(), 8, "有人在笔记中提及了你", java.util.Map.of("noteId", noteId));
+        }
+        TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+            @Override public void afterCommit() { noteService.evictAuditCache(noteId); }
+        });
         return Response.success();
     }
 

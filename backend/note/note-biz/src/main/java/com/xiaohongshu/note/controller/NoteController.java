@@ -108,7 +108,7 @@ public class NoteController {
     private static PublishNoteRequest toApiRequest(PublishNoteReqVO request) {
         return new PublishNoteRequest(request.getTitle(), request.getContent(), request.getImages(),
                 request.getVideo(), request.getImageDescriptions(), request.getTags(), request.getCategoryId(),
-                request.getType());
+                request.getType(), request.getMentionUserIds());
     }
 
     /** 查询当前用户拥有的笔记。 */
@@ -125,6 +125,15 @@ public class NoteController {
             @RequestHeader(value = GlobalConstants.USER_ID_HEADER, required = false) Long userId,
             @PathVariable long noteId) {
         return Response.success(notes.isOwner(requireUser(userId), noteId));
+    }
+
+    /** Internal event enrichment endpoint; the identity header is required by the service gateway contract. */
+    @GetMapping("/{noteId}/author-id")
+    public Response<Long> findAuthorId(
+            @RequestHeader(value = GlobalConstants.USER_ID_HEADER, required = false) Long userId,
+            @PathVariable long noteId) {
+        requireUser(userId);
+        return Response.success(notes.findAuthorId(noteId));
     }
 
     /** 更新当前用户笔记的正文。 */

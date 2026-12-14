@@ -48,6 +48,10 @@ public class NoteDO {
 
     /** 正文存储记录的 UUID，用于关联独立正文存储。 */
     private String contentUuid;
+    private String contentVersionUuid;
+
+    public String getContentVersionUuid() { return contentVersionUuid; }
+    public void setContentVersionUuid(String value) { contentVersionUuid = value; }
 
     public Long getId() {
         return id;

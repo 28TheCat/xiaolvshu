@@ -181,6 +181,7 @@ public class NoteServiceImpl implements NoteService {
 
     /** 校验发布内容，保存正文及元数据，并返回可供接口层组装的发布结果。 */
     @Override
+    @Transactional(rollbackFor = Exception.class)
     public PublishedNote publish(long ownerId, PublishNoteRequest request) {
         // 发布接口类型编码从 1 开始，持久化枚举编码从 0 开始。
         // The publish API uses 1/2 while persisted note types use enum codes 0/1.
@@ -231,6 +232,9 @@ public class NoteServiceImpl implements NoteService {
             if (notes.insert(metadata) != 1) {
                 throw new IllegalStateException("MySQL did not save note metadata");
             }
+            List<Long> mentionUserIds = request.mentionUserIds() == null ? List.of()
+                    : request.mentionUserIds().stream().filter(Objects::nonNull).distinct().sorted().toList();
+            if (!mentionUserIds.isEmpty()) notes.insertMentions(noteId, mentionUserIds);
         } catch (RuntimeException exception) {
             if (hasContent) rollbackContent(contentUuid, exception);
             throw exception;
@@ -269,6 +273,13 @@ public class NoteServiceImpl implements NoteService {
         if (ownerId <= 0 || noteId <= 0) return false;
         NoteDO note = notes.selectByPrimaryKey(noteId);
         return note != null && Objects.equals(note.getCreatorId(), ownerId);
+    }
+
+    @Override
+    public Long findAuthorId(long noteId) {
+        if (noteId <= 0) return null;
+        NoteDO note = notes.selectByPrimaryKey(noteId);
+        return note == null ? null : note.getCreatorId();
     }
 
     /** 并发读取作者资料和笔记计数，组装个人主页已发布笔记列表。 */
@@ -383,7 +394,7 @@ public class NoteServiceImpl implements NoteService {
     @Override
     @Transactional(rollbackFor = Exception.class)
     public void updateNote(long ownerId, UpdateNoteReqVO request) {
-        NoteDO metadata = notes.selectByPrimaryKey(request.getId());
+        NoteDO metadata = notes.lockById(request.getId());
         if (metadata == null || !Long.valueOf(ownerId).equals(metadata.getCreatorId())) throw notFound();
         NoteTypeEnum noteType = NoteTypeEnum.getByCode(request.getType());
         if (noteType == null) throw new BizException(ResponseCodeEnum.NOTE_TYPE_INVALID);
@@ -401,9 +412,6 @@ public class NoteServiceImpl implements NoteService {
                     ? topics.selectNameByPrimaryKey(request.getTopicId()) : null;
             if (topicName == null || topicName.isBlank()) throw new BizException(ResponseCodeEnum.TOPIC_INVALID);
         }
-        UUID contentUuid = metadata.getContentUuid() == null || metadata.getContentUuid().isBlank()
-                ? UUID.randomUUID() : UUID.fromString(metadata.getContentUuid());
-        boolean addContent = metadata.getContentUuid() == null || metadata.getContentUuid().isBlank();
         List<JsonNode> images = request.getImgUris() == null ? List.<JsonNode>of()
                 : request.getImgUris().stream().map(uri -> objectMapper.<JsonNode>valueToTree(uri)).toList();
         JsonNode video = request.getVideoUri() == null ? null : objectMapper.valueToTree(request.getVideoUri());
@@ -421,21 +429,8 @@ public class NoteServiceImpl implements NoteService {
         if (NoteStatusEnum.REJECTED.matches(metadata.getStatus())) {
             metadata.setStatus(NoteStatusEnum.BE_EXAMINE.getCode());
         }
-        if (addContent) metadata.setContentUuid(contentUuid.toString());
-        metadata.setUpdateTime(LocalDateTime.now());
-        if (notes.updateByPrimaryKeySelective(metadata) != 1) throw notFound();
-        // First cache eviction follows the metadata update; a delayed MQ eviction
-        // after commit closes the race with concurrent cache repopulation.
+        replaceContent(metadata, encoded);
         if (detailCache != null) detailCache.evict(request.getId());
-        try {
-            if (addContent) {
-                kv.addNoteContent(contentUuid, encoded);
-            } else {
-                kv.updateNoteContent(contentUuid, encoded);
-            }
-        } catch (RuntimeException exception) {
-            throw new BizException(ResponseCodeEnum.NOTE_UPDATE_FAILED);
-        }
         sendCacheInvalidationAfterCommit(request.getId());
     }
 
@@ -490,15 +485,9 @@ public class NoteServiceImpl implements NoteService {
     @Override
     @Transactional(rollbackFor = Exception.class)
     public void deleteNote(long ownerId, long noteId) {
-        NoteDO metadata = notes.selectByPrimaryKey(noteId);
+        NoteDO metadata = notes.lockById(noteId);
         if (metadata == null || !Long.valueOf(ownerId).equals(metadata.getCreatorId())) throw notFound();
-        if (metadata.getContentUuid() != null && !metadata.getContentUuid().isBlank()) {
-            try {
-                kv.deleteNoteContent(UUID.fromString(metadata.getContentUuid()));
-            } catch (RuntimeException exception) {
-                throw new BizException(ResponseCodeEnum.NOTE_DELETE_FAILED);
-            }
-        }
+        retireContent(metadata);
         if (notes.deleteByPrimaryKey(noteId) != 1) throw notFound();
         sendNoteOperateEventAfterCommit(ownerId, noteId, 0);
         sendCacheInvalidationBroadcastAfterCommit(noteId);
@@ -850,7 +839,7 @@ public class NoteServiceImpl implements NoteService {
         CompletableFuture<String> contentFuture = submitDetailTask("kv", () -> {
             if (metadata.getContentUuid() == null || metadata.getContentUuid().isBlank()) return "";
             String stored = measureDownstreamCall("kv", () ->
-                    kv.findNoteContent(UUID.fromString(metadata.getContentUuid())));
+                    kv.findNoteContent(versionOf(metadata)));
             ContentEnvelope envelope = decodeContent(stored);
             return envelope == null ? stored : envelope.content();
         });
@@ -959,7 +948,7 @@ public class NoteServiceImpl implements NoteService {
     public Note find(long ownerId, UUID contentUuid) {
         NoteDO metadata = requireOwnedMetadata(ownerId, contentUuid);
         requireReadableNote(metadata, ownerId);
-        String content = kv.findNoteContent(contentUuid);
+        String content = kv.findNoteContent(versionOf(metadata));
         ContentEnvelope envelope = decodeContent(content);
         if (envelope != null) {
             return new Note(contentUuid, envelope.content(), toPayload(metadata, envelope));
@@ -969,17 +958,15 @@ public class NoteServiceImpl implements NoteService {
 
     /** 更新正文并同步元数据更新时间；结构化正文中的媒体信息保持不变。 */
     @Override
+    @Transactional(rollbackFor = Exception.class)
     public Note update(long ownerId, UUID contentUuid, String value) {
-        NoteDO metadata = requireOwnedMetadata(ownerId, contentUuid);
-        ContentEnvelope previous = decodeContent(kv.findNoteContent(contentUuid));
+        NoteDO metadata = lockOwnedMetadata(ownerId, contentUuid);
+        ContentEnvelope previous = decodeContent(kv.findNoteContent(versionOf(metadata)));
         String updatedContent = previous == null ? value : writeJson(new ContentEnvelope(value, previous.tags(),
                 previous.imageDescriptions(), previous.images(), previous.video()));
-        kv.updateNoteContent(contentUuid, updatedContent);
-        metadata.setUpdateTime(LocalDateTime.now());
-        if (notes.updateByPrimaryKeySelective(metadata) != 1) {
-            throw notFound();
-        }
-        invalidateCacheAndBroadcast(metadata.getId());
+        metadata.setIsContentEmpty(value == null || value.isBlank());
+        replaceContent(metadata, updatedContent);
+        sendCacheInvalidationBroadcastAfterCommit(metadata.getId());
         return previous == null ? new Note(contentUuid, value)
                 : new Note(contentUuid, value, toPayload(metadata, new ContentEnvelope(value, previous.tags(),
                         previous.imageDescriptions(), previous.images(), previous.video())));
@@ -987,13 +974,14 @@ public class NoteServiceImpl implements NoteService {
 
     /** 删除正文和对应的笔记元数据。 */
     @Override
+    @Transactional(rollbackFor = Exception.class)
     public void delete(long ownerId, UUID contentUuid) {
-        NoteDO metadata = requireOwnedMetadata(ownerId, contentUuid);
-        kv.deleteNoteContent(contentUuid);
+        NoteDO metadata = lockOwnedMetadata(ownerId, contentUuid);
+        retireContent(metadata);
         if (notes.deleteByPrimaryKey(metadata.getId()) != 1) {
             throw notFound();
         }
-        invalidateCacheAndBroadcast(metadata.getId());
+        sendCacheInvalidationBroadcastAfterCommit(metadata.getId());
     }
 
     /** 正常笔记按可见性读取，待审核笔记仅允许作者读取。 */
@@ -1016,6 +1004,46 @@ public class NoteServiceImpl implements NoteService {
     }
 
     /** 查询正文 UUID 对应的元数据，并校验其所有权。 */
+    private NoteDO lockOwnedMetadata(long ownerId, UUID uuid) {
+        NoteDO metadata = notes.lockByContentUuid(uuid.toString());
+        if (metadata == null || !Long.valueOf(ownerId).equals(metadata.getCreatorId())) throw notFound();
+        return metadata;
+    }
+
+    private static UUID versionOf(NoteDO metadata) {
+        return UUID.fromString(metadata.getContentVersionUuid() == null
+                ? metadata.getContentUuid() : metadata.getContentVersionUuid());
+    }
+
+    private void retireContent(NoteDO metadata) {
+        if (metadata.getContentUuid() != null && !metadata.getContentUuid().isBlank()) {
+            notes.retireVersion(versionOf(metadata).toString());
+        }
+    }
+
+    // The independent reservation survives rollback or process death. Its deletion
+    // locks the row until the metadata switch commits, excluding the cleaner.
+    private void replaceContent(NoteDO metadata, String body) {
+        UUID next = UUID.randomUUID();
+        String key = next.toString();
+        notes.reserveVersion(key);
+        if (notes.claimVersion(key) != 1) throw new BizException(ResponseCodeEnum.NOTE_UPDATE_FAILED);
+        retireContent(metadata);
+        if (metadata.getContentUuid() == null || metadata.getContentUuid().isBlank()) {
+            metadata.setContentUuid(key);
+        }
+        metadata.setContentVersionUuid(key);
+        metadata.setUpdateTime(LocalDateTime.now());
+        if (notes.updateByPrimaryKeySelective(metadata) != 1) throw notFound();
+        try {
+            kv.addNoteContent(next, body);
+        } catch (RuntimeException cause) {
+            BizException error = new BizException(ResponseCodeEnum.NOTE_UPDATE_FAILED);
+            error.addSuppressed(cause);
+            throw error;
+        }
+    }
+
     private NoteDO requireOwnedMetadata(long ownerId, UUID contentUuid) {
         NoteDO metadata = notes.selectByContentUuid(contentUuid.toString());
         if (metadata == null || !Long.valueOf(ownerId).equals(metadata.getCreatorId())) {

@@ -49,6 +49,11 @@ public interface NoteClient {
     Response<Boolean> isOwner(@RequestHeader(GlobalConstants.USER_ID_HEADER) long userId,
             @PathVariable("noteId") long noteId);
 
+    /** Returns the immutable author id for a note, for internal event enrichment. */
+    @GetMapping(PREFIX + "/{noteId}/author-id")
+    Response<Long> findAuthorId(@RequestHeader(GlobalConstants.USER_ID_HEADER) long userId,
+            @PathVariable("noteId") long noteId);
+
     /** 更新当前用户拥有的笔记正文。 */
     @PatchMapping(PREFIX + "/{noteId}")
     Response<NoteView> update(@RequestHeader(GlobalConstants.USER_ID_HEADER) long userId,

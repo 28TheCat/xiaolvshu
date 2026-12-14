@@ -17,10 +17,11 @@
     <result column="update_time" jdbcType="TIMESTAMP" property="updateTime" />
     <result column="status" jdbcType="TINYINT" property="status" />
     <result column="content_uuid" jdbcType="VARCHAR" property="contentUuid" />
+    <result column="content_version_uuid" jdbcType="VARCHAR" property="contentVersionUuid" />
   </resultMap>
   <sql id="Base_Column_List">
     id, title, is_content_empty, creator_id, topic_id, topic_name, is_top, `type`, img_uris, 
-    video_uri, visible, create_time, update_time, `status`, content_uuid
+    video_uri, visible, create_time, update_time, `status`, content_uuid, content_version_uuid
   </sql>
   <select id="selectByPrimaryKey" parameterType="java.lang.Long" resultMap="BaseResultMap">
     select 
@@ -28,6 +29,12 @@
     from t_note
     where id = #{id,jdbcType=BIGINT}
       and `status` = 1
+  </select>
+  <select id="lockById" resultMap="BaseResultMap">
+    select <include refid="Base_Column_List" /> from t_note where id = #{id} and `status` = 1 for update
+  </select>
+  <select id="lockByContentUuid" resultMap="BaseResultMap">
+    select <include refid="Base_Column_List" /> from t_note where content_uuid = #{uuid} for update
   </select>
   <select id="selectAnyById" resultMap="BaseResultMap">
     select <include refid="Base_Column_List" /> from t_note where id = #{id}
@@ -374,6 +381,9 @@
       </if>
       <if test="contentUuid != null">
         content_uuid = #{contentUuid,jdbcType=VARCHAR},
+      </if>
+      <if test="contentVersionUuid != null">
+        content_version_uuid = #{contentVersionUuid},
       </if>
     </set>
     where id = #{id,jdbcType=BIGINT}
