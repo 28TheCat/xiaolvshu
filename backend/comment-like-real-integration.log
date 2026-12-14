@@ -1,0 +1,433 @@
+[INFO] Scanning for projects...
+[INFO] ------------------------------------------------------------------------
+[INFO] Reactor Build Order:
+[INFO] 
+[INFO] xiaohongshu                                                        [pom]
+[INFO] framework                                                          [pom]
+[INFO] spring-boot-starter-jackson                                        [jar]
+[INFO] common                                                             [jar]
+[INFO] nacos-config-compat                                                [jar]
+[INFO] spring-boot-starter-biz-operationlog                               [jar]
+[INFO] user                                                               [pom]
+[INFO] user-api                                                           [jar]
+[INFO] distributed-id-generator                                           [pom]
+[INFO] distributed-id-generator-api                                       [jar]
+[INFO] comment                                                            [pom]
+[INFO] comment-api                                                        [jar]
+[INFO] kv                                                                 [pom]
+[INFO] kv-api                                                             [jar]
+[INFO] comment-biz                                                        [jar]
+[INFO] 
+[INFO] --------------------< com.xiaohongshu:xiaohongshu >---------------------
+[INFO] Building xiaohongshu 0.0.1-SNAPSHOT                               [1/15]
+[INFO]   from pom.xml
+[INFO] --------------------------------[ pom ]---------------------------------
+[INFO] 
+[INFO] --- flatten:1.7.3:flatten (flatten) @ xiaohongshu ---
+[INFO] Generating flattened POM of project com.xiaohongshu:xiaohongshu:pom:0.0.1-SNAPSHOT...
+[INFO] 
+[INFO] ---------------------< com.xiaohongshu:framework >----------------------
+[INFO] Building framework 0.0.1-SNAPSHOT                                 [2/15]
+[INFO]   from framework\pom.xml
+[INFO] --------------------------------[ pom ]---------------------------------
+[INFO] 
+[INFO] --- flatten:1.7.3:flatten (flatten) @ framework ---
+[INFO] Generating flattened POM of project com.xiaohongshu:framework:pom:0.0.1-SNAPSHOT...
+[INFO] 
+[INFO] ------------< com.xiaohongshu:spring-boot-starter-jackson >-------------
+[INFO] Building spring-boot-starter-jackson 0.0.1-SNAPSHOT               [3/15]
+[INFO]   from framework\spring-boot-starter-jackson\pom.xml
+[INFO] --------------------------------[ jar ]---------------------------------
+[INFO] 
+[INFO] --- resources:3.3.1:resources (default-resources) @ spring-boot-starter-jackson ---
+[INFO] Copying 0 resource from src\main\resources to target\classes
+[INFO] Copying 1 resource from src\main\resources to target\classes
+[INFO] 
+[INFO] --- flatten:1.7.3:flatten (flatten) @ spring-boot-starter-jackson ---
+[INFO] Generating flattened POM of project com.xiaohongshu:spring-boot-starter-jackson:jar:0.0.1-SNAPSHOT...
+[INFO] 
+[INFO] --- compiler:3.14.1:compile (default-compile) @ spring-boot-starter-jackson ---
+[INFO] Nothing to compile - all classes are up to date.
+[INFO] 
+[INFO] --- resources:3.3.1:testResources (default-testResources) @ spring-boot-starter-jackson ---
+[INFO] skip non existing resourceDirectory C:\Users\26076\Desktop\xiaohongshu\backend\framework\spring-boot-starter-jackson\src\test\resources
+[INFO] 
+[INFO] --- compiler:3.14.1:testCompile (default-testCompile) @ spring-boot-starter-jackson ---
+[INFO] Nothing to compile - all classes are up to date.
+[INFO] 
+[INFO] --- surefire:3.5.6:test (default-test) @ spring-boot-starter-jackson ---
+[INFO] 
+[INFO] -----------------------< com.xiaohongshu:common >-----------------------
+[INFO] Building common 0.0.1-SNAPSHOT                                    [4/15]
+[INFO]   from framework\common\pom.xml
+[INFO] --------------------------------[ jar ]---------------------------------
+[INFO] 
+[INFO] --- resources:3.3.1:resources (default-resources) @ common ---
+[INFO] Copying 0 resource from src\main\resources to target\classes
+[INFO] Copying 1 resource from src\main\resources to target\classes
+[INFO] 
+[INFO] --- flatten:1.7.3:flatten (flatten) @ common ---
+[INFO] Generating flattened POM of project com.xiaohongshu:common:jar:0.0.1-SNAPSHOT...
+[INFO] 
+[INFO] --- compiler:3.14.1:compile (default-compile) @ common ---
+[INFO] Nothing to compile - all classes are up to date.
+[INFO] 
+[INFO] --- resources:3.3.1:testResources (default-testResources) @ common ---
+[INFO] skip non existing resourceDirectory C:\Users\26076\Desktop\xiaohongshu\backend\framework\common\src\test\resources
+[INFO] 
+[INFO] --- compiler:3.14.1:testCompile (default-testCompile) @ common ---
+[INFO] Nothing to compile - all classes are up to date.
+[INFO] 
+[INFO] --- surefire:3.5.6:test (default-test) @ common ---
+[INFO] 
+[INFO] ----------------< com.xiaohongshu:nacos-config-compat >-----------------
+[INFO] Building nacos-config-compat 0.0.1-SNAPSHOT                       [5/15]
+[INFO]   from framework\nacos-config-compat\pom.xml
+[INFO] --------------------------------[ jar ]---------------------------------
+[INFO] 
+[INFO] --- resources:3.3.1:resources (default-resources) @ nacos-config-compat ---
+[INFO] skip non existing resourceDirectory C:\Users\26076\Desktop\xiaohongshu\backend\framework\nacos-config-compat\src\main\resources
+[INFO] skip non existing resourceDirectory C:\Users\26076\Desktop\xiaohongshu\backend\framework\nacos-config-compat\src\main\resources
+[INFO] 
+[INFO] --- flatten:1.7.3:flatten (flatten) @ nacos-config-compat ---
+[INFO] Generating flattened POM of project com.xiaohongshu:nacos-config-compat:jar:0.0.1-SNAPSHOT...
+[INFO] 
+[INFO] --- compiler:3.14.1:compile (default-compile) @ nacos-config-compat ---
+[INFO] Nothing to compile - all classes are up to date.
+[INFO] 
+[INFO] --- resources:3.3.1:testResources (default-testResources) @ nacos-config-compat ---
+[INFO] skip non existing resourceDirectory C:\Users\26076\Desktop\xiaohongshu\backend\framework\nacos-config-compat\src\test\resources
+[INFO] 
+[INFO] --- compiler:3.14.1:testCompile (default-testCompile) @ nacos-config-compat ---
+[INFO] No sources to compile
+[INFO] 
+[INFO] --- surefire:3.5.6:test (default-test) @ nacos-config-compat ---
+[INFO] No tests to run.
+[INFO] 
+[INFO] --------< com.xiaohongshu:spring-boot-starter-biz-operationlog >--------
+[INFO] Building spring-boot-starter-biz-operationlog 0.0.1-SNAPSHOT      [6/15]
+[INFO]   from framework\spring-boot-starter-biz-operationlog\pom.xml
+[INFO] --------------------------------[ jar ]---------------------------------
+[INFO] 
+[INFO] --- resources:3.3.1:resources (default-resources) @ spring-boot-starter-biz-operationlog ---
+[INFO] Copying 0 resource from src\main\resources to target\classes
+[INFO] Copying 1 resource from src\main\resources to target\classes
+[INFO] 
+[INFO] --- flatten:1.7.3:flatten (flatten) @ spring-boot-starter-biz-operationlog ---
+[INFO] Generating flattened POM of project com.xiaohongshu:spring-boot-starter-biz-operationlog:jar:0.0.1-SNAPSHOT...
+[INFO] 
+[INFO] --- compiler:3.14.1:compile (default-compile) @ spring-boot-starter-biz-operationlog ---
+[INFO] Nothing to compile - all classes are up to date.
+[INFO] 
+[INFO] --- resources:3.3.1:testResources (default-testResources) @ spring-boot-starter-biz-operationlog ---
+[INFO] skip non existing resourceDirectory C:\Users\26076\Desktop\xiaohongshu\backend\framework\spring-boot-starter-biz-operationlog\src\test\resources
+[INFO] 
+[INFO] --- compiler:3.14.1:testCompile (default-testCompile) @ spring-boot-starter-biz-operationlog ---
+[INFO] Nothing to compile - all classes are up to date.
+[INFO] 
+[INFO] --- surefire:3.5.6:test (default-test) @ spring-boot-starter-biz-operationlog ---
+[INFO] 
+[INFO] ------------------------< com.xiaohongshu:user >------------------------
+[INFO] Building user 0.0.1-SNAPSHOT                                      [7/15]
+[INFO]   from user\pom.xml
+[INFO] --------------------------------[ pom ]---------------------------------
+[INFO] 
+[INFO] --- flatten:1.7.3:flatten (flatten) @ user ---
+[INFO] Generating flattened POM of project com.xiaohongshu:user:pom:0.0.1-SNAPSHOT...
+[INFO] 
+[INFO] ----------------------< com.xiaohongshu:user-api >----------------------
+[INFO] Building user-api 0.0.1-SNAPSHOT                                  [8/15]
+[INFO]   from user\user-api\pom.xml
+[INFO] --------------------------------[ jar ]---------------------------------
+[INFO] 
+[INFO] --- resources:3.3.1:resources (default-resources) @ user-api ---
+[INFO] skip non existing resourceDirectory C:\Users\26076\Desktop\xiaohongshu\backend\user\user-api\src\main\resources
+[INFO] skip non existing resourceDirectory C:\Users\26076\Desktop\xiaohongshu\backend\user\user-api\src\main\resources
+[INFO] 
+[INFO] --- flatten:1.7.3:flatten (flatten) @ user-api ---
+[INFO] Generating flattened POM of project com.xiaohongshu:user-api:jar:0.0.1-SNAPSHOT...
+[INFO] 
+[INFO] --- compiler:3.14.1:compile (default-compile) @ user-api ---
+[INFO] Nothing to compile - all classes are up to date.
+[INFO] 
+[INFO] --- resources:3.3.1:testResources (default-testResources) @ user-api ---
+[INFO] skip non existing resourceDirectory C:\Users\26076\Desktop\xiaohongshu\backend\user\user-api\src\test\resources
+[INFO] 
+[INFO] --- compiler:3.14.1:testCompile (default-testCompile) @ user-api ---
+[INFO] No sources to compile
+[INFO] 
+[INFO] --- surefire:3.5.6:test (default-test) @ user-api ---
+[INFO] No tests to run.
+[INFO] 
+[INFO] --------------< com.xiaohongshu:distributed-id-generator >--------------
+[INFO] Building distributed-id-generator 0.0.1-SNAPSHOT                  [9/15]
+[INFO]   from distributed-id-generator\pom.xml
+[INFO] --------------------------------[ pom ]---------------------------------
+[INFO] 
+[INFO] --- flatten:1.7.3:flatten (flatten) @ distributed-id-generator ---
+[INFO] Generating flattened POM of project com.xiaohongshu:distributed-id-generator:pom:0.0.1-SNAPSHOT...
+[INFO] 
+[INFO] ------------< com.xiaohongshu:distributed-id-generator-api >------------
+[INFO] Building distributed-id-generator-api 0.0.1-SNAPSHOT             [10/15]
+[INFO]   from distributed-id-generator\distributed-id-generator-api\pom.xml
+[INFO] --------------------------------[ jar ]---------------------------------
+[INFO] 
+[INFO] --- resources:3.3.1:resources (default-resources) @ distributed-id-generator-api ---
+[INFO] skip non existing resourceDirectory C:\Users\26076\Desktop\xiaohongshu\backend\distributed-id-generator\distributed-id-generator-api\src\main\resources
+[INFO] skip non existing resourceDirectory C:\Users\26076\Desktop\xiaohongshu\backend\distributed-id-generator\distributed-id-generator-api\src\main\resources
+[INFO] 
+[INFO] --- flatten:1.7.3:flatten (flatten) @ distributed-id-generator-api ---
+[INFO] Generating flattened POM of project com.xiaohongshu:distributed-id-generator-api:jar:0.0.1-SNAPSHOT...
+[INFO] 
+[INFO] --- compiler:3.14.1:compile (default-compile) @ distributed-id-generator-api ---
+[INFO] Nothing to compile - all classes are up to date.
+[INFO] 
+[INFO] --- resources:3.3.1:testResources (default-testResources) @ distributed-id-generator-api ---
+[INFO] skip non existing resourceDirectory C:\Users\26076\Desktop\xiaohongshu\backend\distributed-id-generator\distributed-id-generator-api\src\test\resources
+[INFO] 
+[INFO] --- compiler:3.14.1:testCompile (default-testCompile) @ distributed-id-generator-api ---
+[INFO] No sources to compile
+[INFO] 
+[INFO] --- surefire:3.5.6:test (default-test) @ distributed-id-generator-api ---
+[INFO] No tests to run.
+[INFO] 
+[INFO] ----------------------< com.xiaohongshu:comment >-----------------------
+[INFO] Building comment 0.0.1-SNAPSHOT                                  [11/15]
+[INFO]   from comment\pom.xml
+[INFO] --------------------------------[ pom ]---------------------------------
+[INFO] 
+[INFO] --- flatten:1.7.3:flatten (flatten) @ comment ---
+[INFO] Generating flattened POM of project com.xiaohongshu:comment:pom:0.0.1-SNAPSHOT...
+[INFO] 
+[INFO] --------------------< com.xiaohongshu:comment-api >---------------------
+[INFO] Building comment-api 0.0.1-SNAPSHOT                              [12/15]
+[INFO]   from comment\comment-api\pom.xml
+[INFO] --------------------------------[ jar ]---------------------------------
+[INFO] 
+[INFO] --- resources:3.3.1:resources (default-resources) @ comment-api ---
+[INFO] Copying 0 resource from src\main\resources to target\classes
+[INFO] Copying 1 resource from src\main\resources to target\classes
+[INFO] 
+[INFO] --- flatten:1.7.3:flatten (flatten) @ comment-api ---
+[INFO] Generating flattened POM of project com.xiaohongshu:comment-api:jar:0.0.1-SNAPSHOT...
+[INFO] 
+[INFO] --- compiler:3.14.1:compile (default-compile) @ comment-api ---
+[INFO] Recompiling the module because of changed source code.
+[INFO] Compiling 6 source files with javac [debug parameters release 17] to target\classes
+[INFO] 
+[INFO] --- resources:3.3.1:testResources (default-testResources) @ comment-api ---
+[INFO] skip non existing resourceDirectory C:\Users\26076\Desktop\xiaohongshu\backend\comment\comment-api\src\test\resources
+[INFO] 
+[INFO] --- compiler:3.14.1:testCompile (default-testCompile) @ comment-api ---
+[INFO] No sources to compile
+[INFO] 
+[INFO] --- surefire:3.5.6:test (default-test) @ comment-api ---
+[INFO] No tests to run.
+[INFO] 
+[INFO] -------------------------< com.xiaohongshu:kv >-------------------------
+[INFO] Building kv 0.0.1-SNAPSHOT                                       [13/15]
+[INFO]   from kv\pom.xml
+[INFO] --------------------------------[ pom ]---------------------------------
+[INFO] 
+[INFO] --- flatten:1.7.3:flatten (flatten) @ kv ---
+[INFO] Generating flattened POM of project com.xiaohongshu:kv:pom:0.0.1-SNAPSHOT...
+[INFO] 
+[INFO] -----------------------< com.xiaohongshu:kv-api >-----------------------
+[INFO] Building kv-api 0.0.1-SNAPSHOT                                   [14/15]
+[INFO]   from kv\kv-api\pom.xml
+[INFO] --------------------------------[ jar ]---------------------------------
+[INFO] 
+[INFO] --- resources:3.3.1:resources (default-resources) @ kv-api ---
+[INFO] Copying 0 resource from src\main\resources to target\classes
+[INFO] Copying 1 resource from src\main\resources to target\classes
+[INFO] 
+[INFO] --- flatten:1.7.3:flatten (flatten) @ kv-api ---
+[INFO] Generating flattened POM of project com.xiaohongshu:kv-api:jar:0.0.1-SNAPSHOT...
+[INFO] 
+[INFO] --- compiler:3.14.1:compile (default-compile) @ kv-api ---
+[INFO] Nothing to compile - all classes are up to date.
+[INFO] 
+[INFO] --- resources:3.3.1:testResources (default-testResources) @ kv-api ---
+[INFO] skip non existing resourceDirectory C:\Users\26076\Desktop\xiaohongshu\backend\kv\kv-api\src\test\resources
+[INFO] 
+[INFO] --- compiler:3.14.1:testCompile (default-testCompile) @ kv-api ---
+[INFO] No sources to compile
+[INFO] 
+[INFO] --- surefire:3.5.6:test (default-test) @ kv-api ---
+[INFO] No tests to run.
+[INFO] 
+[INFO] --------------------< com.xiaohongshu:comment-biz >---------------------
+[INFO] Building comment-biz 0.0.1-SNAPSHOT                              [15/15]
+[INFO]   from comment\comment-biz\pom.xml
+[INFO] --------------------------------[ jar ]---------------------------------
+[WARNING] 1 problem was encountered while building the effective model for org.javassist:javassist:jar:3.21.0-GA during dependency collection step for project (use -X to see details)
+[INFO] 
+[INFO] --- resources:3.3.1:resources (default-resources) @ comment-biz ---
+[INFO] Copying 4 resources from src\main\resources to target\classes
+[INFO] Copying 13 resources from src\main\resources to target\classes
+[INFO] 
+[INFO] --- flatten:1.7.3:flatten (flatten) @ comment-biz ---
+[INFO] Generating flattened POM of project com.xiaohongshu:comment-biz:jar:0.0.1-SNAPSHOT...
+[INFO] 
+[INFO] --- compiler:3.14.1:compile (default-compile) @ comment-biz ---
+[INFO] Recompiling the module because of changed dependency.
+[INFO] Compiling 44 source files with javac [debug parameters release 17] to target\classes
+[INFO] /C:/Users/26076/Desktop/xiaohongshu/backend/comment/comment-biz/src/main/java/com/xiaohongshu/comment/service/impl/CommentServiceImpl.java: C:\Users\26076\Desktop\xiaohongshu\backend\comment\comment-biz\src\main\java\com\xiaohongshu\comment\service\impl\CommentServiceImpl.javaʹ����δ�����򲻰�ȫ�Ĳ�����
+[INFO] /C:/Users/26076/Desktop/xiaohongshu/backend/comment/comment-biz/src/main/java/com/xiaohongshu/comment/service/impl/CommentServiceImpl.java: �й���ϸ��Ϣ, ��ʹ�� -Xlint:unchecked ���±��롣
+[INFO] 
+[INFO] --- resources:3.3.1:testResources (default-testResources) @ comment-biz ---
+[INFO] skip non existing resourceDirectory C:\Users\26076\Desktop\xiaohongshu\backend\comment\comment-biz\src\test\resources
+[INFO] 
+[INFO] --- compiler:3.14.1:testCompile (default-testCompile) @ comment-biz ---
+[INFO] Recompiling the module because of changed dependency.
+[INFO] Compiling 3 source files with javac [debug parameters release 17] to target\test-classes
+[INFO] 
+[INFO] --- surefire:3.5.6:test (default-test) @ comment-biz ---
+[INFO] Using auto detected provider org.apache.maven.surefire.junitplatform.JUnitPlatformProvider
+[INFO] 
+[INFO] -------------------------------------------------------
+[INFO]  T E S T S
+[INFO] -------------------------------------------------------
+[INFO] Running com.xiaohongshu.comment.CommentLikeRedisMqIntegrationTest
+Standard Commons Logging discovery in action with spring-jcl: please remove commons-logging.jar from classpath in order to avoid potential conflicts
+12:01:48.446 [main] INFO com.alibaba.nacos.plugin.auth.spi.client.ClientAuthPluginManager -- [ClientAuthPluginManager] Load ClientAuthService com.alibaba.nacos.client.auth.impl.NacosClientAuthServiceImpl success.
+12:01:48.447 [main] INFO com.alibaba.nacos.plugin.auth.spi.client.ClientAuthPluginManager -- [ClientAuthPluginManager] Load ClientAuthService com.alibaba.nacos.client.auth.ram.RamClientAuthServiceImpl success.
+12:01:52.853 [main] INFO com.alibaba.nacos.common.ability.AbstractAbilityControlManager -- Ready to get current node abilities...
+12:01:52.861 [main] INFO com.alibaba.nacos.common.ability.AbstractAbilityControlManager -- Ready to initialize current node abilities, support modes: [SDK_CLIENT]
+12:01:52.862 [main] INFO com.alibaba.nacos.common.ability.AbstractAbilityControlManager -- Initialize current abilities finish...
+12:01:52.863 [main] INFO com.alibaba.nacos.common.ability.discover.NacosAbilityManagerHolder -- [AbilityControlManager] Successfully initialize AbilityControlManager
+
+  .   ____          _            __ _ _
+ /\\ / ___'_ __ _ _(_)_ __  __ _ \ \ \ \
+( ( )\___ | '_ | '_| | '_ \/ _` | \ \ \ \
+ \\/  ___)| |_)| | | | | || (_| |  ) ) ) )
+  '  |____| .__|_| |_|_| |_\__, | / / / /
+ =========|_|==============|___/=/_/_/_/
+
+ :: Spring Boot ::               (v3.5.16)
+
+2026-12-11 12:01:55.064 [background-preinit] INFO  o.h.validator.internal.util.Version - HV000001: Hibernate Validator 8.0.3.Final
+2026-12-11 12:01:55.220 [main] INFO  c.x.c.CommentLikeRedisMqIntegrationTest - Starting CommentLikeRedisMqIntegrationTest using Java 17.0.18 with PID 27236 (started by 26076 in C:\Users\26076\Desktop\xiaohongshu\backend\comment\comment-biz)
+2026-12-11 12:01:55.222 [main] INFO  c.x.c.CommentLikeRedisMqIntegrationTest - No active profile set, falling back to 1 default profile: "dev"
+2026-12-11 12:01:55.270 [main] WARN  c.a.c.n.c.NacosConfigDataLoader - [Nacos Config] config[dataId=comment.properties, group=DEFAULT_GROUP] is empty
+2026-12-11 12:01:58.330 [main] INFO  o.s.d.r.c.RepositoryConfigurationDelegate - Multiple Spring Data modules found, entering strict repository configuration mode
+2026-12-11 12:01:58.337 [main] INFO  o.s.d.r.c.RepositoryConfigurationDelegate - Bootstrapping Spring Data Redis repositories in DEFAULT mode.
+2026-12-11 12:01:58.456 [main] INFO  o.s.d.r.c.RepositoryConfigurationDelegate - Finished Spring Data repository scanning in 66 ms. Found 0 Redis repository interfaces.
+2026-12-11 12:01:59.492 [main] INFO  o.s.cloud.context.scope.GenericScope - BeanFactory id=c9333538-7e68-3765-ba54-0b4fa4e68fb4
+2026-12-11 12:02:00.745 [main] WARN  o.s.c.s.PostProcessorRegistrationDelegate$BeanPostProcessorChecker - Bean 'org.apache.rocketmq.spring.autoconfigure.ListenerContainerConfiguration' of type [org.apache.rocketmq.spring.autoconfigure.ListenerContainerConfiguration$$SpringCGLIB$$0] is not eligible for getting processed by all BeanPostProcessors (for example: not eligible for auto-proxying). Is this bean getting eagerly injected/applied to a currently created BeanPostProcessor [org.apache.rocketmq.spring.annotation.RocketMQMessageListenerBeanPostProcessor]? Check the corresponding BeanPostProcessor declaration and its dependencies/advisors. If this bean does not have to be post-processed, declare it with ROLE_INFRASTRUCTURE.
+2026-12-11 12:02:00.756 [main] WARN  o.s.c.s.PostProcessorRegistrationDelegate$BeanPostProcessorChecker - Bean 'org.apache.rocketmq.spring.autoconfigure.MessageConverterConfiguration' of type [org.apache.rocketmq.spring.autoconfigure.MessageConverterConfiguration$$SpringCGLIB$$0] is not eligible for getting processed by all BeanPostProcessors (for example: not eligible for auto-proxying). Is this bean getting eagerly injected/applied to a currently created BeanPostProcessor [org.apache.rocketmq.spring.annotation.RocketMQMessageListenerBeanPostProcessor]? Check the corresponding BeanPostProcessor declaration and its dependencies/advisors. If this bean does not have to be post-processed, declare it with ROLE_INFRASTRUCTURE.
+2026-12-11 12:02:01.028 [main] WARN  o.s.c.s.PostProcessorRegistrationDelegate$BeanPostProcessorChecker - Bean 'createRocketMQMessageConverter' of type [org.apache.rocketmq.spring.support.RocketMQMessageConverter] is not eligible for getting processed by all BeanPostProcessors (for example: not eligible for auto-proxying). Is this bean getting eagerly injected/applied to a currently created BeanPostProcessor [org.apache.rocketmq.spring.annotation.RocketMQMessageListenerBeanPostProcessor]? Check the corresponding BeanPostProcessor declaration and its dependencies/advisors. If this bean does not have to be post-processed, declare it with ROLE_INFRASTRUCTURE.
+2026-12-11 12:02:01.042 [main] WARN  o.s.c.s.PostProcessorRegistrationDelegate$BeanPostProcessorChecker - Bean 'org.springframework.cloud.commons.config.CommonsConfigAutoConfiguration' of type [org.springframework.cloud.commons.config.CommonsConfigAutoConfiguration] is not eligible for getting processed by all BeanPostProcessors (for example: not eligible for auto-proxying). Is this bean getting eagerly injected/applied to a currently created BeanPostProcessor [org.apache.rocketmq.spring.annotation.RocketMQMessageListenerBeanPostProcessor]? Check the corresponding BeanPostProcessor declaration and its dependencies/advisors. If this bean does not have to be post-processed, declare it with ROLE_INFRASTRUCTURE.
+2026-12-11 12:02:01.067 [main] WARN  o.s.c.s.PostProcessorRegistrationDelegate$BeanPostProcessorChecker - Bean 'org.springframework.cloud.client.loadbalancer.LoadBalancerDefaultMappingsProviderAutoConfiguration' of type [org.springframework.cloud.client.loadbalancer.LoadBalancerDefaultMappingsProviderAutoConfiguration] is not eligible for getting processed by all BeanPostProcessors (for example: not eligible for auto-proxying). Is this bean getting eagerly injected/applied to a currently created BeanPostProcessor [org.apache.rocketmq.spring.annotation.RocketMQMessageListenerBeanPostProcessor]? Check the corresponding BeanPostProcessor declaration and its dependencies/advisors. If this bean does not have to be post-processed, declare it with ROLE_INFRASTRUCTURE.
+2026-12-11 12:02:01.070 [main] WARN  o.s.c.s.PostProcessorRegistrationDelegate$BeanPostProcessorChecker - Bean 'loadBalancerClientsDefaultsMappingsProvider' of type [org.springframework.cloud.client.loadbalancer.LoadBalancerDefaultMappingsProviderAutoConfiguration$$Lambda$1289/0x000002529678d108] is not eligible for getting processed by all BeanPostProcessors (for example: not eligible for auto-proxying). Is this bean getting eagerly injected/applied to a currently created BeanPostProcessor [org.apache.rocketmq.spring.annotation.RocketMQMessageListenerBeanPostProcessor]? Check the corresponding BeanPostProcessor declaration and its dependencies/advisors. If this bean does not have to be post-processed, declare it with ROLE_INFRASTRUCTURE.
+2026-12-11 12:02:01.080 [main] WARN  o.s.c.s.PostProcessorRegistrationDelegate$BeanPostProcessorChecker - Bean 'defaultsBindHandlerAdvisor' of type [org.springframework.cloud.commons.config.DefaultsBindHandlerAdvisor] is not eligible for getting processed by all BeanPostProcessors (for example: not eligible for auto-proxying). Is this bean getting eagerly injected/applied to a currently created BeanPostProcessor [org.apache.rocketmq.spring.annotation.RocketMQMessageListenerBeanPostProcessor]? Check the corresponding BeanPostProcessor declaration and its dependencies/advisors. If this bean does not have to be post-processed, declare it with ROLE_INFRASTRUCTURE.
+2026-12-11 12:02:01.103 [main] WARN  o.s.c.s.PostProcessorRegistrationDelegate$BeanPostProcessorChecker - Bean 'rocketmq-org.apache.rocketmq.spring.autoconfigure.RocketMQProperties' of type [org.apache.rocketmq.spring.autoconfigure.RocketMQProperties] is not eligible for getting processed by all BeanPostProcessors (for example: not eligible for auto-proxying). Is this bean getting eagerly injected/applied to a currently created BeanPostProcessor [org.apache.rocketmq.spring.annotation.RocketMQMessageListenerBeanPostProcessor]? Check the corresponding BeanPostProcessor declaration and its dependencies/advisors. If this bean does not have to be post-processed, declare it with ROLE_INFRASTRUCTURE.
+2026-12-11 12:02:01.110 [main] WARN  o.s.c.s.PostProcessorRegistrationDelegate$BeanPostProcessorChecker - Bean 'rocketMQMessageListenerContainerRegistrar' of type [org.apache.rocketmq.spring.support.RocketMQMessageListenerContainerRegistrar] is not eligible for getting processed by all BeanPostProcessors (for example: not eligible for auto-proxying). Is this bean getting eagerly injected/applied to a currently created BeanPostProcessor [org.apache.rocketmq.spring.annotation.RocketMQMessageListenerBeanPostProcessor]? Check the corresponding BeanPostProcessor declaration and its dependencies/advisors. If this bean does not have to be post-processed, declare it with ROLE_INFRASTRUCTURE.
+2026-12-11 12:02:02.845 [main] INFO  o.s.c.o.FeignClientFactoryBean - For 'kv' URL not provided. Will try picking an instance via load-balancing.
+2026-12-11 12:02:11.109 [main] INFO  o.a.r.s.s.RocketMQMessageListenerContainerRegistrar - Register the listener to container, listenerBeanName:deleteCommentConsumer, containerBeanName:org.apache.rocketmq.spring.support.DefaultRocketMQListenerContainer_1
+2026-12-11 12:02:11.210 [main] INFO  o.s.c.o.FeignClientFactoryBean - For 'user' URL not provided. Will try picking an instance via load-balancing.
+2026-12-11 12:02:11.281 [main] INFO  o.s.c.o.FeignClientFactoryBean - For 'distributed-id-generator' URL not provided. Will try picking an instance via load-balancing.
+2026-12-11 12:02:12.286 [main] INFO  o.a.r.s.s.RocketMQMessageListenerContainerRegistrar - Register the listener to container, listenerBeanName:deleteCommentLocalCacheConsumer, containerBeanName:org.apache.rocketmq.spring.support.DefaultRocketMQListenerContainer_2
+2026-12-11 12:02:18.957 [main] INFO  o.s.cloud.commons.util.InetUtils - Cannot determine local hostname
+2026-12-11 12:02:22.428 [main] INFO  o.a.r.s.s.DefaultRocketMQListenerContainer - running container: DefaultRocketMQListenerContainer{consumerGroup='xiaohashu_group_DeleteCommentTopic', namespace='', namespaceV2='', nameServer='127.0.0.1:9876', topic='DeleteCommentTopic', consumeMode=CONCURRENTLY, selectorType=TAG, selectorExpression='DELETE_COMMENT', messageModel=CLUSTERING', tlsEnable=false, instanceName=DEFAULT}
+2026-12-11 12:02:25.382 [main] INFO  o.a.r.s.s.DefaultRocketMQListenerContainer - running container: DefaultRocketMQListenerContainer{consumerGroup='xiaohashu_group_DeleteCommentDetailLocalCacheTopic', namespace='', namespaceV2='', nameServer='127.0.0.1:9876', topic='DeleteCommentDetailLocalCacheTopic', consumeMode=CONCURRENTLY, selectorType=TAG, selectorExpression='DELETE_COMMENT', messageModel=BROADCASTING', tlsEnable=false, instanceName=DEFAULT}
+2026-12-11 12:02:29.881 [main] INFO  c.x.c.CommentLikeRedisMqIntegrationTest - Started CommentLikeRedisMqIntegrationTest in 45.412 seconds (process running for 52.017)
+2026-12-11 12:02:29.899 [main] INFO  c.a.n.client.config.impl.CacheData - config listener notify warn timeout millis use default 60000 millis 
+2026-12-11 12:02:29.900 [main] INFO  c.a.n.client.config.impl.CacheData - nacos.cache.data.init.snapshot = true 
+2026-12-11 12:02:29.901 [main] INFO  c.a.n.c.config.impl.ClientWorker - [Config-fixed-xiaohongshu-127.0.0.1_8848] [subscribe] comment.properties+DEFAULT_GROUP+xiaohongshu
+2026-12-11 12:02:29.938 [main] INFO  c.a.n.client.config.impl.CacheData - [Config-fixed-xiaohongshu-127.0.0.1_8848] [add-listener] ok, tenant=xiaohongshu, dataId=comment.properties, group=DEFAULT_GROUP, cnt=1
+2026-12-11 12:02:29.939 [main] INFO  c.a.c.n.r.NacosContextRefresher - [Nacos Config] Listening config: dataId=comment.properties, group=DEFAULT_GROUP
+2026-12-11 12:02:30.032 [main] INFO  com.zaxxer.hikari.HikariDataSource - HikariPool-1 - Starting...
+2026-12-11 12:02:31.508 [main] INFO  com.zaxxer.hikari.pool.HikariPool - HikariPool-1 - Added connection com.mysql.cj.jdbc.ConnectionImpl@6a73f164
+2026-12-11 12:02:31.556 [main] INFO  com.zaxxer.hikari.HikariDataSource - HikariPool-1 - Start completed.
+Java HotSpot(TM) 64-Bit Server VM warning: Sharing is only supported for boot loader classes because bootstrap classpath has been appended
+2026-12-11 12:02:34.282 [main] INFO  o.s.c.o.FeignClientFactoryBean - For 'comment' URL not provided. Will try picking an instance via load-balancing.
+2026-12-11 12:02:37.280 [ConsumeMessageThread_xiaohashu_comment_group_CommentLikeUnlikeTopic_1] INFO  c.x.comment.retry.SendMqRetryHelper - ==> �?始异步发�? MQ, Topic: DeleteCommentDetailLocalCacheTopic, Tag: DELETE_COMMENT, publishCommentMqDTO: CommentDTO(noteId=null, contentId=null, commentId=8000000077241952200, contentEmpty=null, content=null, imageUrl=null, replyCommentId=null, parentCommentId=null, level=0, replyUserId=null, createTime=null, creatorId=null, yearMonth=null)
+2026-12-11 12:02:37.365 [AsyncSenderExecutor_1] WARN  c.x.comment.retry.SendMqRetryHelper - MQ 异步发�?�失败，转入自定义重�?, Topic: DeleteCommentDetailLocalCacheTopic, Tag: DELETE_COMMENT
+org.apache.rocketmq.client.exception.MQClientException: No route info of this topic: DeleteCommentDetailLocalCacheTopic
+See https://rocketmq.apache.org/docs/bestPractice/06FAQ for further details.
+	at org.apache.rocketmq.client.impl.producer.DefaultMQProducerImpl.sendDefaultImpl(DefaultMQProducerImpl.java:890)
+	at org.apache.rocketmq.client.impl.producer.DefaultMQProducerImpl.access$400(DefaultMQProducerImpl.java:101)
+	at org.apache.rocketmq.client.impl.producer.DefaultMQProducerImpl$4.run(DefaultMQProducerImpl.java:564)
+	at java.base/java.util.concurrent.Executors$RunnableAdapter.call(Executors.java:539)
+	at java.base/java.util.concurrent.FutureTask.run(FutureTask.java:264)
+	at java.base/java.util.concurrent.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:1136)
+	at java.base/java.util.concurrent.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:635)
+	at java.base/java.lang.Thread.run(Thread.java:842)
+2026-12-11 12:02:38.215 [ConsumeMessageThread_xiaohashu_comment_group_CommentLikeUnlikeTopic_2] INFO  c.x.comment.retry.SendMqRetryHelper - ==> �?始异步发�? MQ, Topic: DeleteCommentDetailLocalCacheTopic, Tag: DELETE_COMMENT, publishCommentMqDTO: CommentDTO(noteId=null, contentId=null, commentId=8000000077241952200, contentEmpty=null, content=null, imageUrl=null, replyCommentId=null, parentCommentId=null, level=0, replyUserId=null, createTime=null, creatorId=null, yearMonth=null)
+2026-12-11 12:02:38.227 [AsyncSenderExecutor_2] WARN  c.x.comment.retry.SendMqRetryHelper - MQ 异步发�?�失败，转入自定义重�?, Topic: DeleteCommentDetailLocalCacheTopic, Tag: DELETE_COMMENT
+org.apache.rocketmq.client.exception.MQClientException: No route info of this topic: DeleteCommentDetailLocalCacheTopic
+See https://rocketmq.apache.org/docs/bestPractice/06FAQ for further details.
+	at org.apache.rocketmq.client.impl.producer.DefaultMQProducerImpl.sendDefaultImpl(DefaultMQProducerImpl.java:890)
+	at org.apache.rocketmq.client.impl.producer.DefaultMQProducerImpl.access$400(DefaultMQProducerImpl.java:101)
+	at org.apache.rocketmq.client.impl.producer.DefaultMQProducerImpl$4.run(DefaultMQProducerImpl.java:564)
+	at java.base/java.util.concurrent.Executors$RunnableAdapter.call(Executors.java:539)
+	at java.base/java.util.concurrent.FutureTask.run(FutureTask.java:264)
+	at java.base/java.util.concurrent.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:1136)
+	at java.base/java.util.concurrent.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:635)
+	at java.base/java.lang.Thread.run(Thread.java:842)
+2026-12-11 12:02:39.300 [ConsumeMessageThread_xiaohashu_comment_group_CommentLikeUnlikeTopic_4] INFO  c.x.comment.retry.SendMqRetryHelper - ==> �?始异步发�? MQ, Topic: DeleteCommentDetailLocalCacheTopic, Tag: DELETE_COMMENT, publishCommentMqDTO: CommentDTO(noteId=null, contentId=null, commentId=8000000077241952201, contentEmpty=null, content=null, imageUrl=null, replyCommentId=null, parentCommentId=null, level=0, replyUserId=null, createTime=null, creatorId=null, yearMonth=null)
+2026-12-11 12:02:39.324 [AsyncSenderExecutor_3] WARN  c.x.comment.retry.SendMqRetryHelper - MQ 异步发�?�失败，转入自定义重�?, Topic: DeleteCommentDetailLocalCacheTopic, Tag: DELETE_COMMENT
+org.apache.rocketmq.client.exception.MQClientException: No route info of this topic: DeleteCommentDetailLocalCacheTopic
+See https://rocketmq.apache.org/docs/bestPractice/06FAQ for further details.
+	at org.apache.rocketmq.client.impl.producer.DefaultMQProducerImpl.sendDefaultImpl(DefaultMQProducerImpl.java:890)
+	at org.apache.rocketmq.client.impl.producer.DefaultMQProducerImpl.access$400(DefaultMQProducerImpl.java:101)
+	at org.apache.rocketmq.client.impl.producer.DefaultMQProducerImpl$4.run(DefaultMQProducerImpl.java:564)
+	at java.base/java.util.concurrent.Executors$RunnableAdapter.call(Executors.java:539)
+	at java.base/java.util.concurrent.FutureTask.run(FutureTask.java:264)
+	at java.base/java.util.concurrent.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:1136)
+	at java.base/java.util.concurrent.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:635)
+	at java.base/java.lang.Thread.run(Thread.java:842)
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 58.70 s -- in com.xiaohongshu.comment.CommentLikeRedisMqIntegrationTest
+2026-12-11 12:02:39.831 [Thread-2] INFO  c.a.n.c.executor.ThreadPoolManager - [ThreadPoolManager] Start destroying ThreadPool
+2026-12-11 12:02:39.832 [Thread-2] INFO  c.a.n.c.executor.ThreadPoolManager - [ThreadPoolManager] Completed destruction of ThreadPool
+2026-12-11 12:02:39.832 [Thread-10] INFO  c.a.nacos.common.notify.NotifyCenter - [NotifyCenter] Start destroying Publisher
+2026-12-11 12:02:39.833 [Thread-8] INFO  c.a.n.c.http.HttpClientBeanHolder - [HttpClientBeanHolder] Start destroying common HttpClient
+2026-12-11 12:02:39.834 [nacos.publisher-com.alibaba.nacos.client.config.impl.ConfigFuzzyWatchNotifyEvent] ERROR c.a.nacos.common.notify.NotifyCenter - Event listener exception : 
+java.lang.InterruptedException
+	at java.base/java.util.concurrent.locks.AbstractQueuedSynchronizer$ConditionObject.await(AbstractQueuedSynchronizer.java:1638)
+	at java.base/java.util.concurrent.ArrayBlockingQueue.take(ArrayBlockingQueue.java:420)
+	at com.alibaba.nacos.common.notify.DefaultPublisher.openEventHandler(DefaultPublisher.java:111)
+	at com.alibaba.nacos.common.notify.DefaultPublisher.run(DefaultPublisher.java:95)
+2026-12-11 12:02:39.834 [nacos.publisher-com.alibaba.nacos.client.config.impl.ConfigFuzzyWatchLoadEvent] ERROR c.a.nacos.common.notify.NotifyCenter - Event listener exception : 
+java.lang.InterruptedException
+	at java.base/java.util.concurrent.locks.AbstractQueuedSynchronizer$ConditionObject.await(AbstractQueuedSynchronizer.java:1638)
+	at java.base/java.util.concurrent.ArrayBlockingQueue.take(ArrayBlockingQueue.java:420)
+	at com.alibaba.nacos.common.notify.DefaultPublisher.openEventHandler(DefaultPublisher.java:111)
+	at com.alibaba.nacos.common.notify.DefaultPublisher.run(DefaultPublisher.java:95)
+2026-12-11 12:02:39.834 [Thread-10] INFO  c.a.nacos.common.notify.NotifyCenter - [NotifyCenter] Completed destruction of Publisher
+2026-12-11 12:02:39.834 [nacos.publisher-com.alibaba.nacos.common.notify.SlowEvent] ERROR c.a.nacos.common.notify.NotifyCenter - Event listener exception : 
+java.lang.InterruptedException
+	at java.base/java.util.concurrent.locks.AbstractQueuedSynchronizer$ConditionObject.await(AbstractQueuedSynchronizer.java:1638)
+	at java.base/java.util.concurrent.ArrayBlockingQueue.take(ArrayBlockingQueue.java:420)
+	at com.alibaba.nacos.common.notify.DefaultPublisher.openEventHandler(DefaultPublisher.java:111)
+	at com.alibaba.nacos.common.notify.DefaultPublisher.run(DefaultPublisher.java:95)
+[INFO] 
+[INFO] Results:
+[INFO] 
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0
+[INFO] 
+[INFO] ------------------------------------------------------------------------
+[INFO] Reactor Summary for xiaohongshu 0.0.1-SNAPSHOT:
+[INFO] 
+[INFO] xiaohongshu ........................................ SUCCESS [  0.969 s]
+[INFO] framework .......................................... SUCCESS [  0.543 s]
+[INFO] spring-boot-starter-jackson ........................ SUCCESS [  2.420 s]
+[INFO] common ............................................. SUCCESS [  0.947 s]
+[INFO] nacos-config-compat ................................ SUCCESS [  1.109 s]
+[INFO] spring-boot-starter-biz-operationlog ............... SUCCESS [  0.868 s]
+[INFO] user ............................................... SUCCESS [  0.554 s]
+[INFO] user-api ........................................... SUCCESS [  0.990 s]
+[INFO] distributed-id-generator ........................... SUCCESS [  0.274 s]
+[INFO] distributed-id-generator-api ....................... SUCCESS [  0.464 s]
+[INFO] comment ............................................ SUCCESS [  0.374 s]
+[INFO] comment-api ........................................ SUCCESS [  5.109 s]
+[INFO] kv ................................................. SUCCESS [  0.559 s]
+[INFO] kv-api ............................................. SUCCESS [  0.614 s]
+[INFO] comment-biz ........................................ SUCCESS [01:36 min]
+[INFO] ------------------------------------------------------------------------
+[INFO] BUILD SUCCESS
+[INFO] ------------------------------------------------------------------------
+[INFO] Total time:  01:54 min
+[INFO] Finished at: 2026-12-11T12:02:53+08:00
+[INFO] ------------------------------------------------------------------------
