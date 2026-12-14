@@ -575,7 +575,7 @@ public class CommentServiceImpl implements CommentService {
             }
             if (comment.getReplyCommentId() != null
                     && !Objects.equals(comment.getReplyCommentId(), comment.getParentId())
-                    && comment.getReplyUserId() != null) {
+                    && comment.getReplyUserId() != null && comment.getReplyUserId() > 0) {
                 userIds.add(comment.getReplyUserId());
             }
         }
@@ -820,7 +820,7 @@ public class CommentServiceImpl implements CommentService {
         all.addAll(firstReplies);
         LinkedHashSet<Long> userIds = all.stream().map(TComment::getUserId).filter(Objects::nonNull)
                 .collect(Collectors.toCollection(LinkedHashSet::new));
-        all.stream().map(TComment::getReplyUserId).filter(Objects::nonNull).forEach(userIds::add);
+        all.stream().map(TComment::getReplyUserId).filter(id -> id != null && id > 0).forEach(userIds::add);
         List<FindCommentContentReqDTO> contentKeys = all.stream()
                 .filter(c -> !Boolean.TRUE.equals(c.getIsContentEmpty()) && c.getContentUuid() != null)
                 .map(c -> new FindCommentContentReqDTO(c.getCreateTime().format(DateTimeFormatter.ofPattern("yyyy-MM")), c.getContentUuid()))

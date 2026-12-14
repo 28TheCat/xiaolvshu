@@ -83,7 +83,7 @@ public class DeleteCommentConsumer implements RocketMQListener<MessageExt> {
         List<TComment> children = commentMapper.selectChildrenByParentId(rootId);
         removeCommentContents(children);
         List<Long> childIds = children.stream().map(TComment::getId).filter(Objects::nonNull).toList();
-        commentLikeMapper.deleteByCommentIds(childIds);
+        if (!childIds.isEmpty()) commentLikeMapper.deleteByCommentIds(childIds);
         int deleted = childIds.isEmpty() ? 0 : commentMapper.deleteByIds(childIds);
         cleanCommentCaches(event, children, true);
         log.info("一级评论删除后续处理完成, commentId: {}, deletedChildCount: {}", rootId, deleted);
