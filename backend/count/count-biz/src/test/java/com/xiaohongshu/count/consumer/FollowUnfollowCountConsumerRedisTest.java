@@ -1,6 +1,7 @@
 package com.xiaohongshu.count.consumer;
 
 import org.apache.rocketmq.common.message.MessageExt;
+import org.apache.rocketmq.spring.core.RocketMQTemplate;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
@@ -42,7 +43,8 @@ class FollowUnfollowCountConsumerRedisTest {
         long followed = 9900012345678902L;
         String fansKey = "count:fans:" + followed;
         String versionKey = "count:fans-event:" + follower + ":" + followed;
-        FollowUnfollowCountConsumer consumer = new FollowUnfollowCountConsumer(redis);
+        FollowUnfollowCountConsumer consumer = new FollowUnfollowCountConsumer(
+                redis, org.mockito.Mockito.mock(RocketMQTemplate.class));
         try {
             consumer.onMessage(event(follower, followed, 1, 1000));
             consumer.onMessage(event(follower, followed, 1, 1000));

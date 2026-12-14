@@ -13,7 +13,7 @@ import lombok.NoArgsConstructor;
 @Builder
 public class FindFollowingListReqVO {
 
-    @NotNull(message = "查询用户 ID 不能为空")
+    // 省略时由控制器使用网关传递的当前用户 ID。
     @Positive(message = "查询用户 ID 必须大于 0")
     private Long userId;
 

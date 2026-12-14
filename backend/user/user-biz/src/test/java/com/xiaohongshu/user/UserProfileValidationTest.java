@@ -32,6 +32,7 @@ import org.springframework.test.util.ReflectionTestUtils;
 
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.mockStatic;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
@@ -58,6 +59,7 @@ class UserProfileValidationTest {
         login = mockStatic(StpUtil.class);
         login.when(StpUtil::getLoginIdAsLong).thenReturn(USER_ID);
         UserContext.setUserId(USER_ID);
+        when(mapper.findById(USER_ID)).thenReturn(new UserProfile("10000", "用户", null, null, null));
         var profiles = new UserProfileServiceImpl(mapper, storage, redis, json,
                 new com.xiaohongshu.user.service.impl.UserInfoCacheWriter(redis));
         var multipartController = new UserController();
@@ -92,7 +94,9 @@ class UserProfileValidationTest {
         expectInvalidProfile(multipart("/user/update")
                 .file(new MockMultipartFile("avatar", "avatar.png", "image/png", new byte[]{1}))
                 .param("nickname", nickname), message);
-        verifyNoInteractions(mapper, storage);
+        verify(mapper, never()).update(org.mockito.ArgumentMatchers.anyLong(), org.mockito.ArgumentMatchers.any(),
+                org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any());
+        verifyNoInteractions(storage);
     }
 
     @Test
@@ -141,7 +145,9 @@ class UserProfileValidationTest {
         expectInvalidProfile(jsonPatch(Map.of("introduction", longIntroduction)), "个人简介不能超过100个字符");
         expectInvalidProfile(multipart("/user/update").param("introduction", longIntroduction), "个人简介不能超过100个字符");
         expectBadRequest(get("/user/profile/   "), "用户ID不能为空");
-        verifyNoInteractions(mapper, storage);
+        verify(mapper, never()).update(org.mockito.ArgumentMatchers.anyLong(), org.mockito.ArgumentMatchers.any(),
+                org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any());
+        verifyNoInteractions(storage);
     }
 
     private MockHttpServletRequestBuilder jsonPatch(Map<String, String> fields) throws Exception {

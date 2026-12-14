@@ -6,27 +6,27 @@ import com.xiaohongshu.auth.exception.GlobalExceptionHandler;
 import com.xiaohongshu.common.BizException;
 import com.xiaohongshu.common.CommonErrorCode;
 import com.xiaohongshu.common.Response;
-import com.xiaohongshu.common.SessionVersionGuard;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import org.junit.jupiter.api.Test;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
-import org.springframework.context.annotation.Import;
-import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
+import org.junit.jupiter.api.BeforeEach;
+import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.web.bind.annotation.*;
 
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
-@WebMvcTest(controllers = GlobalExceptionHandlerTest.TestController.class)
-@Import({GlobalExceptionHandler.class, GlobalExceptionHandlerTest.TestController.class})
 class GlobalExceptionHandlerTest {
-    @Autowired MockMvc mvc;
-    @MockitoBean com.xiaohongshu.auth.config.SaTokenWebConfig securityConfig;
-    @MockitoBean SessionVersionGuard sessionVersionGuard;
+    private MockMvc mvc;
+
+    @BeforeEach
+    void setUp() {
+        mvc = MockMvcBuilders.standaloneSetup(new TestController())
+                .setControllerAdvice(new GlobalExceptionHandler())
+                .build();
+    }
 
     record Input(@NotBlank String name, @NotNull Integer age) {}
 

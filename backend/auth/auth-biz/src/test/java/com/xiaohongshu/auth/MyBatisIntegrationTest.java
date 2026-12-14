@@ -1,6 +1,6 @@
 package com.xiaohongshu.auth;
 
-import org.apache.ibatis.annotations.Mapper;
+import com.xiaohongshu.auth.mapper.generated.SampleMapper;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -22,15 +22,4 @@ class MyBatisIntegrationTest {
         assertThat(mapper.find(1).getDisplayName()).isEqualTo("MyBatis");
     }
 
-    @Mapper
-    interface SampleMapper {
-        String findName(int id);
-        Sample find(int id);
-    }
-
-    public static class Sample {
-        private String displayName;
-        public String getDisplayName() { return displayName; }
-        public void setDisplayName(String displayName) { this.displayName = displayName; }
-    }
 }

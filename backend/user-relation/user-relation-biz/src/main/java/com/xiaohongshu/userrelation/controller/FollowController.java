@@ -82,6 +82,12 @@ public class FollowController {
     public com.xiaohongshu.common.response.PageResponse<com.xiaohongshu.userrelation.model.vo.FindFollowingUserRspVO> followingList(
             @Valid @RequestBody FindFollowingListReqVO request,
             @RequestHeader(value = GlobalConstants.USER_ID_HEADER, required = false) Long currentUserId) {
+        if (request.getUserId() == null) {
+            if (currentUserId == null || currentUserId <= 0) {
+                throw new ResponseStatusException(HttpStatus.UNAUTHORIZED);
+            }
+            request.setUserId(currentUserId);
+        }
         var response = relations.findFollowingList(request);
         if (currentUserId != null && response.getData() != null) {
             response.getData().forEach(user -> setRelationshipState(user, currentUserId));
