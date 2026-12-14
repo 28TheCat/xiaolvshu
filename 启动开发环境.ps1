@@ -1,30 +1,44 @@
-﻿$ErrorActionPreference = 'Stop'
-
+﻿[CmdletBinding(DefaultParameterSetName = 'Start')]
+param(
+    [Parameter(ParameterSetName = 'Check')][switch]$Check,
+    [Parameter(ParameterSetName = 'Stop')][switch]$Stop,
+    [Parameter(ParameterSetName = 'Docker')][switch]$DockerOnly
+)
+$ErrorActionPreference = 'Stop'
 Set-Location -LiteralPath $PSScriptRoot
+$env:PYTHONIOENCODING = 'utf-8'
 
-function Invoke-Docker {
-    param([Parameter(Mandatory = $true)][string[]]$Arguments)
-
-    & docker @Arguments
-    if ($LASTEXITCODE -ne 0) {
-        throw "Docker 命令失败：docker $($Arguments -join ' ')"
-    }
+if ($Check) {
+    & py -3 -B -u scripts/stack.py check
+    exit $LASTEXITCODE
+}
+if ($DockerOnly) {
+    & py -3 -B scripts/dev.py compose up -d
+    exit $LASTEXITCODE
 }
 
+[void][System.IO.Directory]::CreateDirectory((Join-Path $PSScriptRoot 'logs'))
+$lock = [System.IO.File]::Open((Join-Path $PSScriptRoot 'logs/dev.lock'),
+    'OpenOrCreate', 'ReadWrite', 'None')
 try {
-    Invoke-Docker -Arguments @('info', '--format', '{{.ServerVersion}}')
-
-    Write-Host '启动小红书开发依赖...'
-    & py -3 (Join-Path $PSScriptRoot 'scripts/dev.py') compose up -d
-    if ($LASTEXITCODE -ne 0) {
-        throw '启动 Docker Compose 失败。'
+    if ($Stop) {
+        $backend = [regex]::Escape((Join-Path $PSScriptRoot 'backend\'))
+        $vite = [regex]::Escape((Join-Path $PSScriptRoot 'frontend\node_modules\vite\bin\vite.js'))
+        $apps = Get-CimInstance Win32_Process -Filter "Name='java.exe' OR Name='node.exe'" |
+            Where-Object {
+                ($_.Name -eq 'java.exe' -and $_.CommandLine -match "-jar `"?$backend" -and
+                    $_.CommandLine.Contains('--xhs.dev.readiness=true')) -or
+                ($_.Name -eq 'node.exe' -and $_.CommandLine -match "$vite`"? --host 127\.0\.0\.1 --port 5173 --strictPort$")
+            }
+        foreach ($app in $apps) {
+            Write-Host "Stopping $($app.Name) PID $($app.ProcessId)"
+            Stop-Process -Id $app.ProcessId -ErrorAction Stop
+        }
+        exit 0
     }
-
-    Write-Host ''
-    Write-Host '小红书本地开发依赖已启动：'
-    Invoke-Docker -Arguments @('ps', '--filter', 'name=xiaohongshu-')
+    & py -3 -B -u scripts/stack.py start
+    exit $LASTEXITCODE
 }
-catch {
-    Write-Error $_
-    exit 1
+finally {
+    $lock.Dispose()
 }

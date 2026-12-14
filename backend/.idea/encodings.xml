@@ -1,12 +1,19 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <project version="4">
   <component name="Encoding">
+    <file url="file://$PROJECT_DIR$/auth/auth-api/src/main/java" charset="UTF-8" />
+    <file url="file://$PROJECT_DIR$/auth/auth-biz/src/main/java" charset="UTF-8" />
     <file url="file://$PROJECT_DIR$/auth/src/main/java" charset="UTF-8" />
+    <file url="file://$PROJECT_DIR$/auth/src/main/resources" charset="UTF-8" />
     <file url="file://$PROJECT_DIR$/comment/comment-api/src/main/java" charset="UTF-8" />
     <file url="file://$PROJECT_DIR$/comment/comment-biz/src/main/java" charset="UTF-8" />
     <file url="file://$PROJECT_DIR$/comment/src/main/java" charset="UTF-8" />
     <file url="file://$PROJECT_DIR$/comment/src/main/resources" charset="UTF-8" />
     <file url="file://$PROJECT_DIR$/common/src/main/java" charset="UTF-8" />
+    <file url="file://$PROJECT_DIR$/count/count-api/src/main/java" charset="UTF-8" />
+    <file url="file://$PROJECT_DIR$/count/count-biz/src/main/java" charset="UTF-8" />
+    <file url="file://$PROJECT_DIR$/count/src/main/java" charset="UTF-8" />
+    <file url="file://$PROJECT_DIR$/count/src/main/resources" charset="UTF-8" />
     <file url="file://$PROJECT_DIR$/data-align/data-align-api/src/main/java" charset="UTF-8" />
     <file url="file://$PROJECT_DIR$/data-align/data-align-biz/src/main/java" charset="UTF-8" />
     <file url="file://$PROJECT_DIR$/data-align/src/main/java" charset="UTF-8" />
@@ -30,6 +37,10 @@
     <file url="file://$PROJECT_DIR$/note/note-biz/src/main/java" charset="UTF-8" />
     <file url="file://$PROJECT_DIR$/note/src/main/java" charset="UTF-8" />
     <file url="file://$PROJECT_DIR$/note/src/main/resources" charset="UTF-8" />
+    <file url="file://$PROJECT_DIR$/notification/notification-api/src/main/java" charset="UTF-8" />
+    <file url="file://$PROJECT_DIR$/notification/notification-biz/src/main/java" charset="UTF-8" />
+    <file url="file://$PROJECT_DIR$/notification/src/main/java" charset="UTF-8" />
+    <file url="file://$PROJECT_DIR$/notification/src/main/resources" charset="UTF-8" />
     <file url="file://$PROJECT_DIR$/oss/oss-api/src/main/java" charset="UTF-8" />
     <file url="file://$PROJECT_DIR$/oss/oss-biz/src/main/java" charset="UTF-8" />
     <file url="file://$PROJECT_DIR$/oss/src/main/java" charset="UTF-8" />

@@ -15,29 +15,34 @@
         <processorPath useClasspath="false">
           <entry name="D:/maven/maven_repository/org/projectlombok/lombok/1.18.46/lombok-1.18.46.jar" />
         </processorPath>
-        <module name="search-api" />
         <module name="user-relation-api" />
         <module name="nacos-config-compat" />
-        <module name="comment-api" />
-        <module name="auth" />
-        <module name="oss-api" />
-        <module name="spring-boot-starter-jackson" />
-        <module name="comment-biz" />
+        <module name="notification-api" />
+        <module name="notification-biz" />
         <module name="spring-boot-starter-biz-operationlog" />
-        <module name="oss-biz" />
         <module name="user-relation-biz" />
-        <module name="data-align-biz" />
-        <module name="distributed-id-generator-api" />
         <module name="kv-api" />
         <module name="note-api" />
         <module name="user-api" />
         <module name="common" />
         <module name="note-biz" />
-        <module name="data-align-api" />
+        <module name="count-biz" />
         <module name="kv-biz" />
+        <module name="count-api" />
+        <module name="user-biz" />
+        <module name="search-api" />
+        <module name="auth-biz" />
+        <module name="comment-api" />
+        <module name="oss-api" />
+        <module name="spring-boot-starter-jackson" />
+        <module name="comment-biz" />
+        <module name="oss-biz" />
+        <module name="data-align-biz" />
+        <module name="distributed-id-generator-api" />
+        <module name="data-align-api" />
+        <module name="auth-api" />
         <module name="distributed-id-generator-biz" />
         <module name="search-biz" />
-        <module name="user-biz" />
         <module name="gateway" />
       </profile>
     </annotationProcessing>
@@ -48,11 +53,15 @@
   </component>
   <component name="JavacSettings">
     <option name="ADDITIONAL_OPTIONS_OVERRIDE">
-      <module name="auth" options="-parameters" />
+      <module name="auth" options="" />
+      <module name="auth-api" options="-parameters" />
+      <module name="auth-biz" options="-parameters" />
       <module name="comment" options="" />
       <module name="comment-api" options="-parameters" />
       <module name="comment-biz" options="-parameters" />
       <module name="common" options="-parameters" />
+      <module name="count-api" options="-parameters" />
+      <module name="count-biz" options="-parameters" />
       <module name="data-align-api" options="-parameters" />
       <module name="data-align-biz" options="-parameters" />
       <module name="distributed-id-generator" options="" />
@@ -65,6 +74,8 @@
       <module name="nacos-config-compat" options="-parameters" />
       <module name="note-api" options="-parameters" />
       <module name="note-biz" options="-parameters" />
+      <module name="notification-api" options="-parameters" />
+      <module name="notification-biz" options="-parameters" />
       <module name="oss-api" options="-parameters" />
       <module name="oss-biz" options="-parameters" />
       <module name="search-api" options="-parameters" />

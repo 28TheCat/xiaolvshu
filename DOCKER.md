@@ -1,8 +1,20 @@
 # Docker 中间件使用说明
 
-## 一键启动本地开发依赖
+## 一键启动本地开发环境
 
-在仓库根目录双击 `启动开发环境.cmd`，或在 PowerShell 执行 `./启动开发环境.ps1`。脚本从 `config/credentials.local.yml` 读取凭据并启动中间件。请先启动 Docker Desktop。首次使用脚本需要 Python 3 和 PyYAML，可执行 `py -3 -m pip install PyYAML`。
+先启动 Docker Desktop，准备 JDK 17（设置 `JAVA_HOME`）、Maven、Node.js、npm、Python 3.9+ 和 PyYAML（`py -3 -m pip install PyYAML`）。在仓库根目录双击 `启动开发环境.cmd`，或在 PowerShell 执行 `./启动开发环境.ps1`。成功后打开 [前端首页](http://127.0.0.1:5173/)，网关为 `http://127.0.0.1:8081`。
+
+脚本读取 `config/credentials.local.yml` 并启动 Compose。缺少 Vite 时执行 `npm ci`。每次启动都执行 Maven 全量 `clean package`（跳过测试），核对网关 JAR 中的 gRPC 版本后启动 13 个 Java 服务和 Vite。认证使用 local，其他服务使用 dev。笔记使用 8087，计数使用 8091。已在 5173 运行且首页匹配的前端会被复用。
+
+| PowerShell 命令 | 用途 |
+| --- | --- |
+| `./启动开发环境.ps1 -Check` | 立即检查中间件端口、后端和前端，失败时列出服务名和端口并返回非零退出码 |
+| `./启动开发环境.ps1 -Stop` | 停止本脚本启动的 Java 服务和 Vite，保留 Docker 容器和数据 |
+| `./启动开发环境.ps1 -DockerOnly` | 只启动 Docker 中间件，便于在 IDEA 调试 |
+
+重建前先执行 `-Stop`。手动运行的后端占用端口时，请从原启动工具停止对应实例。后端启动时，认证服务检查 `GET /` 的响应正文，其余服务使用开发参数 `--xhs.dev.readiness=true` 启用 `GET /_dev/ready`，检查 Spring 就绪状态和服务名。独立从 IDE 启动时也需添加此参数才能通过该项检查。
+
+中间件端口最多等待 180 秒，应用最多等待 300 秒。应用提前退出或检查超时会停止本轮新开的应用，保留中间件和复用的前端。构建日志在 `logs/dev/build.log`，应用日志在 `logs/dev/<服务名>.log`。检查仅在启动和手动执行时运行，不覆盖业务表结构或每条业务链路。新库还需按[通知服务说明](backend/notification/README.md)初始化相关业务表。
 
 新检出时，从 [credentials.example.yml](config/credentials.example.yml) 复制出 `config/credentials.local.yml`。填写带双引号的值，现有环境使用原来各服务的实际凭据。真实文件已加入 Git 忽略列表。
 
@@ -240,7 +252,7 @@ java -jar oss/oss-biz/target/oss-biz-0.0.1-SNAPSHOT.jar
 
 对象存储服务监听与服务注册使用相同的 Nacos 地址、命名空间和分组，服务名为 `object-storage`。服务默认注册本机地址 `127.0.0.1`；跨主机或容器部署时通过 `NACOS_DISCOVERY_IP` 设置网关可达的实例地址，并设置可达的 `STORAGE_BIND_ADDRESS`。可用 `NACOS_DISCOVERY_ENABLED=false` 禁用发现，或用 `NACOS_DISCOVERY_REGISTER_ENABLED=false` 只禁用注册。
 
-对象存储服务监听 Nacos 的 `object-storage.properties`。发布 `minio.endpoint`、`minio.bucket` 或 MinIO 凭据后，刷新作用域会重建 MinIO 客户端并确保新桶存在；正在进行的单次多步操作会继续使用同一客户端和桶。切换存储位置前先迁移原对象并保留对象 key。`storage.type` 在启动时选择策略，切换提供方需要重启。MinIO 凭据通过 `MINIO_ROOT_USER` 和 `MINIO_ROOT_PASSWORD` 注入，不要写入版本库。
+对象存储服务监听 Nacos 的 `object-storage.yaml`。发布 `minio.endpoint`、`minio.bucket` 或 MinIO 凭据后，刷新作用域会重建 MinIO 客户端并确保新桶存在；正在进行的单次多步操作会继续使用同一客户端和桶。切换存储位置前先迁移原对象并保留对象 key。`storage.type` 在启动时选择策略，切换提供方需要重启。MinIO 凭据通过 `MINIO_ROOT_USER` 和 `MINIO_ROOT_PASSWORD` 注入，不要写入版本库。
 
 用户服务通过 `FileFeignApi` 按 Nacos 服务名 `object-storage` 调用对象存储。未启用服务发现时，可在用户服务进程中通过 `USER_STORAGE_URL=http://127.0.0.1:8083` 配置内部地址。客户端通过网关验证上传。
 
@@ -366,25 +378,47 @@ AlarmInterface mailAlarmHelper(JavaMailSender sender,
 
 | 服务名 | Data ID | 导入覆盖变量 |
 | --- | --- | --- |
-| `auth` | `xiaohashu-auth`（YAML） | `NACOS_CONFIG_IMPORT` |
-| `gateway` | `gateway.properties` | `GATEWAY_NACOS_CONFIG_IMPORT` |
-| `user` | `user.properties` | `USER_NACOS_CONFIG_IMPORT` |
-| `comment` | `comment.properties` | `COMMENT_NACOS_CONFIG_IMPORT` |
-| `user-relation` | `user-relation.properties` | `USER_RELATION_NACOS_CONFIG_IMPORT` |
-| `note` | `note.properties` | `NOTE_NACOS_CONFIG_IMPORT` |
-| `count` | `count.properties` | `COUNT_NACOS_CONFIG_IMPORT` |
-| `search` | `search.properties` | `SEARCH_NACOS_CONFIG_IMPORT` |
+| `auth` | `auth.yaml` | `NACOS_CONFIG_IMPORT` |
+| `gateway` | `gateway.yaml` | `GATEWAY_NACOS_CONFIG_IMPORT` |
+| `user` | `user.yaml` | `USER_NACOS_CONFIG_IMPORT` |
+| `comment` | `comment.yaml` | `COMMENT_NACOS_CONFIG_IMPORT` |
+| `user-relation` | `user-relation.yaml` | `USER_RELATION_NACOS_CONFIG_IMPORT` |
+| `note` | `note.yaml` | `NOTE_NACOS_CONFIG_IMPORT` |
+| `count` | `count.yaml` | `COUNT_NACOS_CONFIG_IMPORT` |
+| `search` | `search.yaml` | `SEARCH_NACOS_CONFIG_IMPORT` |
 | `data-align` | `data-align.yaml` | `DATA_ALIGN_NACOS_CONFIG_IMPORT` |
 | `notification` | `notification.yaml` | `NOTIFICATION_NACOS_CONFIG_IMPORT` |
-| `object-storage` | `object-storage.properties` | `STORAGE_NACOS_CONFIG_IMPORT` |
-| `kv` | `kv.properties` | `KV_NACOS_CONFIG_IMPORT` |
-| `distributed-id-generator` | `distributed-id-generator.properties` | `ID_GENERATOR_NACOS_CONFIG_IMPORT` |
+| `object-storage` | `object-storage.yaml` | `STORAGE_NACOS_CONFIG_IMPORT` |
+| `kv` | `kv.yaml` | `KV_NACOS_CONFIG_IMPORT` |
+| `distributed-id-generator` | `distributed-id-generator.yaml` | `ID_GENERATOR_NACOS_CONFIG_IMPORT` |
+
+### Data ID 命名迁移
+
+所有服务统一使用 `<服务名>.yaml`。旧 Data ID 到新名称的映射如下：
+
+| 服务 | 旧 Data ID | 新 Data ID |
+| --- | --- | --- |
+| `auth` | `xiaohashu-auth` | `auth.yaml` |
+| `gateway` | `gateway.properties` | `gateway.yaml` |
+| `user` | `user.properties` | `user.yaml` |
+| `comment` | `comment.properties` | `comment.yaml` |
+| `user-relation` | `user-relation.properties` | `user-relation.yaml` |
+| `note` | `note.properties` | `note.yaml` |
+| `count` | `count.properties` | `count.yaml` |
+| `search` | `search.properties` | `search.yaml` |
+| `data-align` | `data-align.yaml` | `data-align.yaml` |
+| `notification` | `notification.yaml` | `notification.yaml` |
+| `object-storage` | `object-storage.properties` | `object-storage.yaml` |
+| `kv` | `kv.properties` | `kv.yaml` |
+| `distributed-id-generator` | `distributed-id-generator.properties` | `distributed-id-generator.yaml` |
+
+迁移时先从旧 Data ID 导出配置；对 `.properties` 内容转换为等价 YAML 并检查列表、特殊字符、占位符和多行值，再以 YAML 格式发布新 Data ID。所有新配置发布并核对后，逐个重启服务，确认日志加载了新 Data ID 且关键配置生效。保留旧配置用于回滚，确认所有环境完成切换后再删除旧 Data ID。回滚时可用对应的 `*_NACOS_CONFIG_IMPORT` 环境变量临时指定旧 Data ID；认证服务使用 `NACOS_CONFIG_IMPORT`。
 
 连接参数可通过 `NACOS_SERVER_ADDR`、`NACOS_NAMESPACE`（命名空间 ID）、`NACOS_GROUP`、`NACOS_USERNAME` 和 `NACOS_PASSWORD` 设置。认证配置中心还支持 `NACOS_ACCESS_KEY` 和 `NACOS_SECRET_KEY`。凭据通过部署环境注入。跨主机或容器部署时，`NACOS_DISCOVERY_IP` 应设置为网关可达的实例地址，服务监听地址也应保证该地址可达。本机默认注册 `127.0.0.1`。
 
 无 Nacos 的本机启动可设置 `NACOS_DISCOVERY_ENABLED=false`，并在网关进程中设置 `AUTH_SERVER`、`USER_SERVER`、`STORAGE_SERVER` 为相应 HTTP 地址。动态导入默认允许使用本地配置启动，开启服务注册时仍需能连接 Nacos。
 
-在对应命名空间和分组中新建 Data ID `xiaohashu-auth`，配置格式选择 YAML，例如：
+在对应命名空间和分组中新建 Data ID `auth.yaml`，配置格式选择 YAML，例如：
 
 ```yaml
 auth:
@@ -397,7 +431,7 @@ auth:
 
 发布更新后，认证服务中的限流组件及测试接口会刷新。更换前缀会使用新的 Redis 键，原有限流计数不再沿用，因此不要把频繁更换前缀作为常规调参方式。数据库连接池、Redis 连接、Sa-Token 等其他组件的配置并不因此保证运行时生效。
 
-默认导入为 `optional:nacos:xiaohashu-auth?refreshEnabled=true&preference=remote`，Nacos 或配置缺失时允许使用本地配置启动；生产环境若必须依赖远程配置，可设置 `NACOS_CONFIG_IMPORT=nacos:xiaohashu-auth?refreshEnabled=true&preference=remote`，使首次加载失败时启动失败。远程配置优先于本地配置；可用该变量覆盖 Data ID 和导入参数，无扩展名的 Data ID 默认按 YAML 解析；同时请为不同环境使用独立命名空间或分组。测试配置禁用 Nacos，避免依赖外部配置中心。
+默认导入为 `optional:nacos:auth.yaml?refreshEnabled=true&preference=remote`，Nacos 或配置缺失时允许使用本地配置启动；生产环境若必须依赖远程配置，可设置 `NACOS_CONFIG_IMPORT=nacos:auth.yaml?refreshEnabled=true&preference=remote`，使首次加载失败时启动失败。远程配置优先于本地配置；可用该变量覆盖 Data ID 和导入参数；同时请为不同环境使用独立命名空间或分组。测试配置禁用 Nacos，避免依赖外部配置中心。
 
 ## API 网关与鉴权
 
@@ -420,7 +454,7 @@ java -jar gateway/target/gateway-0.0.1-SNAPSHOT.jar
 
 网关丢弃客户端传入的 `userId` 请求头。受保护请求通过鉴权后，网关将 Sa-Token 会话中的用户 ID 写入转发请求的 `userId` 请求头。公开接口的转发请求省略该请求头。下游仅在确认请求来自网关时使用该请求头，并继续校验角色和资源权限。请求头键名由公共模块的 `GlobalConstants.USER_ID_HEADER` 定义。
 
-网关可从 `gateway.properties` 加载路由配置。配置订阅会刷新 Spring 环境，具体组件是否重新加载取决于该组件的刷新机制。数据库连接设置在重启时应用。
+网关可从 `gateway.yaml` 加载路由配置。配置订阅会刷新 Spring 环境，具体组件是否重新加载取决于该组件的刷新机制。数据库连接设置在重启时应用。
 
 注意：认证服务默认不信任客户端转发的 IP 请求头，经过网关后其 IP 限流会把网关地址当作客户端地址，多位用户可能共享同一 IP 限额。部署时须按实际代理拓扑配置可信代理链，限制认证服务只能从可信网关访问，并确保边界代理清除或安全重建外部转发头；不要直接信任客户端提供的 `X-Forwarded-For`。部署后从两个不同来源及伪造转发头分别请求，核对 Redis 限流键是否对应真实来源，再按共享网络规模和流量调整 IP 阈值。当前仓库没有确定的生产代理拓扑，默认不会自动启用转发头解析。
 
@@ -506,5 +540,5 @@ Spring Cloud Alibaba 2025.0.0.0 在 `spring.config.import` 加载配置时存在
 
 本机 Nacos 3 通过根目录的 `compose.yml` 启动，控制台 http://127.0.0.1:18080，客户端地址 127.0.0.1:8848。Docker 命名卷保存数据和日志，Docker 重启后容器自动启动。该配置仅监听本机且关闭客户端鉴权，只适用于本地开发，不用于生产或对外开放。停止服务使用 `./dev.ps1 compose stop nacos`，不要加 `-v` 以免删除数据卷。
 
-认证服务的 `alarm.type` 默认为 `mail`，可通过环境变量 `ALARM_TYPE` 或上述 Nacos Data ID 中的 `alarm.type` 设置为 `mail` 或 `sms`；配置刷新后会重新选择实现。当前认证服务的两个实现仅记录日志并返回 true，尚未实际发送邮件或短信。此显式导入的 Data ID 不会自动拼接 profile，如需 `xiaohashu-auth-dev.yaml`，请通过 `NACOS_CONFIG_IMPORT` 显式指定。
+认证服务的 `alarm.type` 默认为 `mail`，可通过环境变量 `ALARM_TYPE` 或上述 Nacos Data ID 中的 `alarm.type` 设置为 `mail` 或 `sms`；配置刷新后会重新选择实现。当前认证服务的两个实现仅记录日志并返回 true，尚未实际发送邮件或短信。此显式导入的 Data ID 不会自动拼接 profile，如需 `auth-dev.yaml`，请通过 `NACOS_CONFIG_IMPORT` 显式指定。
 
