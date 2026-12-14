@@ -1,3 +1,4 @@
+import { parseApiJson } from './parseApiJson.js'
 import { postApi } from './index.js'
 import request from './request.js'
 import apiConfig from '@/config/api.js'
@@ -100,7 +101,7 @@ export async function getPostList(params = {}) {
           headers: {
             'Authorization': `Bearer ${localStorage.getItem('token')}`
           }
-        }).then(res => res.json())
+        }).then(res => res.text().then(parseApiJson))
 
         if (response && (response.success === true || response.code === 200) && response.data && (response.data.items || response.data.collections)) {
           const items = response.data.items || response.data.collections
@@ -122,7 +123,7 @@ export async function getPostList(params = {}) {
           headers: {
             'Authorization': `Bearer ${localStorage.getItem('token')}`
           }
-        }).then(res => res.json())
+        }).then(res => res.text().then(parseApiJson))
 
         if (response && (response.success === true || response.code === 200) && response.data && (response.data.items || response.data.posts)) {
           const items = response.data.items || response.data.posts
@@ -174,7 +175,7 @@ export async function getPostList(params = {}) {
         headers: {
           'Authorization': `Bearer ${localStorage.getItem('token')}`
         }
-      }).then(res => res.json())
+      }).then(res => res.text().then(parseApiJson))
 
       // 适配新的搜索API返回格式 - posts模式返回笔记数据
       if (response && response.code === 200 && response.data && response.data.posts && response.data.posts.data) {

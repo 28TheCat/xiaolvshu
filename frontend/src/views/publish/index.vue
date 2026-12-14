@@ -26,7 +26,11 @@
         </div>
       </div>
 
-      <form v-if="isLoggedIn" @submit.prevent="handlePublish" class="publish-form">
+      <div v-if="isLoggedIn" class="save-state" role="status">
+        {{ saveState || (!ready ? '正在读取草稿…' : '') }}
+        <button v-if="saveFailed" :disabled="busy" @click="persist(true)">重试保存</button>
+      </div>
+      <form :inert="busy || !ready" v-if="isLoggedIn" @submit.prevent="handlePublish" class="publish-form">
         <div class="upload-section">
           <!-- Tab选项 -->
           <div class="upload-tabs">
@@ -62,6 +66,7 @@
               v-if="uploadType === 'video'"
               ref="videoUploadRef"
               v-model="form.video"
+              @change="videoRevision++"
               @error="handleUploadError"
             />
           </div>
@@ -114,11 +119,11 @@
       </form>
 
       <div v-if="isLoggedIn" class="publish-actions">
-        <button class="draft-btn" :disabled="!canSaveDraft || isSavingDraft" @click="handleSaveDraft">
+        <button class="draft-btn" :disabled="!canSaveDraft || busy || !ready" @click="handleSaveDraft">
           {{ isSavingDraft ? '保存中...' : '存草稿' }}
         </button>
-        <button class="publish-btn" :disabled="!canPublish || isPublishing" @click="handlePublish">
-          {{ isPublishing ? '发布中...' : '发布' }}
+        <button class="publish-btn" :disabled="!canPublish || busy || !ready" @click="handlePublish">
+          {{ isPublishing ? '发布中...' : uploadFailed ? '重试并发布' : '发布' }}
         </button>
       </div>
     </div>
@@ -131,15 +136,15 @@
 </template>
 
 <script setup>
-import { ref, reactive, computed, onMounted, onUnmounted, watch, nextTick } from 'vue'
+import { ref, reactive, computed, onMounted, onBeforeUnmount, watch, nextTick } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import { useUserStore } from '@/stores/user'
-import { useAuthStore } from '@/stores/auth'
 import { useNavigationStore } from '@/stores/navigation'
-import { createPost, getPostDetail, updatePost, deletePost } from '@/api/posts'
+import { createPost, getPostDetail, updatePost } from '@/api/posts'
+import { readDraft, saveDraft, deleteDraft } from './localDrafts'
 import { getCategories } from '@/api/categories'
 import { useScrollLock } from '@/composables/useScrollLock'
-import { hasMentions, cleanMentions } from '@/utils/mentionParser'
+import { extractMentionUserIds } from '@/utils/mentionParser'
 import { hasStickerMarker, stripStickerMarkers, stickerMarkersToText } from '@/utils/inlineSticker'
 
 import MultiImageUpload from '@/components/MultiImageUpload.vue'
@@ -157,7 +162,6 @@ import { TEXT_IMAGE_DESC_PREFIX } from '@/config/constants.js'
 const router = useRouter()
 const route = useRoute()
 const userStore = useUserStore()
-const authStore = useAuthStore()
 const navigationStore = useNavigationStore()
 const { lock, unlock } = useScrollLock()
 
@@ -217,49 +221,112 @@ const canPublish = computed(() => {
   return false
 })
 
-const canSaveDraft = computed(() => {
-  // 草稿保存条件：有标题或内容，并且有媒体文件
-  const hasContent = form.title.trim() || form.content.trim()
-  
-  if (!hasContent) return false
-  
-  if (uploadType.value === 'image') {
-    // 检查图片上传组件是否有待上传的图片
-    if (!multiImageUploadRef.value) return false
-    return multiImageUploadRef.value.getImageCount() > 0
-  } else if (uploadType.value === 'video') {
-    // 检查视频组件是否有待上传的视频
-    if (!videoUploadRef.value) return false
-    const videoData = videoUploadRef.value.getVideoData()
-    return videoData && (videoData.uploaded || videoData.file)
-  }
-  
-  return false
+const isLoggedIn = computed(() => userStore.isLoggedIn)
+const completed = ref(false)
+const busy = computed(() => isPublishing.value || isSavingDraft.value || completed.value)
+const ready = ref(false)
+const saveState = ref('')
+const saveFailed = ref(false)
+const uploadFailed = ref(false)
+const videoRevision = ref(0)
+const owner = userStore.userInfo?.user_id
+const remoteId = route.query.mode === 'edit' ? route.query.draftId : null
+const slot = remoteId ? `remote-${remoteId}` : String(route.query.local || 'new')
+const key = [String(owner), slot]
+let active = true
+let revision = 0
+let savedMedia
+
+const canSaveDraft = computed(() => Boolean(form.title.trim() || form.content.trim() ||
+  form.images.length || form.video || form.tags.length || form.category_id))
+
+// 只保留可持久化的数据。视频的 blob URL 在刷新后会失效。
+const media = computed(() => {
+  const images = form.images.map(item => typeof item === 'string' ? item : ({
+    id: item.id, url: item.url, uploaded: item.uploaded, description: item.description,
+    preview: item.uploaded ? item.url : item.preview, file: item.uploaded ? null : item.file
+  }))
+  const data = videoUploadRef.value?.getVideoData()
+  const video = data?.file || data?.url ? {
+    name: data.name, size: data.size, uploaded: data.uploaded, url: data.url,
+    coverUrl: data.coverUrl, file: data.uploaded ? null : data.file,
+    customCoverFile: data.uploaded ? null : data.customCoverFile
+  } : null
+  return { images, video }
 })
 
-// 登录状态检查
-const isLoggedIn = computed(() => userStore.isLoggedIn)
-
-// 打开登录模态框
-const openLoginModal = () => {
-  authStore.openLoginModal()
+async function persist(force = false, target = slot) {
+  if (!ready.value || !active || completed.value || !owner) return false
+  const version = ++revision
+  const files = media.value
+  const empty = !canSaveDraft.value && !remoteId
+  saveState.value = '正在保存到本机…'
+  try {
+    if (empty) {
+      await deleteDraft(key)
+    } else {
+      await saveDraft(key, {
+        title: form.title, content: form.content, tags: [...form.tags],
+        category_id: form.category_id, type: uploadType.value, remoteId
+      }, force || savedMedia !== files ? files : null, target)
+    }
+    if (revision === version) {
+      savedMedia = empty ? null : files
+      saveFailed.value = false
+      saveState.value = empty ? '' : '已自动保存到本机'
+    }
+    return true
+  } catch {
+    if (revision === version) {
+      saveFailed.value = true
+      saveState.value = '本机保存失败，请检查浏览器存储空间'
+    }
+    return false
+  }
 }
+
+// 每次变更立即发起事务，退出时无需等待定时器。
+watch([form, uploadType, videoRevision], () => {
+  if (!busy.value) uploadFailed.value = false
+  if (!isSavingDraft.value) persist()
+}, { deep: true })
 
 onMounted(async () => {
   navigationStore.scrollToTop('instant')
-  // 先加载分类列表，确保分类数据可用
-  await loadCategories()
-  // 检查是否是编辑草稿模式
-  const draftId = route.query.draftId
-  const mode = route.query.mode
-
-  if (draftId && mode === 'edit') {
-    await loadDraftData(draftId)
+  const categoriesReady = loadCategories()
+  if (!owner) {
+    if (isLoggedIn.value) saveState.value = '无法识别当前账号，请重新登录'
+    return
   }
+  let draft
+  try {
+    draft = await readDraft(key)
+  } catch {
+    saveState.value = '无法读取本机草稿，请检查浏览器存储设置'
+  }
+  if (!active) return
+  if (draft) {
+    const { title, content, tags, category_id, images = [], video = null } = draft
+    uploadType.value = draft.type
+    Object.assign(form, { title, content, tags, category_id, images, video })
+    currentDraftId.value = draft.remoteId
+    isEditMode.value = !!draft.remoteId
+    saveState.value = '已恢复本机草稿 · 修改将自动保存'
+  } else if (remoteId) {
+    await categoriesReady
+    if (active) await loadDraftData(remoteId)
+    if (!isEditMode.value) return
+  } else if (slot !== 'new') {
+    router.replace('/draft-box')
+    return
+  }
+  await nextTick()
+  // 服务端草稿首次修改时也要写入原有媒体。
+  savedMedia = draft ? media.value : null
+  ready.value = true
 })
 
-onUnmounted(() => {
-})
+onBeforeUnmount(() => { active = false })
 
 const loadCategories = async () => {
   try {
@@ -496,128 +563,48 @@ const handleInputKeydown = (event) => {
 
 
 
+function getPostContent() {
+  const content = form.content || ''
+  const mentionUserIds = extractMentionUserIds(content)
+  if (mentionUserIds.length > 50) {
+    showMessage('每篇笔记最多可以 @ 50 位用户', 'error')
+    return null
+  }
+  return { content, mentionUserIds }
+}
+
 const handlePublish = async () => {
-
-  
-  // 验证必填字段
-  if (!form.title.trim()) {
-    showMessage('请输入标题', 'error')
-    return
-  }
-
-  if (!form.content.trim()) {
-    showMessage('请输入内容', 'error')
-    return
-  }
-
-  if (!form.category_id) {
-    showMessage('请选择分类', 'error')
-    return
-  }
-
-  // 根据上传类型验证媒体文件
-  if (uploadType.value === 'image') {
-    if (!multiImageUploadRef.value || multiImageUploadRef.value.getImageCount() === 0) {
-      showMessage('请至少上传一张图片', 'error')
-      return
-    }
-  } else if (uploadType.value === 'video') {
-    if (!videoUploadRef.value) {
-      showMessage('请选择视频文件', 'error')
-      return
-    }
-    
-    const videoData = videoUploadRef.value.getVideoData()
-    if (!videoData || (!videoData.uploaded && !videoData.file)) {
-      showMessage('请选择视频文件', 'error')
-      return
-    }
-  }
-
+  if (!ready.value || busy.value || !canPublish.value) return
+  const postContent = getPostContent()
+  if (!postContent) return
   isPublishing.value = true
-
+  uploadFailed.value = false
   try {
-    let mediaData = []
-    
-    if (uploadType.value === 'image') {
-      const imageComponent = multiImageUploadRef.value
-      if (!imageComponent) {
-        showMessage('图片组件未初始化', 'error')
-        return
-      }
-
-      // 处理图片上传
-      if (imageComponent.getImageCount() > 0) {
-        showMessage('正在上传图片...', 'info')
-        const uploadedImages = await imageComponent.uploadAllImages()
-
-        if (uploadedImages.length === 0) {
-          showMessage('图片上传失败', 'error')
-          return
-        }
-
-        mediaData = uploadedImages
-      }
-    } else {
-      // 视频上传处理
-
-      const videoComponent = videoUploadRef.value
-      if (!videoComponent) {
-        console.error('❌ 视频组件未初始化')
-        showMessage('视频组件未初始化', 'error')
-        return
-      }
-
-      // 检查是否有视频文件需要上传
-      const videoData = videoComponent.getVideoData()
-
-      
-      if (videoData && videoData.file && !videoData.uploaded) {
-
-        showMessage('正在上传视频...', 'info')
-        
-        try {
-          const uploadResult = await videoComponent.startUpload()
-
-          
-          if (uploadResult && uploadResult.success) {
-            mediaData = {
-              url: uploadResult.data.url,
-              coverUrl: uploadResult.data.coverUrl,
-              name: uploadResult.data.originalname || videoData.name,
-              size: uploadResult.data.size || videoData.size
-            }
-
-          } else {
-            console.error('❌ 视频上传失败:', uploadResult)
-            showMessage('视频上传失败: ' + (uploadResult?.message || '未知错误'), 'error')
-            return
-          }
-        } catch (error) {
-          console.error('❌ 视频上传异常:', error)
-          showMessage('视频上传失败', 'error')
-          return
-        }
-      } else if (videoData && videoData.url) {
-        // 已经上传过的视频
-
-        mediaData = {
-          url: videoData.url,
-          coverUrl: videoData.coverUrl,
-          name: videoData.name,
-          size: videoData.size
-        }
-
+    let mediaData
+    try {
+      if (uploadType.value === 'image') {
+        mediaData = await multiImageUploadRef.value.uploadAllImages()
+        if (!mediaData.length) throw new Error('请选择图片')
       } else {
-        console.error('❌ 视频数据异常:', videoData)
-        showMessage('视频数据异常', 'error')
-        return
+        const component = videoUploadRef.value
+        if (!component.getVideoData().uploaded) {
+          const result = await component.startUpload()
+          if (!result?.success) throw new Error(result?.message || '视频上传失败')
+        }
+        const { url, coverUrl, name, size } = component.getVideoData()
+        if (!url) throw new Error('视频上传失败')
+        mediaData = { url, coverUrl, name, size }
       }
+    } catch (err) {
+      uploadFailed.value = true
+      showMessage(err.message || '上传失败，请重试', 'error')
+      return
     }
+    if (!active || !isLoggedIn.value || owner !== userStore.userInfo?.user_id) return
 
     const postData = {
       title: form.title.trim(),
-      content: form.content,
+      ...postContent,
       images: uploadType.value === 'image' ? mediaData : [],
       video: uploadType.value === 'video' ? mediaData : null,
       // 「图片URL → 描述」，目前只有文字配图会带，后端写进 post_images.description
@@ -630,61 +617,31 @@ const handlePublish = async () => {
       status: 2 // 发布状态：2=待审核
     }
 
-
-
-
-    showMessage('正在发布笔记...', 'info')
-
-
-
-
-    let response
-    if (isEditMode.value && currentDraftId.value) {
-
-      response = await updatePost(currentDraftId.value, postData)
-    } else {
-      // 普通发布
-
-      response = await createPost(postData)
-    }
-
-
-
-    if (response.success) {
-      showMessage('发布成功！', 'success')
-      resetForm()
-
-      const noteId = response.data?.noteId || response.data?.id
-      setTimeout(() => {
-        if (noteId) router.push({ name: 'post_detail', query: { id: noteId } })
-        else router.push('/explore')
-      }, 800)
-    } else {
+    const response = isEditMode.value && currentDraftId.value
+      ? await updatePost(currentDraftId.value, postData)
+      : await createPost(postData)
+    if (!response.success) {
       showMessage(response.message || '发布失败', 'error')
+      return
     }
-  } catch (err) {
-    console.error('发布失败:', err)
+    completed.value = true
+    ++revision
+    try {
+      await deleteDraft(key)
+    } catch {
+      saveState.value = '已发布，本机草稿清理失败，请勿重复发布'
+      return
+    }
+    if (!active) return
+    showMessage('发布成功！', 'success')
+    const noteId = response.data?.noteId || response.data?.id
+    setTimeout(() => {
+      if (active) router.push(noteId ? { name: 'post_detail', query: { id: noteId } } : '/explore')
+    }, 800)
+  } catch {
     showMessage('发布失败，请重试', 'error')
   } finally {
     isPublishing.value = false
-  }
-}
-
-
-// 重置表单
-const resetForm = () => {
-  form.title = ''
-  form.content = ''
-  form.images = []
-  form.video = null
-  form.tags = []
-  form.category_id = null
-  
-  if (multiImageUploadRef.value) {
-    multiImageUploadRef.value.reset()
-  }
-  if (videoUploadRef.value) {
-    videoUploadRef.value.reset()
   }
 }
 
@@ -790,127 +747,17 @@ const loadDraftData = async (draftId) => {
 }
 
 const handleSaveDraft = async () => {
-  // 验证是否有内容可以保存
-  if (!form.title.trim() && !form.content.trim()) {
-    showMessage('请输入标题或内容', 'error')
-    return
-  }
-
-  // 验证是否有媒体文件
-  if (uploadType.value === 'image') {
-    if (!multiImageUploadRef.value || multiImageUploadRef.value.getImageCount() === 0) {
-      showMessage('请至少上传一张图片', 'error')
-      return
-    }
-  } else if (uploadType.value === 'video') {
-    if (!videoUploadRef.value) {
-      showMessage('请选择视频文件', 'error')
-      return
-    }
-    
-    const videoData = videoUploadRef.value.getVideoData()
-    if (!videoData || (!videoData.uploaded && !videoData.file)) {
-      showMessage('请选择视频文件', 'error')
-      return
-    }
-  }
-
+  if (!ready.value || busy.value || !canSaveDraft.value) return
   isSavingDraft.value = true
-
   try {
-    let mediaData = []
-    
-    if (uploadType.value === 'image') {
-      // 如果有图片，先上传图片
-      const imageComponent = multiImageUploadRef.value
-      if (imageComponent && imageComponent.getImageCount() > 0) {
-        showMessage('正在上传图片...', 'info')
-        const uploadedImages = await imageComponent.uploadAllImages()
-        mediaData = uploadedImages
-      }
-    } else if (uploadType.value === 'video') {
-      // 视频上传处理
-      const videoComponent = videoUploadRef.value
-      if (videoComponent) {
-        const videoData = videoComponent.getVideoData()
-        if (videoData && videoData.file && !videoData.uploaded) {
-          showMessage('正在上传视频...', 'info')
-          
-          try {
-            const uploadResult = await videoComponent.startUpload()
-            if (uploadResult && uploadResult.success) {
-              mediaData = {
-                url: uploadResult.data.url,
-                coverUrl: uploadResult.data.coverUrl,
-                name: uploadResult.data.originalname || videoData.name,
-                size: uploadResult.data.size || videoData.size
-              }
-            } else {
-              showMessage('视频上传失败: ' + (uploadResult?.message || '未知错误'), 'error')
-              return
-            }
-          } catch (error) {
-            console.error('视频上传失败:', error)
-            showMessage('视频上传失败', 'error')
-            return
-          }
-        } else if (videoData && videoData.url) {
-          // 已经上传过的视频
-          mediaData = {
-            url: videoData.url,
-            coverUrl: videoData.coverUrl,
-            name: videoData.name,
-            size: videoData.size
-          }
-        }
-      }
+    // 新笔记存入独立槽位，下一次打开发布页可以从空白开始。
+    const target = slot === 'new'
+      ? Array.from(crypto.getRandomValues(new Uint32Array(4))).join('-')
+      : slot
+    if (await persist(true, target)) {
+      completed.value = true
+      if (active) router.push('/draft-box')
     }
-
-    const draftData = {
-      title: form.title.trim() || '',
-      content: form.content || '',
-      images: uploadType.value === 'image' ? mediaData : [],
-      video: uploadType.value === 'video' ? mediaData : null,
-      imageDescriptions: uploadType.value === 'image' && multiImageUploadRef.value
-        ? multiImageUploadRef.value.getImageDescriptions()
-        : {},
-      tags: form.tags || [],
-      category_id: form.category_id || null,
-      type: uploadType.value === 'image' ? 1 : 2, // 1: 图文, 2: 视频
-      status: 1 // 草稿状态
-    }
-
-    showMessage('正在保存草稿...', 'info')
-
-    let response
-    if (isEditMode.value && currentDraftId.value) {
-      // 更新现有草稿
-      response = await updatePost(currentDraftId.value, draftData)
-    } else {
-      // 创建新草稿
-      response = await createPost(draftData)
-      if (response.success && response.data) {
-        currentDraftId.value = response.data.id
-        isEditMode.value = true
-      }
-    }
-
-    if (response.success) {
-      showMessage('草稿保存成功！', 'success')
-
-      // 清空表单
-      resetForm()
-
-      // 跳转到草稿箱页面
-      setTimeout(() => {
-        router.push('/draft-box')
-      }, 1500)
-    } else {
-      showMessage(response.message || '草稿保存失败', 'error')
-    }
-  } catch (err) {
-    console.error('草稿保存失败:', err)
-    showMessage('草稿保存失败，请重试', 'error')
   } finally {
     isSavingDraft.value = false
   }
@@ -918,6 +765,13 @@ const handleSaveDraft = async () => {
 </script>
 
 <style scoped>
+.save-state {
+  color: var(--text-secondary, #777);
+  font-size: 13px;
+  min-height: 20px;
+  margin-bottom: 8px;
+}
+
 .publish-container {
   min-height: 100vh;
   background: var(--bg-color-primary);

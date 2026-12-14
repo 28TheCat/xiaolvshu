@@ -1,7 +1,7 @@
 import { createRouter, createWebHistory } from 'vue-router'
 const layout = () => import('@/views/layout/index.vue')
 const explore = () => import('@/views/explore/index.vue')
-const publish = () => import('@/views/publish/index.vue')
+const publish = () => import('@/views/publish/PublishPage.vue')
 const notification = () => import('@/views/notification/index.vue')
 const user = () => import('@/views/user/index.vue')
 const userProfile = () => import('@/views/user/UserProfile.vue')
@@ -53,6 +53,7 @@ const router = createRouter({
         {
           path: '/explore',
           name: 'explore',
+          meta: { keepAlive: true },
           component: explore,
           children: [
             {

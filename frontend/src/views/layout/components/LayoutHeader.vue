@@ -1,16 +1,20 @@
 <script setup>
 import { computed, ref, onMounted, onUnmounted, watch, nextTick } from 'vue'
 import { useRoute } from 'vue-router'
-import { useMediaQuery } from '@vueuse/core'
+import { useMediaQuery, useWindowScroll } from '@vueuse/core'
 import SvgIcon from '@/components/SvgIcon.vue'
 import wordmark from '@/assets/imgs/xiaohongshu-wordmark.png'
 import DropdownMenu from '@/components/menu/DropdownMenu.vue'
 import CommonMenu from '@/components/menu/CommonMenu.vue'
+import SearchBox from '@/components/SearchBox.vue'
 import SearchDropdown from './SearchDropdown.vue'
 import { useSearchHistoryStore } from '@/stores/searchHistory'
 import router from '@/router'
 
 const route = useRoute()
+const props = defineProps({ exploreSearch: Boolean })
+const { y } = useWindowScroll()
+const largeSearch = computed(() => props.exploreSearch && y.value < 116)
 const searchHistoryStore = useSearchHistoryStore()
 
 const isCompact = useMediaQuery('(max-width: 695px)')
@@ -20,11 +24,20 @@ const mobileSearchOpen = ref(false)
 const showSearch = computed(() => !isCompact.value || mobileSearchOpen.value || isSearchPage.value)
 
 const searchText = ref('')
+const questionMode = ref(false)
 const showSearchDropdown = ref(false)
 const isSearchEditMode = ref(false)
 const searchDropdownRef = ref(null)
 const searchInput = ref(null)
 const searchTrigger = ref(null)
+
+watch(largeSearch, expanded => {
+    if (!expanded) {
+        showSearchDropdown.value = false
+        isSearchEditMode.value = false
+        questionMode.value = false
+    }
+})
 
 watch([isSearchPage, () => route.query.keyword], ([searchPage, keyword]) => {
     searchText.value = searchPage && typeof keyword === 'string' ? keyword : ''
@@ -34,19 +47,13 @@ watch([isSearchPage, () => route.query.keyword], ([searchPage, keyword]) => {
 }, { immediate: true })
 
 function handleSearchFocus() {
-    showSearchDropdown.value = true
+    showSearchDropdown.value = largeSearch.value
 }
 
-function handleSearchBlur() {
-    if (isSearchEditMode.value) {
-        return
+function handleSearchBlur(event) {
+    if (event.relatedTarget && !event.currentTarget.contains(event.relatedTarget) && !isSearchEditMode.value) {
+        showSearchDropdown.value = false
     }
-
-    setTimeout(() => {
-        if (!isSearchEditMode.value && document.activeElement !== searchInput.value) {
-            showSearchDropdown.value = false
-        }
-    }, 200)
 }
 
 function openMobileSearch() {
@@ -62,32 +69,24 @@ function closeMobileSearch() {
     nextTick(() => searchTrigger.value?.focus())
 }
 
-function clearInput() {
-    searchText.value = ''
-    showSearchDropdown.value = true
-    searchInput.value?.focus()
-}
-
-// 搜索功能
 function handleSearch(keyword = null) {
-    // 如果传入的是事件对象，忽略它
-    const searchKeyword = (typeof keyword === 'string' ? keyword : searchText.value).trim()
+    const text = (typeof keyword === 'string' ? keyword : searchText.value).trim()
+    if (!text) return
 
-    // 跳转到搜索结果页面的all tab（即使搜索词为空也跳转）
+    // 问题模式去掉常见问句前后缀，保留可检索的主题。
+    const searchKeyword = questionMode.value
+        ? text.replace(/^(?:请问|想问一下|想知道)\s*/, '')
+            .replace(/^(?:如何|怎么才能|怎么|怎样)\s*/, '')
+            .replace(/(?:怎么办|怎么样|吗|呢)?[？?！!。]*$/, '').trim() || text
+        : text
+
     router.push({
         name: 'search_result_tab',
-        params: { tab: 'all' },
-        query: searchKeyword ? { keyword: searchKeyword } : {}
+        params: { tab: questionMode.value ? 'posts' : 'all' },
+        query: { keyword: searchKeyword }
     })
-
-    // 如果有搜索关键词，添加到搜索历史
-    if (searchKeyword) {
-        searchHistoryStore.addSearchRecord(searchKeyword)
-        // 更新搜索框内容
-        searchText.value = searchKeyword
-    }
-
-    // 隐藏下拉菜单
+    searchHistoryStore.addSearchRecord(searchKeyword)
+    searchText.value = searchKeyword
     showSearchDropdown.value = false
 
     searchInput.value?.blur()
@@ -111,22 +110,23 @@ function handleFocusSearch() {
 // 处理搜索框键盘操作
 function handleKeyDown(event) {
     if (event.key === 'Enter') {
-        // 中文输入法选词的回车不触发搜索
-        if (event.isComposing) return
-        // 有高亮候选时回车选中候选，否则按当前输入搜索
-        if (searchDropdownRef.value && searchDropdownRef.value.selectActive()) return
-        handleSearch()
+        // 选中候选时由下拉菜单提交，避免输入框重复提交。
+        if (showSearchDropdown.value && searchDropdownRef.value?.selectActive()) {
+            event.preventDefault()
+        }
         return
     }
 
     if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
-        if (searchDropdownRef.value && searchDropdownRef.value.moveActive(event.key === 'ArrowDown' ? 1 : -1)) {
+        if (showSearchDropdown.value && searchDropdownRef.value && searchDropdownRef.value.moveActive(event.key === 'ArrowDown' ? 1 : -1)) {
             event.preventDefault()
         }
         return
     }
 
     if (event.key === 'Escape') {
+        event.preventDefault()
+        searchInput.value?.blur()
         if (isCompact.value && mobileSearchOpen.value && !isSearchPage.value) {
             closeMobileSearch()
         } else {
@@ -137,13 +137,7 @@ function handleKeyDown(event) {
 
 // 点击外部关闭搜索下拉菜单
 function handleClickOutside(event) {
-    // 如果正在编辑模式，不关闭
-    if (isSearchEditMode.value) {
-        return
-    }
-
-    // 检查点击的元素是否在搜索区域内
-    const searchContainer = event.target.closest('.search-bar-container')
+    const searchContainer = event.composedPath().some(node => node.classList?.contains('search-bar-container'))
     if (!searchContainer && showSearchDropdown.value) {
         showSearchDropdown.value = false
     }
@@ -165,23 +159,17 @@ onUnmounted(() => {
                 <img :src="wordmark" alt="小红书" width="68" height="32" />
             </RouterLink>
 
-            <div v-if="showSearch" class="search-bar-container" role="search">
-                <div class="search-bar">
-                    <input ref="searchInput" v-model="searchText" type="search"
-                        aria-label="搜索笔记或用户" placeholder="搜索小红书"
-                        @keydown="handleKeyDown" @focus="handleSearchFocus" @blur="handleSearchBlur" />
-                    <button v-if="searchText" type="button" class="icon-btn" aria-label="清除搜索"
-                        @click="clearInput">
-                        <SvgIcon name="close" width="16" height="16" />
-                    </button>
-                    <button type="button" class="icon-btn" aria-label="搜索" @click="handleSearch">
-                        <SvgIcon name="search" width="20" height="20" />
-                    </button>
-                </div>
-                <SearchDropdown ref="searchDropdownRef" :visible="showSearchDropdown" :searchText="searchText"
-                    @search="handleDropdownSearch" @edit-mode-change="handleEditModeChange"
-                    @focus-search="handleFocusSearch" @close="showSearchDropdown = false" />
+            <Teleport defer to="#explore-search" :disabled="!largeSearch">
+            <div v-if="showSearch" class="search-bar-container" :class="{ 'in-feed': largeSearch }" role="search" @focusout="handleSearchBlur">
+                <SearchBox ref="searchInput" v-model="searchText" v-model:question="questionMode"
+                    class="header-search" :expanded="largeSearch"
+                    @open="handleSearchFocus" @input-keydown="handleKeyDown" @search="handleSearch">
+                    <SearchDropdown ref="searchDropdownRef" :visible="showSearchDropdown" :searchText="searchText"
+                        @search="handleDropdownSearch" @edit-mode-change="handleEditModeChange"
+                        @focus-search="handleFocusSearch" @close="showSearchDropdown = false" />
+                </SearchBox>
             </div>
+            </Teleport>
 
             <button v-if="isCompact && mobileSearchOpen && !isSearchPage" type="button"
                 class="cancel-btn" @click="closeMobileSearch">取消</button>
@@ -240,6 +228,7 @@ onUnmounted(() => {
 }
 
 .search-bar-container {
+    height: 40px;
     min-width: 0;
     position: relative;
 }
@@ -251,41 +240,24 @@ onUnmounted(() => {
     gap: 2px;
 }
 
-.search-bar {
-    display: flex;
-    align-items: center;
-    gap: 4px;
-    height: 42px;
-    padding: 0 10px 0 16px;
-    background: var(--bg-color-secondary);
-    border: 1px solid transparent;
-    border-radius: 999px;
-    box-sizing: border-box;
-}
-
-.search-bar:focus-within {
-    border-color: var(--primary-color);
-}
-
-.search-bar input {
-    flex: 1;
+.search-bar-container .header-search {
+    position: absolute;
+    top: 0;
+    left: 50%;
+    transform: translateX(-50%);
     width: 100%;
-    min-width: 0;
-    padding: 0;
-    border: 0;
-    outline: 0;
-    background: transparent;
-    font-size: 16px;
-    color: var(--text-color-primary);
-    caret-color: var(--primary-color);
+    z-index: 2;
 }
 
-.search-bar input::-webkit-search-cancel-button {
-    display: none;
+.search-bar-container.in-feed {
+    height: auto;
 }
 
-.search-bar input::placeholder {
-    color: var(--text-color-tertiary);
+.search-bar-container.in-feed .header-search {
+    position: relative;
+    left: auto;
+    transform: none;
+    width: 100%;
 }
 
 .icon-btn {
@@ -329,19 +301,15 @@ onUnmounted(() => {
 
 @media (min-width: 961px) {
     .header-container {
-        max-width: var(--community-navigation-width);
-        padding-inline: 24px;
-        grid-template-columns: minmax(0, 1fr) clamp(420px, 34vw, 530px) minmax(0, 1fr);
+        box-sizing: border-box;
+        grid-template-columns: minmax(0, 1fr) min(46.5vw, 478px) minmax(0, 1fr);
     }
 
-    .search-bar {
-        height: 40px;
-    }
 }
 
 @media (min-width: 1424px) {
     .header-container {
-        padding-inline: 32px;
+        grid-template-columns: 1fr min(calc(33.333vw - 43px), 533px) 1fr;
     }
 }
 

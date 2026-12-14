@@ -1090,7 +1090,7 @@ const handlePaste = (event) => {
           const userId = node.getAttribute('data-user-id')
           const nickname = node.textContent.substring(1) // 去掉@符号
           if (userId && nickname) {
-            const mentionLink = createMentionLink(userId, nickname)
+            const mentionLink = createMentionLink(userId, nickname, node.dataset.mentionId)
             currentLine.appendChild(mentionLink)
           }
         } else {
@@ -1185,11 +1185,12 @@ const syncModelFromDom = () => {
   resetUserTypingFlag()
 }
 
-const createMentionLink = (userId, nickname) => {
+const createMentionLink = (userId, nickname, mentionId) => {
   const mentionLink = document.createElement('a')
   mentionLink.href = `/user/${userId}`
   mentionLink.className = 'mention-link'
   mentionLink.setAttribute('data-user-id', userId)
+  if (mentionId != null) mentionLink.dataset.mentionId = String(mentionId)
   mentionLink.textContent = `@${nickname}`
   mentionLink.contentEditable = false
   return mentionLink
@@ -1290,7 +1291,7 @@ const selectMentionUser = (user) => {
 
   if (atMarker) {
     // 创建mention链接并替换@符号
-    const mentionLink = createMentionLink(targetUserId, targetNickname)
+    const mentionLink = createMentionLink(targetUserId, targetNickname, user.id)
     atMarker.parentNode.replaceChild(mentionLink, atMarker)
 
     // 设置光标到mention链接后面
@@ -1313,7 +1314,7 @@ const selectMentionUser = (user) => {
     const marker = document.getElementById(cursorMarkerId.value)
     if (marker) {
       // 创建mention链接
-      const mentionLink = createMentionLink(targetUserId, targetNickname)
+      const mentionLink = createMentionLink(targetUserId, targetNickname, user.id)
 
       // 直接在标记节点位置插入mention链接
       marker.parentNode.insertBefore(mentionLink, marker)

@@ -33,7 +33,7 @@
             <div class="success-icon">
               <SvgIcon name="tick" width="14" height="14" />
             </div>
-            上传成功
+            {{ videoData.uploaded ? '上传成功' : videoData.name }}
           </div>
           <div v-if="customCover" class="cover-status">
             <SvgIcon name="image" width="12" height="12" />
@@ -76,7 +76,7 @@
 </template>
 
 <script setup>
-import { ref, watch } from 'vue'
+import { ref, watch, onBeforeUnmount } from 'vue'
 import SvgIcon from './SvgIcon.vue'
 import MessageToast from './MessageToast.vue'
 import { videoApi } from '@/api/video.js'
@@ -122,7 +122,15 @@ watch(() => props.modelValue, (newValue) => {
     error.value = ''
   } else if (newValue && !videoData.value) {
     // 外部设置了值，但组件没有数据，可能是从外部加载的视频
-    if (typeof newValue === 'object' && newValue.url) {
+    if (newValue.file && !newValue.uploaded) {
+      videoData.value = { ...newValue, preview: URL.createObjectURL(newValue.file) }
+      if (newValue.customCoverFile) {
+        customCoverFile.value = newValue.customCoverFile
+        customCover.value = URL.createObjectURL(newValue.customCoverFile)
+      } else {
+        generateThumbnail(newValue.file)
+      }
+    } else if (typeof newValue === 'object' && newValue.url) {
       // 如果是对象，包含url和coverUrl
       videoData.value = {
         preview: newValue.url,
@@ -143,6 +151,11 @@ watch(() => props.modelValue, (newValue) => {
       }
     }
   }
+}, { immediate: true })
+
+onBeforeUnmount(() => {
+  if (videoData.value?.preview?.startsWith('blob:')) URL.revokeObjectURL(videoData.value.preview)
+  if (customCover.value?.startsWith('blob:')) URL.revokeObjectURL(customCover.value)
 })
 
 // 触发文件选择
@@ -233,7 +246,7 @@ const handleFile = async (file) => {
     return
   }
 
-  // 创建预览
+  if (videoData.value?.preview?.startsWith('blob:')) URL.revokeObjectURL(videoData.value.preview)
   const preview = URL.createObjectURL(file)
 
   // 保存当前的自定义封面状态
@@ -283,6 +296,7 @@ const handleCoverFile = async (file) => {
 
   try {
     // 创建预览URL
+    if (customCover.value?.startsWith('blob:')) URL.revokeObjectURL(customCover.value)
     const previewUrl = URL.createObjectURL(file)
     customCover.value = previewUrl
     customCoverFile.value = file
@@ -297,7 +311,7 @@ const handleCoverFile = async (file) => {
 }
 
 // 生成视频缩略图
-const generateThumbnail = async (file) => {
+async function generateThumbnail(file) {
   try {
     const result = await generateVideoThumbnail(file, {
       useOriginalSize: true,
@@ -305,7 +319,7 @@ const generateThumbnail = async (file) => {
       seekTime: 1
     })
 
-    if (result.success && videoData.value) {
+    if (result.success && videoData.value?.file === file) {
       // 将Blob转换为File对象
       const thumbnailFile = blobToFile(result.blob, generateThumbnailFilename(file.name))
 
@@ -347,6 +361,7 @@ const startUpload = async () => {
     return { success: false, message: '没有视频文件' }
   }
 
+  error.value = ''
   isUploading.value = true
   uploadProgress.value = 0
 
@@ -370,7 +385,7 @@ const startUpload = async () => {
       thumbnailToUpload // 传递缩略图文件
     )
 
-    if (result.success) {
+    if (result.success && result.data?.url) {
       isUploading.value = false
       if (videoData.value) {
         videoData.value.uploaded = true
@@ -379,6 +394,7 @@ const startUpload = async () => {
 
         // 如果使用了自定义封面，更新显示
         if (customCoverFile.value && result.data.coverUrl) {
+          if (customCover.value?.startsWith('blob:')) URL.revokeObjectURL(customCover.value)
           customCover.value = result.data.coverUrl
         }
 
@@ -391,7 +407,7 @@ const startUpload = async () => {
       error.value = result.message || '视频上传失败'
       emit('error', error.value)
       showMessage(error.value, 'error')
-      return result // 返回失败结果
+      return { success: false, message: error.value }
     }
   } catch (err) {
     console.error('视频上传失败:', err)

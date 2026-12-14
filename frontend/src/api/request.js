@@ -1,3 +1,4 @@
+import { parseApiJson } from './parseApiJson.js'
 import axios from 'axios'
 import apiConfig from '@/config/api.js'
 import { HTTP_STATUS, ERROR_MESSAGES } from '@/config/constants.js'
@@ -7,6 +8,12 @@ import messageManager from '@/utils/messageManager.js'
 const request = axios.create({
   baseURL: apiConfig.baseURL,
   timeout: apiConfig.timeout,
+  transformResponse: [function (data, headers, status) {
+    if (typeof data === 'string' && /^\s*[\[{]/.test(data)) {
+      try { return parseApiJson(data) } catch { /* use Axios error handling */ }
+    }
+    return axios.defaults.transformResponse[0].call(this, data, headers, status)
+  }],
   headers: apiConfig.defaultHeaders
 })
 

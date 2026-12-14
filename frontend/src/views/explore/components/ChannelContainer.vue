@@ -101,6 +101,12 @@ function handleTabChange(item) {
     outline-offset: -2px;
 }
 
+@media (min-width: 961px) {
+    .channel-container {
+        justify-content: safe center;
+    }
+}
+
 @media (max-width: 960px) {
     .channel-container {
         scrollbar-width: none;

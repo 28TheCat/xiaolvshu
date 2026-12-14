@@ -151,17 +151,20 @@ onMounted(() => {
   background: var(--bg-color-primary);
   position: fixed;
   z-index: 100;
-  left: var(--community-sidebar-offset);
+  --sidebar-padding: 12px;
+  left: calc(var(--community-sidebar-offset) - var(--sidebar-padding));
   top: 72px;
   height: calc(100vh - 72px);
   overflow: visible;
-  padding: 12px 12px;
+  padding: var(--sidebar-padding);
   justify-content: space-between;
   transition: border-color 0.2s ease, background-color 0.2s ease;
 }
 
 .sidebar-menu {
   flex: 1;
+  min-height: 0;
+  overflow-y: auto;
   list-style: none;
   padding: 0;
   margin: 0;
@@ -290,7 +293,18 @@ onMounted(() => {
 }
 
 /* 移动端隐藏侧边栏 */
-@media (max-width: 960px) {
+@media (max-height: 420px) {
+  .sidebar-menu li {
+    height: 40px;
+    margin-bottom: 4px;
+  }
+
+  .sidebar-footer {
+    margin-bottom: 0;
+  }
+}
+
+@media (max-width: 959px) {
   .sidebar {
     display: none;
   }

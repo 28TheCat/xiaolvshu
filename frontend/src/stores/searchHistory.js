@@ -2,7 +2,7 @@ import { defineStore } from 'pinia'
 import { ref } from 'vue'
 
 export const useSearchHistoryStore = defineStore('searchHistory', () => {
-  // 搜索历史记录，最多保存5条
+  const historyLimit = 30
   const searchHistory = ref([])
 
   // 从localStorage加载搜索历史
@@ -42,10 +42,7 @@ export const useSearchHistoryStore = defineStore('searchHistory', () => {
     // 添加到开头
     searchHistory.value.unshift(trimmedKeyword)
 
-    // 保持最多5条记录
-    if (searchHistory.value.length > 5) {
-      searchHistory.value = searchHistory.value.slice(0, 5)
-    }
+    searchHistory.value.splice(historyLimit)
 
     saveSearchHistory()
   }

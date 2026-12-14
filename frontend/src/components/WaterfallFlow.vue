@@ -16,6 +16,7 @@ import { getThumbnailUrl } from '@/utils/imageUtils.js'
 const DetailCard = defineAsyncComponent(() => import('./DetailCard.vue'))
 
 const props = defineProps({
+    explore: Boolean,
     refreshKey: {
         type: Number,
         default: 0
@@ -86,7 +87,7 @@ const columnsRef = ref(null)
 const loadMoreSentinelRef = ref(null)
 const columnCount = ref(2) // 当前列数
 const columnGap = ref(10) // 列间距
-const rowGap = computed(() => columnGap.value + 10)
+const rowGap = ref(20)
 const coverMinHeights = [56, 94, 72, 100, 84]
 let columnWidth = 0
 let containerObserver
@@ -96,6 +97,15 @@ let columnEnds = []
 
 // 定义数据数组
 const contentList = ref([])
+const snapshotLimit = pageSize
+function snapshotKey() {
+    const savedUser = userStore.userInfo || (() => { try { return JSON.parse(localStorage.getItem('userInfo') || 'null') } catch { return null } })()
+    return `feed:first-page:${JSON.stringify([savedUser?.user_id || 'guest', props.category, props.searchKeyword, props.searchTag, props.userId, props.type])}`
+}
+function saveFirstPageSnapshot(items) {
+    if (!items?.length) return
+    try { sessionStorage.setItem(snapshotKey(), JSON.stringify(items.slice(0, snapshotLimit))) } catch {}
+}
 // 新加载内容的动画状态
 const newItemAnimStates = ref({})
 
@@ -104,10 +114,13 @@ function updateColumnCount() {
     const container = containerRef.value
     if (!container?.clientWidth) return
 
-    const { paddingLeft, paddingRight } = getComputedStyle(container)
+    const style = getComputedStyle(container)
+    const { paddingLeft, paddingRight } = style
     const width = container.clientWidth - parseFloat(paddingLeft) - parseFloat(paddingRight)
-    const gap = width < 540 ? 10 : 16
-    const count = Math.max(2, Math.min(5, Math.floor((width + gap) / (192 + gap))))
+    const exploreColumns = Number(style.getPropertyValue('--explore-columns'))
+    const gap = exploreColumns ? parseFloat(paddingLeft) : (width < 540 ? 10 : 16)
+    const count = exploreColumns || Math.max(2, Math.min(7, Math.floor((width + gap) / (192 + gap))))
+    rowGap.value = parseFloat(style.getPropertyValue('--explore-row-gap')) || gap + 10
     columnWidth = (width - (count - 1) * gap) / count
     columnCount.value = count
     columnGap.value = gap
@@ -137,6 +150,10 @@ const estimateItemHeight = (item, columnIndex, rowIndex) => {
         ? columnWidth * coverHeightRatio
         : baseHeight
 
+    if (props.explore) {
+        const lines = Math.min(2, Math.ceil((item.title?.length || 0) / Math.max(1, Math.floor((columnWidth - 24) / 14))))
+        return imageHeight + 52 + lines * 19.6
+    }
     return imageHeight + adjustedTitleHeight + bottomHeight
 }
 
@@ -166,6 +183,20 @@ function distributeContent(newItems) {
 // 初始化内容
 async function initContent({ keepContent = false } = {}) {
     const requestId = ++contentRequestId
+
+    if (!keepContent && contentList.value.length === 0) {
+        try {
+            const snapshot = JSON.parse(sessionStorage.getItem(snapshotKey()) || 'null')
+            if (Array.isArray(snapshot) && snapshot.length) {
+                contentList.value = snapshot
+                likeStore.initPostsLikeStates(snapshot)
+                collectStore.initPostsCollectStates(snapshot)
+                updateColumnCount()
+                distributeContent()
+                keepContent = true
+            }
+        } catch {}
+    }
 
     loadingFirstPage.value = true
     loading.value = !keepContent || loading.value || contentList.value.length === 0
@@ -214,6 +245,7 @@ async function initContent({ keepContent = false } = {}) {
         feedSeed.value = nextSeed
         feedCursor.value = nextCursor
         contentList.value = content
+        saveFirstPageSnapshot(content)
 
         // 初始化点赞状态到全局store
         likeStore.initPostsLikeStates(content)
@@ -412,7 +444,7 @@ watch([
     () => props.refreshKey
 ], (next, previous) => {
     const keepContent = next.slice(0, -1).every((value, index) => value === previous[index])
-    initContent({ keepContent })
+    initContent({ keepContent: keepContent || next[5] !== previous[5] })
 })
 
 // 监听预加载笔记数据变化
@@ -621,6 +653,7 @@ function handleImageError(event, item) {
 <template>
 
     <div ref="containerRef" class="waterfall-container"
+        :class="{ 'explore-feed': explore }"
         :aria-busy="loadingFirstPage"
         :style="{ '--feed-gap': columnGap + 'px', '--feed-row-gap': rowGap + 'px' }">
         <div v-if="loading" class="waterfall-columns" aria-hidden="true">
@@ -890,7 +923,7 @@ function handleImageError(event, item) {
     margin: 6px 10px 0;
     font-size: 14px;
     font-weight: 500;
-    line-height: 1.45;
+    line-height: 1.4;
     overflow-wrap: anywhere;
     text-decoration: none;
     color: inherit;
@@ -906,6 +939,20 @@ function handleImageError(event, item) {
     align-items: center;
     padding: 12px 10px 2px;
     gap: 6px;
+}
+
+.explore-feed .content-img {
+    border-radius: 16px;
+}
+
+.explore-feed .content-title {
+    margin: 12px 12px 0;
+}
+
+.explore-feed .contentlist {
+    box-sizing: content-box;
+    height: 20px;
+    padding: 8px 12px 12px;
 }
 
 .contentlist img {

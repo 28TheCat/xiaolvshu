@@ -2,6 +2,7 @@
 import { ref, computed, watch, onUnmounted } from 'vue'
 import SvgIcon from '@/components/SvgIcon.vue'
 import { useSearchHistoryStore } from '@/stores/searchHistory'
+import { useChannelStore } from '@/stores/channel'
 import { searchApi } from '@/api'
 
 const props = defineProps({
@@ -28,7 +29,22 @@ watch(isEditMode, (newValue) => {
 })
 
 // 获取最近搜索记录
-const recentSearches = computed(() => searchHistoryStore.getRecentSearches())
+const channels = useChannelStore()
+const expandedHistory = ref(false)
+const recentSearches = computed(() => searchHistoryStore.searchHistory)
+const visibleHistory = computed(() => expandedHistory.value || isEditMode.value
+    ? recentSearches.value : recentSearches.value.slice(0, 12))
+const recommendations = computed(() => {
+    const topics = channels.channels.slice(2).map(channel => channel.label)
+    return [...new Set([...topics, '周末去哪玩', '家常菜做法', '通勤穿搭', '旅行攻略', '拍照技巧', '家居收纳'])].slice(0, 6)
+})
+
+watch(() => props.visible, visible => {
+    if (!visible) {
+        expandedHistory.value = false
+        isEditMode.value = false
+    }
+})
 
 // 处理搜索历史点击
 function handleHistoryClick(keyword) {
@@ -214,7 +230,7 @@ defineExpose({ moveActive, selectActive })
 
                         <template v-if="!isEditMode">
                             <span class="action-btn icon-only-btn" @click="enterEditMode">
-                                <SvgIcon name="delete" width="16" height="16" />
+                                <SvgIcon name="delete" width="24" height="24" />
                             </span>
                         </template>
                         <template v-else>
@@ -232,7 +248,7 @@ defineExpose({ moveActive, selectActive })
 
 
                 <div v-if="recentSearches.length > 0" class="history-list">
-                    <div v-for="keyword in recentSearches" :key="keyword" class="history-tag"
+                    <div v-for="keyword in visibleHistory" :key="keyword" class="history-tag"
                         :class="{ 'edit-mode': isEditMode }" @click="handleHistoryClick(keyword)">
                         <span class="history-text">{{ keyword }}</span>
 
@@ -240,11 +256,23 @@ defineExpose({ moveActive, selectActive })
                             <SvgIcon name="close" width="12" height="12" />
                         </span>
                     </div>
+                    <button v-if="recentSearches.length > 12 && !isEditMode" class="history-tag history-toggle"
+                        type="button" :aria-label="expandedHistory ? '收起历史记录' : '展开历史记录'"
+                        :aria-expanded="expandedHistory" @click="expandedHistory = !expandedHistory">
+                        <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
+                            <path d="M2 5.5 8 11l6-5.5" stroke="currentColor" fill="none" />
+                        </svg>
+                    </button>
                 </div>
 
 
                 <div v-else class="no-history">
                     <span class="no-history-text">暂无搜索记录</span>
+                </div>
+                <div class="history-title guesses-title">猜你想搜</div>
+                <div class="guesses">
+                    <button v-for="topic in recommendations" :key="topic" type="button"
+                        @click="emit('search', topic)">{{ topic }}</button>
                 </div>
             </template>
         </div>
@@ -255,21 +283,36 @@ defineExpose({ moveActive, selectActive })
 .search-dropdown {
     position: absolute;
     top: 100%;
-    left: 0;
-    right: 0;
+    left: -1px;
+    right: -1px;
     background: var(--bg-color-primary);
-    border: 1px solid var(--border-color-primary);
-    border-radius: 12px;
-    box-shadow: 0 4px 20px rgba(0, 0, 0, 0.1);
+    border: 1px solid #8887;
+    border-top: none;
+    border-radius: 0 0 24px 24px;
+    box-shadow: 0 20px 32px #0001;
     z-index: 1001;
-    margin-top: 8px;
-    max-height: 360px;
+    max-height: min(460px, 100dvh - 235px);
     overflow-y: auto;
 }
 
 .dropdown-content {
-    padding: 12px;
+    margin-inline: clamp(12px, 2vw, 20px);
+    padding: 12px 0 18px;
+    border-top: 1px solid #8887;
 }
+
+.guesses-title { margin: 22px 0 10px; }
+.guesses { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 12px; }
+.guesses button {
+    background: transparent;
+    border: 0;
+    text-align: left;
+    font-size: 16px;
+    padding: 10px 0;
+    color: var(--text-color-primary);
+    cursor: pointer;
+}
+.guesses button:hover { color: var(--primary-color); }
 
 .suggest-list {
     display: flex;
@@ -303,11 +346,11 @@ defineExpose({ moveActive, selectActive })
     display: flex;
     justify-content: space-between;
     align-items: center;
-    margin-bottom: 5px;
+    margin-bottom: 12px;
 }
 
 .history-title {
-    font-size: 12px;
+    font-size: 16px;
     font-weight: 500;
     color: var(--text-color-tertiary);
 }
@@ -351,19 +394,24 @@ defineExpose({ moveActive, selectActive })
 .history-list {
     display: flex;
     flex-wrap: wrap;
-    gap: 8px;
+    gap: 10px;
 }
 
 .history-tag {
     display: inline-flex;
     align-items: center;
-    padding: 6px 12px;
-    background: var(--bg-color-secondary);
+    padding: 5px 11px;
+    border: 1px solid #8887;
+    color: var(--text-color-secondary);
+    background: transparent;
     border-radius: 999px;
     cursor: pointer;
     max-width: 200px;
     position: relative;
 }
+
+.history-toggle { width: 32px; height: 32px; justify-content: center; padding: 0; }
+.history-toggle[aria-expanded=true] svg { transform: rotate(180deg); }
 
 .history-tag.edit-mode {
     background: transparent;
@@ -396,7 +444,7 @@ defineExpose({ moveActive, selectActive })
 
 
 .history-text {
-    font-size: 13px;
+    font-size: 14px;
     color: var(--text-color-secondary);
     overflow: hidden;
     text-overflow: ellipsis;

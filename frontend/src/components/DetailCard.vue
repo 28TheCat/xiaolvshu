@@ -3574,7 +3574,7 @@ function handleAvatarError(event) {
 .post-text {
   color: var(--text-color-primary);
   font-size: 16px;
-  line-height: 1.6;
+  line-height: 1.5;
   margin: 0 0 16px 0;
   word-wrap: break-word;
   word-break: break-all;
@@ -3955,7 +3955,7 @@ function handleAvatarError(event) {
 .comment-text {
   color: var(--text-color-primary);
   font-size: 14px;
-  line-height: 1.5;
+  line-height: 1.4;
   margin: 0 0 2px 0;
   word-wrap: break-word;
   word-break: break-all;
@@ -4872,13 +4872,10 @@ function handleAvatarError(event) {
   }
 
   .post-title {
-    font-size: 20px;
     margin-bottom: 16px;
   }
 
   .post-text {
-    font-size: 16px;
-    line-height: 1.7;
     margin-bottom: 20px;
   }
 

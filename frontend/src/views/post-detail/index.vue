@@ -35,7 +35,12 @@ const originalTitle = ref('')
 
 // 返回主页
 const goBack = () => {
-  router.push('/explore')
+  // Returning through browser history restores the cached source list and its scroll position.
+  if (window.history.state?.back) {
+    router.back()
+  } else {
+    router.push('/explore')
+  }
 }
 
 // 获取笔记详情

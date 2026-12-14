@@ -9,7 +9,7 @@
         <h1 class="page-title">草稿箱</h1>
       </div>
       <div class="header-right">
-        <span class="post-count">共 {{ totalDrafts }} 篇草稿</span>
+        <span class="post-count">共 {{ totalDrafts + visibleLocal.length }} 篇草稿</span>
       </div>
     </div>
 
@@ -27,12 +27,22 @@
 
 
     <div class="drafts-section">
+      <div v-if="visibleLocal.length" class="local-drafts">
+        <div v-for="draft in visibleLocal" :key="draft.slot" class="local-row">
+          <div>
+            <strong>{{ draft.title || draft.content || '未命名草稿' }}</strong>
+            <small>本机{{ draft.slot === 'new' ? '自动保存' : '草稿' }} · {{ new Date(draft.updated).toLocaleString() }}</small>
+          </div>
+          <button @click="router.push({ path: '/publish', query: { local: draft.slot } })">继续编辑</button>
+          <button @click="confirmDelete(draft)">删除</button>
+        </div>
+      </div>
       <div v-if="loading" class="loading-state">
         <div class="loading-spinner"></div>
         <p>加载中...</p>
       </div>
 
-      <div v-else-if="drafts.length === 0" class="empty-state">
+      <div v-else-if="!drafts.length && !visibleLocal.length" class="empty-state">
         <SvgIcon name="empty" width="80" height="80" class="empty-icon" />
         <p>暂无草稿</p>
         <button class="create-btn" @click="goToPublish">
@@ -84,10 +94,11 @@
 </template>
 
 <script setup>
-import { ref, reactive, computed, onMounted } from 'vue'
+import { ref, reactive, computed, onMounted, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { useUserStore } from '@/stores/user'
 import { getDraftPosts, deletePost, updatePost } from '@/api/posts'
+import { listDrafts, deleteDraft } from '../publish/localDrafts'
 import { getCategories } from '@/api/categories'
 
 import SvgIcon from '@/components/SvgIcon.vue'
@@ -201,6 +212,25 @@ const loadDrafts = async () => {
   }
 }
 
+const localDrafts = ref([])
+const owner = computed(() => String(userStore.userInfo?.user_id || ''))
+const visibleLocal = computed(() => localDrafts.value.filter(draft =>
+  (!selectedCategory.value || draft.category_id === selectedCategory.value) &&
+  (draft.title + ' ' + draft.content).includes(searchKeyword.value.trim())
+))
+
+async function refreshLocal(id) {
+  localDrafts.value = []
+  if (!id) return
+  try {
+    const rows = await listDrafts(id)
+    if (owner.value === id) localDrafts.value = rows
+  } catch {
+    showMessage('本机草稿读取失败', 'error')
+  }
+}
+watch(owner, refreshLocal, { immediate: true })
+
 // 搜索处理
 const handleSearch = () => {
   currentPage.value = 1
@@ -241,6 +271,12 @@ const confirmDelete = (draft) => {
 // 处理删除
 const handleDelete = async () => {
   try {
+    if (selectedDraft.value.slot) {
+      await deleteDraft([owner.value, selectedDraft.value.slot])
+      await refreshLocal(owner.value)
+      showMessage('已删除本机草稿')
+      return
+    }
     const response = await deletePost(selectedDraft.value.id)
     if (response.success) {
       showMessage('删除成功', 'success')
@@ -324,6 +360,24 @@ onMounted(() => {
 </script>
 
 <style scoped>
+.local-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 16px 0;
+  border-bottom: 1px solid var(--border-color, #eee);
+}
+.local-row div { flex: 1; min-width: 0; }
+.local-row strong, .local-row small {
+  display: block;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.local-row small { margin-top: 6px; color: var(--text-secondary, #777); }
+.local-row button { cursor: pointer; background: none; border: 0; color: inherit; }
+.local-row button:first-of-type { color: var(--primary-color, #ff2442); }
+
 * {
   transition: background 0.2s ease, border-color 0.2s ease;
 }

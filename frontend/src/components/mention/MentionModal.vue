@@ -5,10 +5,10 @@
       <div class="mention-header">
         <h4>选择要@的用户</h4>
         <div class="header-actions">
-          <button @click="refreshFriends" class="refresh-btn" :disabled="loading" title="刷新好友列表">
+          <button type="button" @click="refreshFriends" class="refresh-btn" :disabled="loading" title="刷新好友列表">
             <SvgIcon name="reload" width="16" height="16" :class="{ 'spinning': loading }" />
           </button>
-          <button @click="closeMentionModal" class="close-btn">
+          <button type="button" @click="closeMentionModal" class="close-btn">
             <SvgIcon name="close" width="16" height="16" />
           </button>
         </div>
@@ -16,7 +16,7 @@
 
       <div class="mention-search">
         <input v-model="searchQuery" type="text" :placeholder="'搜索要@的用户...'" class="search-input"
-          @input="handleSearchInput" />
+          @keydown.enter.prevent @input="handleSearchInput" />
       </div>
 
       <div class="mention-content">
@@ -61,7 +61,7 @@ import { ref, computed, onMounted, watch, nextTick } from 'vue'
 import SvgIcon from '@/components/SvgIcon.vue'
 import SkeletonList from '@/components/skeleton/SkeletonList.vue'
 import VerifiedBadge from '@/components/VerifiedBadge.vue'
-import { userApi, authApi } from '@/api/index.js'
+import { userApi } from '@/api/index.js'
 import { useScrollLock } from '@/composables/useScrollLock'
 import { getDefaultAvatar } from '@/utils/imageUtils'
 
@@ -81,10 +81,7 @@ const defaultAvatar = new URL('@/assets/imgs/avatar.png', import.meta.url).href
 const searchQuery = ref('')
 const loading = ref(false)
 const friends = ref([])
-const currentUserId = ref(null)
 const friendsLoaded = ref(false) // 标记是否已加载过好友列表
-
-
 
 // 搜索结果列表
 const searchResults = ref([])
@@ -99,6 +96,17 @@ const displayedUsers = computed(() => {
   return searchResults.value
 })
 
+// 主页链接优先使用公开账号，通知只使用数据库主键。
+function normalizeUsers(items) {
+  if (!Array.isArray(items)) return []
+  return items.map(user => {
+    const id = user.userId ?? user.id
+    return { ...user, id, user_id: user.xiaohashuId || id }
+  }).filter(user => typeof user.id === 'number'
+    ? Number.isSafeInteger(user.id) && user.id > 0
+    : /^[1-9]\d{0,18}$/.test(user.id))
+}
+
 // 搜索所有用户
 const searchUsers = async (keyword) => {
   if (!keyword.trim()) {
@@ -112,11 +120,7 @@ const searchUsers = async (keyword) => {
 
   try {
     const response = await userApi.searchUsers(keyword, { limit: 50 })
-    if (response.success && response.data && response.data.users) {
-      searchResults.value = response.data.users
-    } else {
-      searchResults.value = []
-    }
+    searchResults.value = response.success ? normalizeUsers(response.data?.items) : []
   } catch (error) {
     console.error('搜索用户失败:', error)
     searchResults.value = []
@@ -222,35 +226,12 @@ const loadFriends = async (forceReload = false) => {
   const minLoadingTime = new Promise(resolve => setTimeout(resolve, 500))
 
   try {
-    // 获取当前用户ID
-    if (!currentUserId.value) {
-      try {
-        const userResponse = await authApi.getCurrentUser()
-        if (userResponse.success && userResponse.data) {
-          currentUserId.value = userResponse.data.user_id // 使用小红书号而不是数字ID
-        } else {
-          // 如果获取失败，使用默认ID
-          currentUserId.value = 1
-        }
-      } catch (error) {
-        console.error('获取当前用户信息失败:', error)
-        currentUserId.value = 1
-      }
-    }
-
-    // 调用API获取关注的好友列表
-    const response = await userApi.getFollowing(currentUserId.value, { limit: 50 })
-    if (response.success && response.data && response.data.following) {
-      friends.value = response.data.following
-    } else {
-      friends.value = []
-    }
-
-    friendsLoaded.value = true
+    const response = await userApi.getFollowing()
+    friends.value = response.success ? normalizeUsers(response.data) : []
+    friendsLoaded.value = response.success
   } catch (error) {
     console.error('加载好友列表失败:', error)
     friends.value = []
-    friendsLoaded.value = true
   }
 
   // 等待最小加载时间完成

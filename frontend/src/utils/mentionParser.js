@@ -120,6 +120,19 @@ export function extractMentionedUsers(text) {
   return mentionedUsers
 }
 
+// data-user-id 是公开账号，旧链接无法据此确定通知收件人。
+export function extractMentionUserIds(content) {
+  const template = document.createElement('template')
+  template.innerHTML = content || ''
+  const ids = new Set()
+  for (const link of template.content.querySelectorAll('a.mention-link[data-mention-id]')) {
+    const id = link.dataset.mentionId
+    if (!/^\d{1,19}$/.test(id) || BigInt(id) < 1n || BigInt(id) > 9223372036854775807n) continue
+    ids.add(BigInt(id).toString())
+  }
+  return [...ids]
+}
+
 /**
  * 检查文本是否包含mention标记
  * @param {string} text - 要检查的文本

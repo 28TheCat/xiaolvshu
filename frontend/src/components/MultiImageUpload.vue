@@ -13,7 +13,7 @@
           <img :src="imageItem.preview" alt="预览图片" />
           <div class="image-overlay">
             <div class="image-actions">
-              <button @click.stop="removeImage(index)" class="action-btn remove-btn"
+              <button type="button" @click.stop="removeImage(index)" class="action-btn remove-btn"
                 :disabled="isUploading || (!props.allowDeleteLast && imageList.length <= 1)">
                 <SvgIcon name="delete" />
               </button>
@@ -132,7 +132,7 @@ const initializeImageList = (images) => {
         uploaded: true,
         url: image
       }
-    } else if (image.file) {
+    } else if (image.file && !image.uploaded) {
       // 如果是文件对象
       return {
         id: image.id || generateId(),
@@ -525,60 +525,27 @@ const compressImage = (file, maxSizeMB = 0.8, quality = 0.4) => {
 
 // 暴露上传方法给父组件（保持兼容性）
 const uploadAllImages = async () => {
-  // 如果正在上传，防止重复上传
-  if (isUploading.value) {
-    return []
-  }
-
-  // 找出需要上传的图片（有file但还没上传的）
-  const unuploadedImages = imageList.value.filter(item => !item.uploaded && item.file)
-
-  // 如果没有需要上传的新图片，收集所有已有的URL并返回
-  if (unuploadedImages.length === 0) {
-    const existingUrls = imageList.value
-      .filter(item => item.uploaded && item.url && !item.url.startsWith('data:'))
-      .map(item => item.url)
-    return existingUrls
-  }
-
+  if (isUploading.value) throw new Error('图片正在上传')
   isUploading.value = true
   error.value = ''
-
   try {
-    // 上传新图片 - 使用新的upload.js API
-    const files = unuploadedImages.map(item => item.file)
-
-    const result = await imageUploadApi.uploadImages(files)
-
-    if (result.success && result.data && result.data.uploaded && result.data.uploaded.length > 0) {
-      // 更新上传成功的图片状态
-      let uploadIndex = 0
-      for (let i = 0; i < imageList.value.length; i++) {
-        const item = imageList.value[i]
-        if (!item.uploaded && item.file) {
-          if (uploadIndex < result.data.uploaded.length) {
-            const uploadedData = result.data.uploaded[uploadIndex]
-            item.uploaded = true
-            item.url = uploadedData.url
-
-            uploadIndex++
+    const pending = imageList.value.filter(item => !item.uploaded && item.file)
+    if (pending.length) {
+      // 批量接口的成功列表会跳过失败项，必须按原始索引回填。
+      await imageUploadApi.uploadImages(pending.map(item => item.file), {
+        onSingleComplete({ index, success, result }) {
+          if (success && result?.url && !result.url.startsWith('data:')) {
+            pending[index].url = result.url
+            pending[index].uploaded = true
           }
         }
-      }
-
-      // 收集所有图片URL（按照imageList的顺序）
-      const allUrls = imageList.value
-        .filter(item => item.uploaded && item.url && !item.url.startsWith('data:'))
-        .map(item => item.url)
-      return allUrls
-    } else {
-      const errorMsg = result.message || '上传失败，没有成功上传的图片'
-      console.error('上传失败:', errorMsg, result)
-      throw new Error(errorMsg)
+      })
     }
+    const failed = imageList.value.filter(item => !item.uploaded || !item.url || item.url.startsWith('data:'))
+    if (failed.length) throw new Error(`${failed.length} 张图片上传失败，请重试`)
+    return imageList.value.map(item => item.url)
   } catch (err) {
-    console.error('批量上传异常:', err)
-    error.value = '上传失败: ' + (err.message || '未知错误')
+    error.value = err.message || '图片上传失败'
     throw err
   } finally {
     isUploading.value = false

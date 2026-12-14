@@ -37,12 +37,12 @@ export const userApi = {
 
   // 关注用户
   followUser(userId) {
-    return request.post('/relation/follow', { followUserId: Number(userId) })
+    return request.post('/relation/follow', { followUserId: userId })
   },
 
   // 取消关注用户
   unfollowUser(userId) {
-    return request.post('/relation/unfollow', { unfollowUserId: Number(userId) })
+    return request.post('/relation/unfollow', { unfollowUserId: userId })
   },
 
   // 搜索用户
@@ -60,14 +60,14 @@ export const userApi = {
   // 获取关注列表
   getFollowing(userId, params = {}) {
     return request.post('/relation/following/list', {
-      userId: Number(userId), pageNo: Number(params.pageNo || params.page || 1)
+      userId: userId == null ? undefined : userId, pageNo: Number(params.pageNo || params.page || 1)
     })
   },
 
   // 获取粉丝列表
   getFollowers(userId, params = {}) {
     return request.post('/relation/fans/list', {
-      userId: Number(userId), pageNo: Number(params.pageNo || params.page || 1)
+      userId: userId, pageNo: Number(params.pageNo || params.page || 1)
     })
   },
 
@@ -105,7 +105,7 @@ export const postApi = {
   // 获取当前登录用户的笔记（包含草稿和待审核内容）
   getMine(params = {}) {
     return request.post('/notes/mine', {
-      cursor: params.cursor ? Number(params.cursor) : null,
+      cursor: params.cursor ? params.cursor : null,
       size: params.size || params.limit || 20
     })
   },
@@ -113,7 +113,7 @@ export const postApi = {
   // 获取笔记详情
   getPostDetail(postId) {
     return /^\d+$/.test(String(postId))
-      ? request.post('/note/detail', { id: Number(postId) })
+      ? request.post('/note/detail', { id: postId })
       : request.get(`/notes/${encodeURIComponent(postId)}`)
   },
 
@@ -135,25 +135,25 @@ export const postApi = {
   // 更新笔记
   updatePost(postId, data) {
     return /^\d+$/.test(String(postId))
-      ? request.post('/note/update', { ...data, id: Number(postId) })
+      ? request.post('/note/update', { ...data, id: postId })
       : request.patch(`/notes/${encodeURIComponent(postId)}`, { content: data.content })
   },
 
   // 删除笔记
   deletePost(postId) {
     return /^\d+$/.test(String(postId))
-      ? request.post('/note/delete', { id: Number(postId) })
+      ? request.post('/note/delete', { id: postId })
       : request.delete(`/notes/${encodeURIComponent(postId)}`)
   },
 
   // 点赞笔记
   likePost(postId) {
-    return request.post('/note/like', { id: Number(postId) })
+    return request.post('/note/like', { id: postId })
   },
 
   // 取消点赞笔记
   unlikePost(postId) {
-    return request.post('/note/unlike', { id: Number(postId) })
+    return request.post('/note/unlike', { id: postId })
   },
 
   // 收藏笔记
@@ -169,8 +169,8 @@ export const postApi = {
   // 获取用户笔记
   getUserPosts(userId, params = {}) {
     return request.post('/notes/published', {
-      userId: Number(userId),
-      cursor: params.cursor ? Number(params.cursor) : null
+      userId: userId,
+      cursor: params.cursor ? params.cursor : null
     }).then(response => {
       if (!response?.success || !response.data) return response
       return {
@@ -201,7 +201,7 @@ export const commentApi = {
     }
 
     return request.post('/comment/list', {
-      noteId: Number(postId),
+      noteId: postId,
       pageNo: Number(params.pageNo || params.page || 1)
     })
       .then(response => {
@@ -235,7 +235,7 @@ export const commentApi = {
     }
 
     return request.post('/comment/child/list', {
-      parentCommentId: Number(commentId),
+      parentCommentId: commentId,
       pageNo: Number(params.pageNo || params.page || 1)
     })
       .then(response => {
@@ -244,7 +244,7 @@ export const commentApi = {
           id: item.commentId, user_id: item.userId, user_auto_id: item.userId,
           user_display_id: item.userId, user_avatar: item.avatar, nickname: item.nickname,
           content: item.content, image_url: item.imageUrl, created_at: item.createTime,
-          like_count: item.likeTotal, parent_id: Number(commentId), reply_to_username: item.replyUserName
+          like_count: item.likeTotal, parent_id: commentId, reply_to_username: item.replyUserName
         }))
         return { ...response, data: { comments, pagination: { total: response.totalCount, page: response.pageNo, pageSize: response.pageSize } } }
       })
@@ -262,34 +262,34 @@ export const commentApi = {
   // 创建评论
   createComment(data) {
     return request.post('/comment/publish', {
-      noteId: Number(data.noteId ?? data.postId),
+      noteId: data.noteId ?? data.postId,
       content: data.content,
       imageUrl: data.imageUrl || null,
-      replyCommentId: data.replyCommentId ? Number(data.replyCommentId) : null
+      replyCommentId: data.replyCommentId ? data.replyCommentId : null
     })
   },
 
   // 删除评论
   deleteComment(commentId) {
-    return request.post('/comment/delete', { commentId: Number(commentId) })
+    return request.post('/comment/delete', { commentId: commentId })
   },
 
   // 置顶/取消置顶评论
   pinComment(commentId, pinned) {
     return request.post('/comment/top', {
-      commentId: Number(commentId),
+      commentId: commentId,
       isTop: Boolean(pinned)
     })
   },
 
   // 点赞评论
   likeComment(commentId) {
-    return request.post('/comment/like', { commentId: Number(commentId) })
+    return request.post('/comment/like', { commentId: commentId })
   },
 
   // 取消点赞评论
   unlikeComment(commentId) {
-    return request.post('/comment/unlike', { commentId: Number(commentId) })
+    return request.post('/comment/unlike', { commentId: commentId })
   }
 }
 

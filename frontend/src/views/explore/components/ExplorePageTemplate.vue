@@ -41,7 +41,7 @@ onUnmounted(() => {
 
 <template>
     <div class="explore-page">
-        <WaterfallFlow :refresh-key="refreshKey" :category="category" :type="isImgOnly ? 1 : null" />
+        <WaterfallFlow explore :refresh-key="refreshKey" :category="category" :type="isImgOnly ? 1 : null" />
         <FloatingBtn @reload="handleReload" @toggle-img-only="handleToggleImgOnly" />
     </div>
 </template>
