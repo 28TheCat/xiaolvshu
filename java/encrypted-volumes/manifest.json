@@ -1,0 +1,125 @@
+{
+  "project": "xiaohongshu",
+  "volumes": [
+    {
+      "name": "9ba333e018e36070b43b920ca78524ee6dc2513074ecb25c5049bcdbb6c90eb7",
+      "archive": "9ba333e018e36070b43b920ca78524ee6dc2513074ecb25c5049bcdbb6c90eb7.tar.gz",
+      "sha256": "c069709b14052a543afe8e5521646f1b954f7e5027a810a9761ca9a8ca066e56",
+      "bytes": 99,
+      "encrypted_archive": "9ba333e018e36070b43b920ca78524ee6dc2513074ecb25c5049bcdbb6c90eb7.tar.gz.enc",
+      "encrypted_sha256": "9eeee471abc1597f05d680ec96fd122660ad925afc4b376f9221c629f9b2dbe0"
+    },
+    {
+      "name": "bf9405ed3e808674386c32f3ef1f8f7a26c145e409fc5e1341152c3ed2d4044a",
+      "archive": "bf9405ed3e808674386c32f3ef1f8f7a26c145e409fc5e1341152c3ed2d4044a.tar.gz",
+      "sha256": "65257c2bb2f5bf40e9b78f42cc339088f06a6e9e2c9b65b305d090ac850f52b3",
+      "bytes": 1343,
+      "encrypted_archive": "bf9405ed3e808674386c32f3ef1f8f7a26c145e409fc5e1341152c3ed2d4044a.tar.gz.enc",
+      "encrypted_sha256": "0941f01c81ecec3ec8dc973c0f7f4849250bb937602ea48f46d284f69f509cb3"
+    },
+    {
+      "name": "minio_minio-data",
+      "archive": "minio_minio-data.tar.gz",
+      "sha256": "ef180b457d120c681c63828ef5464c8d7ef50972f9ce0532704128f9fa119a41",
+      "bytes": 3328249,
+      "encrypted_archive": "minio_minio-data.tar.gz.enc",
+      "encrypted_sha256": "516e1ed43789324458f447563ba30503de5ea65c680a36f5e62ea9bdd006ec1f"
+    },
+    {
+      "name": "nacos_nacos-data",
+      "archive": "nacos_nacos-data.tar.gz",
+      "sha256": "a05ba6438e9dac943abc564b57ca03e1056194e76af201ce1a10f27f67500364",
+      "bytes": 2454335,
+      "encrypted_archive": "nacos_nacos-data.tar.gz.enc",
+      "encrypted_sha256": "e1d69aed5b6ae59d259703ac7daa17672dee7c488c986f95a983103857741a4b"
+    },
+    {
+      "name": "nacos_nacos-logs",
+      "archive": "nacos_nacos-logs.tar.gz",
+      "sha256": "dc93594a9f7a88d51c855b70dce8572ec08067c7621014d51a0297370966a62a",
+      "bytes": 9247480,
+      "encrypted_archive": "nacos_nacos-logs.tar.gz.enc",
+      "encrypted_sha256": "fb5c3a124d4a40e0eb5e6d3c75368b0abd24bebf8217d553ba8259f2ff718529"
+    },
+    {
+      "name": "rocketmq_rocketmq-logs",
+      "archive": "rocketmq_rocketmq-logs.tar.gz",
+      "sha256": "1202c38dc6f900252cb5372970a6e6ecba7ea861a45107b37023e37da873ebe0",
+      "bytes": 13856650,
+      "encrypted_archive": "rocketmq_rocketmq-logs.tar.gz.enc",
+      "encrypted_sha256": "3d697acca2a50143f1b0c8a7c73ea2bf862380ed0815a0708003b8cde986f408"
+    },
+    {
+      "name": "rocketmq_rocketmq-store",
+      "archive": "rocketmq_rocketmq-store.tar.gz",
+      "sha256": "3c389fd9bbc673a8d80906740786a5f9b80ff2781abad08f24057f2fb8d06cf4",
+      "bytes": 2038734,
+      "encrypted_archive": "rocketmq_rocketmq-store.tar.gz.enc",
+      "encrypted_sha256": "6d81f92ca1efadb655bdf946f4a922729599524ce2e349b734514de87e895c31"
+    },
+    {
+      "name": "xiaohongshu-mysql8-data",
+      "archive": "xiaohongshu-mysql8-data.tar.gz",
+      "sha256": "d9ed4377eacabb538ddee87a3f3861127866402c5a125881d8c309a8f015cf47",
+      "bytes": 6871806,
+      "encrypted_archive": "xiaohongshu-mysql8-data.tar.gz.enc",
+      "encrypted_sha256": "27ef0d77be3574d6558c9c519286de6ab62270e8ea3c4dd65417f7646de2bd33"
+    },
+    {
+      "name": "xiaohongshu-redis-data",
+      "archive": "xiaohongshu-redis-data.tar.gz",
+      "sha256": "ca8dc50f0365c76a2c2587aee2e4e1f00bd51cb8a06112d07c343e2e80db159c",
+      "bytes": 4112436,
+      "encrypted_archive": "xiaohongshu-redis-data.tar.gz.enc",
+      "encrypted_sha256": "fd327c4935492677767a623e4e87b1b6ae621f9a72098abe12f5d1da6e528342"
+    },
+    {
+      "name": "xiaohongshu_canal-data",
+      "archive": "xiaohongshu_canal-data.tar.gz",
+      "sha256": "aae7eca481ce4b3f60694a3f2a980d74c2cf65c7e0a2bb44010081ff77b06a52",
+      "bytes": 50817,
+      "encrypted_archive": "xiaohongshu_canal-data.tar.gz.enc",
+      "encrypted_sha256": "b5bca88ee4613e0ec328d77c3a09d1587424fdb9aebe3e1d7868b156e2e12761"
+    },
+    {
+      "name": "xiaohongshu_cassandra-data",
+      "archive": "xiaohongshu_cassandra-data.tar.gz",
+      "sha256": "2f7f2de086ae73cb895b941c7ebb2eba042fd6c1171bc91354c5adec2718bda7",
+      "bytes": 13868019,
+      "encrypted_archive": "xiaohongshu_cassandra-data.tar.gz.enc",
+      "encrypted_sha256": "3217d32d1f097948f86957e8eda8b49170c8e7e5cb56136c60dc9497314bf025"
+    },
+    {
+      "name": "xiaohongshu_elasticsearch-data",
+      "archive": "xiaohongshu_elasticsearch-data.tar.gz",
+      "sha256": "ab99a34f68498b0bc16bb7018433f99b14f349f906ee92639e9783d399f1a769",
+      "bytes": 2010543,
+      "encrypted_archive": "xiaohongshu_elasticsearch-data.tar.gz.enc",
+      "encrypted_sha256": "b1c3a3f203a6be02c7e792197dc5dea6c6e3d2645334317fdc4831ba743a7e61"
+    },
+    {
+      "name": "xiaohongshu_xxl-job-logs",
+      "archive": "xiaohongshu_xxl-job-logs.tar.gz",
+      "sha256": "aa62ae173fab43485079e047c8c6adb50edfb1cd50c8809e25815fed5b6e65f5",
+      "bytes": 17594,
+      "encrypted_archive": "xiaohongshu_xxl-job-logs.tar.gz.enc",
+      "encrypted_sha256": "68015fb10c9eb18f90ab68f460f12aa8294fda4b8778f36ff9477ac6011dcb76"
+    },
+    {
+      "name": "xiaohongshu_zookeeper-data",
+      "archive": "xiaohongshu_zookeeper-data.tar.gz",
+      "sha256": "dfa9bbd128bf0c89a11debb3baf717fdcde5068ec185fd2d9d31b0733e1e7aa2",
+      "bytes": 1953,
+      "encrypted_archive": "xiaohongshu_zookeeper-data.tar.gz.enc",
+      "encrypted_sha256": "39a09f3c355b535d55aa76d8f9d552ad8949999dc1d80b0dfd62fc57735510b4"
+    },
+    {
+      "name": "xiaohongshu_zookeeper-datalog",
+      "archive": "xiaohongshu_zookeeper-datalog.tar.gz",
+      "sha256": "def3cf0d8807edbbdc94d11beb2fc228c4b8552d244b9eb90126df328ccca988",
+      "bytes": 1707084,
+      "encrypted_archive": "xiaohongshu_zookeeper-datalog.tar.gz.enc",
+      "encrypted_sha256": "296d78a4d7d174aff2546582553bfa4924e595f9b9b6279bbd15c28eb44a8d25"
+    }
+  ]
+}
