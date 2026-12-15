@@ -1,11 +1,4 @@
 services:
-  init-volumes:
-    image: apache/rocketmq:5.5.0
-    user: "0:0"
-    entrypoint: ["sh", "-c", "chown 3000:3000 /data/store /data/logs"]
-    volumes:
-      - rocketmq-store:/data/store
-      - rocketmq-logs:/data/logs
   namesrv:
     image: apache/rocketmq:5.5.0
     container_name: xiaohongshu-rocketmq-namesrv
@@ -22,8 +15,6 @@ services:
     depends_on:
       namesrv:
         condition: service_started
-      init-volumes:
-        condition: service_completed_successfully
     ports:
       - "127.0.0.1:10911:10911"
       - "127.0.0.1:10909:10909"
@@ -34,7 +25,13 @@ services:
       - ./broker.conf:/home/rocketmq/broker.conf:ro
       - rocketmq-store:/home/rocketmq/store
       - rocketmq-logs:/home/rocketmq/logs
-    command: sh mqbroker -c /home/rocketmq/broker.conf
+    user: "0:0"
+    entrypoint: ["sh", "-ec"]
+    command:
+      - |
+        chown rocketmq:rocketmq /home/rocketmq/store /home/rocketmq/logs
+        export HOME=/home/rocketmq
+        exec setpriv --reuid=rocketmq --regid=rocketmq --init-groups ./docker-entrypoint.sh sh mqbroker -c /home/rocketmq/broker.conf
 volumes:
   rocketmq-store:
   rocketmq-logs:

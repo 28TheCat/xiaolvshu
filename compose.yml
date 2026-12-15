@@ -28,6 +28,14 @@ services:
     environment:
       MYSQL_ROOT_PASSWORD: "${MYSQL_ROOT_PASSWORD:?run dev.ps1 compose}"
       MYSQL_DATABASE: "${MYSQL_DATABASE:?run dev.ps1 compose}"
+      CANAL_DB_PASSWORD: "${CANAL_DB_PASSWORD:?set CANAL_DB_PASSWORD in config/credentials.local.yml}"
+    entrypoint: ["bash", "/tmp/start-mysql.sh"]
+    healthcheck:
+      test: ["CMD-SHELL", "test -f /run/xhs-ready && mysqladmin --protocol=tcp -h127.0.0.1 ping --silent"]
+      interval: 5s
+      timeout: 3s
+      start_period: 60s
+      retries: 12
     command:
       - --server-id=1
       - --log-bin=mysql-bin
@@ -37,33 +45,16 @@ services:
       - "127.0.0.1:13306:3306"
     volumes:
       - mysql-data:/var/lib/mysql
-
-  xxl-job-init:
-    image: mysql:8.0
-    container_name: xiaohongshu-xxl-job-init
-    restart: "no"
-    depends_on:
-      mysql:
-        condition: service_started
-    environment:
-      MYSQL_ROOT_PASSWORD: "${MYSQL_ROOT_PASSWORD:?run dev.ps1 compose}"
-    volumes:
+      - ./docker/mysql/start.sh:/tmp/start-mysql.sh:ro
       - ./docker/xxl-job/tables_xxl_job.sql:/tmp/tables_xxl_job.sql:ro
-    entrypoint: ["/bin/sh", "-ec"]
-    command:
-      - |
-        until mysqladmin ping --host=mysql --user=root --password="$$MYSQL_ROOT_PASSWORD" --silent; do sleep 2; done
-        if ! mysql --host=mysql --user=root --password="$$MYSQL_ROOT_PASSWORD" --batch --skip-column-names --execute="SHOW DATABASES LIKE 'xxl_job'" | grep -q '^xxl_job$$'; then
-          mysql --host=mysql --user=root --password="$$MYSQL_ROOT_PASSWORD" < /tmp/tables_xxl_job.sql
-        fi
 
   xxl-job-admin:
     image: xuxueli/xxl-job-admin:3.4.2
     container_name: xiaohongshu-xxl-job-admin
     restart: unless-stopped
     depends_on:
-      xxl-job-init:
-        condition: service_completed_successfully
+      mysql:
+        condition: service_healthy
     environment:
       PARAMS: >-
         --spring.datasource.url=jdbc:mysql://mysql:3306/xxl_job?useUnicode=true&characterEncoding=UTF-8&autoReconnect=true&serverTimezone=Asia/Shanghai
@@ -75,31 +66,13 @@ services:
     volumes:
       - xxl-job-logs:/data/applogs
 
-  canal-bootstrap:
-    image: mysql:8.0
-    container_name: xiaohongshu-canal-bootstrap
-    restart: "no"
-    depends_on:
-      mysql:
-        condition: service_started
-    environment:
-      MYSQL_ROOT_PASSWORD: "${MYSQL_ROOT_PASSWORD:?run dev.ps1 compose}"
-      MYSQL_DATABASE: "${MYSQL_DATABASE:?run dev.ps1 compose}"
-      CANAL_DB_PASSWORD: "${CANAL_DB_PASSWORD:?set CANAL_DB_PASSWORD in config/credentials.local.yml}"
-    command:
-      - /bin/sh
-      - -ec
-      - |
-        until mysqladmin ping --host=mysql --user=root --password="$$MYSQL_ROOT_PASSWORD" --silent; do sleep 2; done
-        mysql --host=mysql --user=root --password="$$MYSQL_ROOT_PASSWORD" --execute="CREATE USER IF NOT EXISTS 'canal'@'%' IDENTIFIED BY '$$CANAL_DB_PASSWORD'; ALTER USER 'canal'@'%' IDENTIFIED BY '$$CANAL_DB_PASSWORD'; GRANT SELECT ON \`$$MYSQL_DATABASE\`.* TO 'canal'@'%'; GRANT SELECT ON performance_schema.* TO 'canal'@'%'; GRANT REPLICATION SLAVE, REPLICATION CLIENT ON *.* TO 'canal'@'%';"
-
   canal:
     image: canal/canal-server:v1.1.8
     container_name: xiaohongshu-canal-server
     restart: unless-stopped
     depends_on:
-      canal-bootstrap:
-        condition: service_completed_successfully
+      mysql:
+        condition: service_healthy
     environment:
       canal.auto.scan: "true"
       canal.destinations: example
@@ -197,14 +170,6 @@ services:
       - nacos-data:/home/nacos/data
       - nacos-logs:/home/nacos/logs
 
-  init-volumes:
-    image: apache/rocketmq:5.5.0
-    user: "0:0"
-    entrypoint: ["sh", "-c", "chown 3000:3000 /data/store /data/logs"]
-    volumes:
-      - rocketmq-store:/data/store
-      - rocketmq-logs:/data/logs
-
   namesrv:
     image: apache/rocketmq:5.5.0
     container_name: xiaohongshu-rocketmq-namesrv
@@ -222,8 +187,6 @@ services:
     depends_on:
       namesrv:
         condition: service_started
-      init-volumes:
-        condition: service_completed_successfully
     ports:
       - "127.0.0.1:10911:10911"
       - "127.0.0.1:10909:10909"
@@ -234,7 +197,13 @@ services:
       - ./docker/rocketmq/broker.conf:/home/rocketmq/broker.conf:ro
       - rocketmq-store:/home/rocketmq/store
       - rocketmq-logs:/home/rocketmq/logs
-    command: sh mqbroker -c /home/rocketmq/broker.conf
+    user: "0:0"
+    entrypoint: ["sh", "-ec"]
+    command:
+      - |
+        chown rocketmq:rocketmq /home/rocketmq/store /home/rocketmq/logs
+        export HOME=/home/rocketmq
+        exec setpriv --reuid=rocketmq --regid=rocketmq --init-groups ./docker-entrypoint.sh sh mqbroker -c /home/rocketmq/broker.conf
 
   rocketmq-dashboard:
     image: apacherocketmq/rocketmq-dashboard:2.1.0

@@ -1,1 +1,2 @@
 启动开发环境.cmd text eol=crlf
+docker/mysql/start.sh text eol=lf

@@ -28,11 +28,11 @@ MySQL 地址为 `127.0.0.1:13306`，Redis 地址为 `127.0.0.1:6379`。MinIO、N
 
 ## XXL-JOB 3.4.2
 
-调度中心使用官方 `xuxueli/xxl-job-admin:3.4.2` 镜像，并复用本地 MySQL，在独立的 `xxl_job` 数据库中存储调度信息。首次启动会从官方 3.4.2 SQL 初始化数据库；数据库已存在时会保留现有数据。
+调度中心使用官方 `xuxueli/xxl-job-admin:3.4.2` 镜像，并复用本地 MySQL，在独立的 `xxl_job` 数据库中存储调度信息。MySQL 容器首次启动时会从官方 3.4.2 SQL 初始化调度数据库；数据库已存在时会保留现有数据。
 
 ```powershell
 ./dev.ps1 compose up -d xxl-job-admin
-./dev.ps1 compose ps mysql xxl-job-init xxl-job-admin
+./dev.ps1 compose ps mysql xxl-job-admin
 ./dev.ps1 compose logs --tail 100 xxl-job-admin
 ```
 
@@ -172,7 +172,7 @@ curl.exe -X PUT http://127.0.0.1:8081/api/search/ik/dictionary `
 
 Search 服务中的 Canal TCP 消费器订阅 `t_note` 行变更，并将笔记写入 `xhs-search-documents`。`INSERT`/`UPDATE` 使用 `note:{id}` 作为稳定文档 ID；硬删除和 `visible != 0` 会删除文档。正文 UUID 通过 KV 服务取回，JSON 正文中的 `content` 与 `tags` 会分别进入全文和标签字段。消费批次只有在事件处理及 ES 写入成功后才 ACK，失败时回滚并重连，因而允许重复投递。
 
-本地 MySQL Compose 配置了 ROW binlog 和 FULL 行镜像。Compose 会启动 Canal Server `v1.1.8`，监听本机 `11111`，将 MySQL 中的 `t_note` 变更交给 Search 服务。单机静态配置不需要 Canal Admin；Admin 用于集中管理多实例配置。启动前在 `config/credentials.local.yml` 中设置独立的 `CANAL_DB_PASSWORD`；Compose 的一次性初始化服务会创建只读 `canal` 账号，授予目标 schema 和 `performance_schema` 的 SELECT 权限及全局复制权限。Canal 的 MySQL `serverId` 使用 `1234`，与 MySQL 的 `1` 不冲突。
+本地 MySQL Compose 配置了 ROW binlog 和 FULL 行镜像。Compose 会启动 Canal Server `v1.1.8`，监听本机 `11111`，将 MySQL 中的 `t_note` 变更交给 Search 服务。单机静态配置不需要 Canal Admin；Admin 用于集中管理多实例配置。启动前在 `config/credentials.local.yml` 中设置独立的 `CANAL_DB_PASSWORD`；MySQL 容器每次启动时会创建只读 `canal` 账号，授予目标 schema 和 `performance_schema` 的 SELECT 权限及全局复制权限。Canal 的 MySQL `serverId` 使用 `1234`，与 MySQL 的 `1` 不冲突。
 
 ```powershell
 $env:CANAL_ENABLED = 'true'
@@ -460,7 +460,7 @@ java -jar gateway/target/gateway-0.0.1-SNAPSHOT.jar
 
 ## RocketMQ 5.5.0
 
-本地开发通过根目录的 `compose.yml` 启动 RocketMQ NameServer 和单节点 Broker，数据和日志保存在 Docker 命名卷。服务仅绑定本机：NameServer `127.0.0.1:9876`，Broker `127.0.0.1:10911`（另有快速通道 10909）。Broker 通告地址为 `host.docker.internal`，供宿主机与容器内的管理面板访问；远程部署须调整通告地址、端口、安全及认证配置。首次启动由初始化容器设置数据卷权限。
+本地开发通过根目录的 `compose.yml` 启动 RocketMQ NameServer 和单节点 Broker，数据和日志保存在 Docker 命名卷。服务仅绑定本机：NameServer `127.0.0.1:9876`，Broker `127.0.0.1:10911`（另有快速通道 10909）。Broker 通告地址为 `host.docker.internal`，供宿主机与容器内的管理面板访问；远程部署须调整通告地址、端口、安全及认证配置。Broker 容器启动时设置数据卷权限，随后切换到 rocketmq 用户运行。
 
 ```powershell
 ./dev.ps1 compose up -d namesrv broker rocketmq-dashboard
